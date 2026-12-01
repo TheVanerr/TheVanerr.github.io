@@ -1,0 +1,18 @@
+# Genel proje sablonu — yeni proje olustururken bu klasor kopyalanir.
+
+proje_adi: ''
+model: ''
+sablon: true
+tip: sablon
+diller:
+  - tr
+  - en
+  - de
+varsayilan_dil: tr
+# Kapakta "Orijinal talimatlar" basılacak dil(ler): üreticinin doğruladığı sürüm (2006/42/AT Ek I 1.7.4.1).
+# Yazılmazsa varsayilan_dil. AB'ye giden makinede bir AB dili olmalı: orijinal_dil: en  (ya da [en, de])
+extends: templates/base.yaml
+kapak:
+  rev: ''
+  tarih: ''
+  firma: DOLFIN

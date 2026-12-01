@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOCX</title>
+  <meta name="description" content="Dolfin makine dokümantasyonu uygulamaları tek pencerede.">
+  <meta name="theme-color" content="#1b1e25">
+  <script>
+    // Manifest yalnız web adresinde (http/https): dosyadan açılışta tarayıcı okuyamaz, konsola hata düşer
+    if (/^https?:$/.test(location.protocol)) {
+      const l = document.createElement('link');
+      l.rel = 'manifest';
+      l.href = 'manifest.webmanifest';
+      document.head.appendChild(l);
+    }
+  </script>
+  <link rel="icon" href="kabuk/simge.svg" type="image/svg+xml">
+  <link rel="icon" href="kabuk/simge-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="kabuk/simge-180.png">
+  <meta name="apple-mobile-web-app-title" content="DOCX">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="ortak/tema.css">
+  <link rel="stylesheet" href="kabuk/kabuk.css">
+</head>
+<body>
+  <nav class="ray" aria-label="Uygulamalar">
+    <a class="ray-logo" href="#ana" title="Ana ekran"><img src="ortak/dolfin.png" alt="Dolfin · ana ekran"></a>
+    <div class="ray-liste" id="ray"></div>
+    <div class="ray-alt">
+      <button type="button" class="ray-dugme" id="yenile" title="Açık uygulamayı yeniden yükle" aria-label="Açık uygulamayı yeniden yükle" disabled>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="ray-dugme" id="ayri" title="Açık uygulamayı ayrı pencerede aç" aria-label="Açık uygulamayı ayrı pencerede aç" disabled>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="ray-dugme" id="kur" title="DOCX'i bu bilgisayara uygulama olarak kur" aria-label="DOCX'i uygulama olarak kur" hidden>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4 19.5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <div id="sahne">
+    <section id="ana" aria-label="Ana ekran">
+      <main>
+        <h1>DOCX</h1>
+        <p class="alt">Dolfin makine dokümantasyonu: bütün uygulamalar tek pencerede. Soldaki çubuktan uygulamalar arasında geçin; açık uygulamalar yerinde kalır.</p>
+        <div class="panel not" id="dosyaNotu" hidden>
+          <strong>Bu sayfa bilgisayardan (dosyadan) açıldı.</strong>
+          Tarayıcı, dosyadan açılan pencerede çerçevedeki programların klasör seçmesine izin vermez: DocumentX ve SoftwareX ayrı pencerede açılır.
+          Her şeyin tek pencerede çalışması için web adresini kullanın: <a href="https://thevanerr.github.io/docx/">thevanerr.github.io/docx</a>
+        </div>
+        <div id="gruplar"></div>
+
+        <h2>Veri bağlantısı</h2>
+        <div class="panel an-panel">
+          <p class="an-aciklama">Tek GitHub anahtarı bütün uygulamalara yeter: buraya bir kez girin, uygulamalar kendi anahtarlarını sormaz.
+            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Anahtar oluştur</a>
+            (Fine-grained · Repository access: yalnız docx-veri · Permissions: Contents → Read and write).
+            Anahtar yalnız bu tarayıcıda durur.</p>
+          <div class="an-satir">
+            <input type="password" id="anGiris" class="an-giris" placeholder="github_pat_…" autocomplete="off" spellcheck="false" aria-label="GitHub anahtarı">
+            <label class="an-tarih-etiket">Bitiş
+              <input type="date" id="anBitis" class="an-tarih" title="GitHub'da anahtarı oluştururken seçtiğiniz bitiş tarihi (süre dolmadan uyarı için)" aria-label="Anahtarın bitiş tarihi">
+            </label>
+            <button type="button" class="btn btn-primary btn-sm" id="anKaydet">Kaydet</button>
+            <button type="button" class="btn btn-sm" id="anSil" hidden>Sil</button>
+          </div>
+          <div class="an-durum" id="anDurum" role="status"></div>
+          <div class="an-not" id="anNot"></div>
+        </div>
+      </main>
+    </section>
+
+    <section id="makine" aria-label="Makineler" hidden>
+      <main>
+        <div id="mkListeAlani">
+          <h1>Makineler</h1>
+          <p class="alt">Seri numarasıyla kaydedilen belgeler makineye göre toplanır: BOM, P&amp;ID, pnömatik, pano, layout, risk analizi, LVD, kılavuz, garanti, CE. Makineye tıklayınca belgeleri, belgeye tıklayınca uygulaması açılır.</p>
+          <div class="mk-arac">
+            <input type="search" id="mkAra" class="mk-ara" placeholder="Seri no, model ya da firma ara…" aria-label="Makine ara" autocomplete="off" spellcheck="false">
+            <select id="mkSira" class="mk-sira" aria-label="Sıralama">
+              <option value="son">Son değişen önce</option>
+              <option value="seri">Seri numarasına göre</option>
+            </select>
+            <span class="mk-sayi" id="mkSayi"></span>
+            <button type="button" class="btn btn-sm" id="mkYenile" title="Bu cihazdaki kopyaları ve depoları yeniden oku">Yenile</button>
+          </div>
+          <div class="mk-kaynaklar" id="mkKaynaklar" aria-label="Kaynaklar"></div>
+          <div id="mkListe"></div>
+        </div>
+        <div id="mkDetay" hidden></div>
+      </main>
+      <div class="mk-bildirim" id="mkBildirim" role="status" hidden></div>
+    </section>
+
+    <section class="klasor-paneli" id="klasorPaneli" hidden>
+      <div class="panel">
+        <h1><span id="klasorAd"></span> ayrı pencerede açılır</h1>
+        <p>Bu uygulama belgeleri bilgisayardaki bir klasörden okur. DOCX bilgisayardan (dosyadan) açıldığında tarayıcı, çerçevedeki programların klasör seçmesine izin vermez.</p>
+        <p>Ayrı pencerede her şey çalışır. Web adresinde (<a href="https://thevanerr.github.io/docx/">thevanerr.github.io/docx</a>) bu kısıt yoktur.</p>
+        <div class="dugmeler">
+          <button type="button" class="btn btn-primary" id="klasorAyri">Ayrı pencerede aç</button>
+          <button type="button" class="btn" id="klasorBurada">Yine de burada aç</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="kabuk/makine-cekirdek.js"></script>
+  <!-- Tutarlılık denetimi: R&AX ve DocumentX'in kendi ayrıştırıcıları + denetim çekirdeği -->
+  <script src="apps/rax/app/js/md.js"></script>
+  <script src="apps/documentx/codes/web/data-file.js"></script>
+  <script src="kabuk/denetim-cekirdek.js"></script>
+  <script src="kabuk/denetim-belgeler.js"></script>
+  <!-- Kılavuz verisi: DocumentX DATA'sının boş değerleri, değerin sahibi olan belgeden -->
+  <script src="kabuk/kilavuz-cekirdek.js"></script>
+  <!-- Karşılaştırma ekranı: bulgunun belgeleri yan yana, düzeltme önerisi ve kaydı -->
+  <script src="kabuk/duzelt-cekirdek.js"></script>
+  <script src="kabuk/karsilastir.js"></script>
+  <script src="kabuk/makine.js"></script>
+  <script src="kabuk/kabuk.js"></script>
+  <script src="kabuk/anahtar.js"></script>
+</body>
+</html>

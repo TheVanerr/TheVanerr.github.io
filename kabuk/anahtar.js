@@ -1,0 +1,151 @@
+/* DOCX ortak GitHub anahtarı (ana ekran > Veri bağlantısı).
+   Anahtar bir kez burada girilir; aynı sitedeki bütün uygulamalar (BOMX, P&PX, R&AX, ELECTRICX, LAYOUTX, WARRANTYX) ve
+   makine sayfası kendi anahtarları yerine bunu kullanır. localStorage 'docx_github' = { token, kullanici, bitis, kayit }.
+   Anahtar yalnız bu tarayıcıda durur, hiçbir yere gönderilmez (yalnız GitHub API'sine).
+   Bitiş tarihi: GitHub anahtarın bitişini veren başlığı (github-authentication-token-expiration) tarayıcıya açmaz
+   (Access-Control-Expose-Headers'ta yok); tarih kullanıcıdan alınır, başlık okunabilirse o kullanılır. */
+(function () {
+  'use strict';
+
+  const ANAHTAR = 'docx_github';
+  const VERI_DEPOSU = 'TheVanerr/docx-veri';
+  const UYARI_GUN = 14;
+  const $ = (id) => document.getElementById(id);
+
+  function oku() {
+    try { return JSON.parse(localStorage.getItem(ANAHTAR)) || {}; } catch (e) { return {}; }
+  }
+
+  async function gh(yol, token) {
+    let res;
+    const ctrl = new AbortController();
+    const zaman = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      res = await fetch(`https://api.github.com${yol}`, {
+        cache: 'no-store',
+        headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` },
+        signal: ctrl.signal
+      });
+    } catch (e) {
+      throw new Error(ctrl.signal.aborted ? 'GitHub zamanında yanıt vermedi, yeniden deneyin.' : 'İnternet bağlantısı yok');
+    } finally {
+      clearTimeout(zaman);
+    }
+    return res;
+  }
+
+  /** Anahtarı dener: geçerli mi, kimin, ne zaman bitiyor, veri deposuna yazabiliyor mu */
+  async function dene(token) {
+    const ben = await gh('/user', token);
+    if (ben.status === 401) throw new Error('Anahtar geçersiz ya da süresi dolmuş.');
+    if (!ben.ok) throw new Error(`GitHub hatası ${ben.status}`);
+    const kullanici = (await ben.json()).login || '';
+    const bitisBasligi = ben.headers.get('github-authentication-token-expiration');
+    const bitis = bitisBasligi ? Date.parse(bitisBasligi.replace(' UTC', 'Z').replace(' ', 'T')) || null : null;
+    const depo = await gh(`/repos/${VERI_DEPOSU}`, token);
+    let veri = 'yok';
+    if (depo.ok) {
+      const d = await depo.json();
+      veri = d.private === false ? 'acik' : d.permissions && d.permissions.push === false ? 'okuma' : 'yazma';
+    }
+    return { kullanici, bitis, veri };
+  }
+
+  const tarih = (ms) => new Date(ms).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+  /** Tarih kutusundaki gün (yyyy-aa-gg) → o günün sonu (yerel saat); boş ya da geçersizse null */
+  function girilenBitis() {
+    const k = $('anBitis');
+    const m = k && String(k.value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    const t = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59).getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+  const kutuya = (ms) => {
+    if (!ms) return '';
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  function ciz(ileti, sinif) {
+    const s = oku();
+    const durum = $('anDurum');
+    durum.className = 'an-durum';
+    if (ileti) {
+      durum.textContent = ileti;
+      if (sinif) durum.classList.add(sinif); // boş sınıf adı DOM hatası verir
+      return;
+    }
+    if (!s.token) {
+      durum.textContent = 'Ortak anahtar yok: her uygulama kendi anahtarını kullanır.';
+      $('anSil').hidden = true;
+      return;
+    }
+    $('anSil').hidden = false;
+    const parcalar = [`Ortak anahtar kayıtlı${s.kullanici ? ` (${s.kullanici})` : ''}.`];
+    if (!s.bitis) parcalar.push('Bitiş tarihi girilmedi: girerseniz süre dolmadan uyarılırsınız.');
+    else {
+      const gun = Math.ceil((s.bitis - Date.now()) / 86400000);
+      if (gun <= 0) {
+        parcalar.push(`Süresi ${tarih(s.bitis)} tarihinde doldu: yeni anahtar girin.`);
+        durum.classList.add('hata');
+      } else {
+        parcalar.push(`Bitiş: ${tarih(s.bitis)} (${gun} gün).`);
+        if (gun <= UYARI_GUN) durum.classList.add('uyari');
+      }
+    }
+    durum.textContent = parcalar.join(' ');
+  }
+
+  async function kaydet() {
+    const token = $('anGiris').value.trim();
+    const bitis = girilenBitis();
+    if (!token) {
+      // Yalnız bitiş tarihi değişti: kayıtlı anahtar yeniden denenmez
+      const s = oku();
+      if (!s.token || !bitis) return;
+      localStorage.setItem(ANAHTAR, JSON.stringify(Object.assign({}, s, { bitis })));
+      ciz();
+      $('anNot').textContent = 'Bitiş tarihi kaydedildi.';
+      return;
+    }
+    $('anKaydet').disabled = true;
+    try {
+      ciz('Anahtar deneniyor…');
+      const r = await dene(token);
+      if (r.veri === 'acik') throw new Error(`${VERI_DEPOSU} herkese açık görünüyor: müşteri verisi için gizli olmalı. Anahtar kaydedilmedi.`);
+      localStorage.setItem(ANAHTAR, JSON.stringify({ token, kullanici: r.kullanici, bitis: r.bitis || bitis, kayit: Date.now() }));
+      $('anGiris').value = '';
+      ciz();
+      if ($('anBitis')) $('anBitis').value = kutuya(oku().bitis);
+      const ek = r.veri === 'yok' ? ` Not: anahtarın ${VERI_DEPOSU} deposuna erişimi yok.` : r.veri === 'okuma' ? ` Not: anahtar ${VERI_DEPOSU} deposuna yazamıyor (Contents: Read and write gerekli).` : '';
+      $('anNot').textContent = `Kaydedildi. Açık uygulamaları yenileyin (soldaki ↻), yeni anahtarı açılışta okurlar.${ek}`;
+    } catch (e) {
+      ciz(e.message || String(e), 'hata');
+    } finally {
+      $('anKaydet').disabled = false;
+    }
+  }
+
+  function sil() {
+    if (!window.confirm('Ortak anahtar bu tarayıcıdan silinsin mi? Uygulamalar kendi anahtarlarına döner (yoksa anahtar ister).')) return;
+    localStorage.removeItem(ANAHTAR);
+    if ($('anBitis')) $('anBitis').value = '';
+    $('anNot').textContent = 'Silindi. Açık uygulamaları yenileyin.';
+    ciz();
+  }
+
+  function kur() {
+    if (!$('anDurum')) return;
+    $('anKaydet').addEventListener('click', kaydet);
+    $('anGiris').addEventListener('keydown', (e) => { if (e.key === 'Enter') kaydet(); });
+    $('anSil').addEventListener('click', sil);
+    if ($('anBitis')) $('anBitis').addEventListener('keydown', (e) => { if (e.key === 'Enter') kaydet(); });
+    try {
+      ciz();
+      if ($('anBitis')) $('anBitis').value = kutuya(oku().bitis);
+    } catch (e) { ciz('Tarayıcı depolaması kapalı: ortak anahtar kullanılamaz.', 'hata'); }
+  }
+
+  kur();
+})();

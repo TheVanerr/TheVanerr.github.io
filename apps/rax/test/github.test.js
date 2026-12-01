@@ -1,0 +1,271 @@
+/* GitHub deposu: ortak veri deposunda (docx-veri) R&AX yalnız kendi klasörünü (rax/) okur ve yazar.
+   Çalıştırma (apps/rax): node --test test/github.test.js */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const RaGitHub = require('../app/js/github.js');
+const { createFakeGitHub } = require('./fake-github.js');
+
+const enc = (s) => new TextEncoder().encode(s);
+
+/** İstekleri kaydeden sahte depo. h.tut bir söz (promise) ise dal ve ağaç istekleri o çözülene kadar bekletilir. */
+function hub(name, opts) {
+  const h = createFakeGitHub(Object.assign({ name }, opts));
+  const log = [];
+  const asil = h.fetchFn;
+  const fetchFn = async (url, init) => {
+    const yol = url.replace(`https://api.github.com/repos/${h.id}`, '');
+    log.push(`${init.method || 'GET'} ${yol}`);
+    if (h.tut && /^\/(branches|git\/trees)\//.test(yol)) await h.tut;
+    return asil(url, Object.assign({ method: 'GET' }, init));
+  };
+  return Object.assign(h, { log, fetchFn, tut: null });
+}
+const izSha = (l) => l.replace(/\w{40}/g, '<sha>');
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+const klasorler = (liste) => liste.filter((e) => e.kind === 'dir').map((e) => e.name).sort();
+const remoteOf = (h, klasor) => RaGitHub.createRemote({ repo: h.id, token: h.token, fetchFn: h.fetchFn, klasor });
+async function yaz(remote, entries, message) {
+  let head = await remote.head();
+  if (!head) { await remote.init(); head = await remote.head(); }
+  return remote.commit(head, entries, message || 'test');
+}
+const fullTreeGets = (h) => h.log.filter((l) => /\/git\/trees\/\w+\?recursive=1$/.test(l)).length;
+
+test('ortak depo: R&AX yalnız rax/ klasörünü görür, yazar ve siler; öbür klasör korunur', async () => {
+  const h = hub('docx-veri');
+  const baska = remoteOf(h, 'documentx');
+  await yaz(baska, [{ path: 'projects/makine1/kilavuz.md', bytes: enc('# Kılavuz\n') }]);
+
+  const rax = remoteOf(h, 'rax');
+  assert.equal(rax.folder, 'rax');
+  assert.equal(rax.id, h.id);
+  assert.equal((await rax.tree((await rax.head()).treeSha)).size, 0, 'klasör yokken boş');
+
+  await yaz(rax, [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('---\nno: 1\n---\n') }, { path: 'models/A/B/00-model.md', bytes: enc('# M\n') }]);
+  assert.deepEqual([...h.files().keys()].sort(), ['documentx/projects/.gitkeep', 'documentx/projects/makine1/kilavuz.md', 'rax/models/A/B/00-model.md', 'rax/projects/ornek-a/00-proje.md']);
+  const map = await rax.tree((await rax.head()).treeSha);
+  assert.deepEqual([...map.keys()].sort(), ['models/A/B/00-model.md', 'projects/ornek-a/00-proje.md'], 'yollar klasörsüz');
+  assert.equal(new TextDecoder().decode(await rax.blob(map.get('projects/ornek-a/00-proje.md').sha)), '---\nno: 1\n---\n');
+
+  // Kopya (var olan dosya kimliği) da klasörün içine yazılır
+  await yaz(rax, [{ path: 'projects/ornek-b/00-proje.md', sha: map.get('projects/ornek-a/00-proje.md').sha }]);
+  assert.ok(h.files().has('rax/projects/ornek-b/00-proje.md'));
+
+  // Öbür program yazınca rax/ değişmez: klasör ağacı tek istekte gelir (tek düzey yürüyüş ya da tam depo ağacı yok)
+  await rax.tree((await rax.head()).treeSha);
+  await yaz(baska, [{ path: 'projects/makine1/kilavuz.md', bytes: enc('# Kılavuz 2\n') }]);
+  const once = fullTreeGets(h);
+  h.log.length = 0;
+  const ayni = await rax.tree((await rax.head()).treeSha);
+  assert.equal(fullTreeGets(h), once);
+  assert.deepEqual(h.log.map(izSha), ['GET /branches/main', 'GET /git/trees/<sha>:rax?recursive=1']);
+  assert.equal(ayni.size, 3);
+
+  // Silme klasörün içinde kalır
+  await yaz(rax, [{ path: 'projects/ornek-a/00-proje.md', remove: true }, { path: 'projects/ornek-b/00-proje.md', remove: true }]);
+  assert.deepEqual([...h.files().keys()].sort(), ['documentx/projects/.gitkeep', 'documentx/projects/makine1/kilavuz.md', 'rax/models/A/B/00-model.md']);
+  assert.equal(new TextDecoder().decode(h.files().get('documentx/projects/makine1/kilavuz.md')), '# Kılavuz 2\n');
+});
+
+test('ortak depo boşsa ilk commit rax/projects/.gitkeep olur', async () => {
+  const h = hub('docx-veri');
+  const rax = remoteOf(h, 'rax');
+  await rax.init();
+  assert.deepEqual([...h.files().keys()], ['rax/projects/.gitkeep']);
+  assert.ok(h.log.includes('PUT /contents/rax/projects/.gitkeep'));
+  assert.deepEqual([...(await rax.tree((await rax.head()).treeSha)).keys()], ['projects/.gitkeep']);
+});
+
+test('klasörsüz (bugünkü riskanalizix-veri): istekler ve yollar değişmez', async () => {
+  const h = hub('riskanalizix-veri');
+  const rax = remoteOf(h);
+  assert.equal(rax.folder, '');
+  await rax.init();
+  assert.ok(h.log.includes('PUT /contents/projects/.gitkeep'));
+  await yaz(rax, [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('x\n') }]);
+  assert.deepEqual([...h.files().keys()].sort(), ['projects/.gitkeep', 'projects/ornek-a/00-proje.md']);
+  h.log.length = 0;
+  const map = await rax.tree((await rax.head()).treeSha);
+  assert.deepEqual([...map.keys()].sort(), ['projects/.gitkeep', 'projects/ornek-a/00-proje.md']);
+  // Ağaç okuması tek recursive istek; tek düzey klasör yürüyüşü yok
+  assert.deepEqual(h.log.filter((l) => l.includes('/git/trees/')).map((l) => l.replace(/\w{40}/, '<sha>')), ['GET /git/trees/<sha>?recursive=1']);
+  await yaz(rax, [{ path: 'projects/ornek-a/00-proje.md', remove: true }]);
+  assert.deepEqual([...h.files().keys()], ['projects/.gitkeep']);
+});
+
+test('eşitleme turu: dal başı tek istekte (kimlik, ağaç, tarih), klasör ağacı tek istekte', async () => {
+  const h = hub('docx-veri');
+  await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
+  const rax = remoteOf(h, 'rax');
+  h.log.length = 0;
+  const hd = await rax.head();
+  assert.ok(hd.sha && hd.treeSha && hd.at > 0);
+  assert.deepEqual([...(await rax.tree(hd.treeSha)).keys()].sort(), ['projects/.gitkeep', 'projects/ornek-a/00-proje.md']);
+  assert.deepEqual(h.log.map(izSha), ['GET /branches/main', 'GET /git/trees/<sha>:rax?recursive=1']);
+  // Klasör henüz yoksa (öbür program yazmış) boş harita, hata değil
+  const yok = remoteOf(h, 'yok');
+  assert.equal((await yok.tree((await yok.head()).treeSha)).size, 0);
+});
+
+test('varsayılan dal "main" değilse depo bilgisinden bir kez öğrenilir; boş depoda dal başı yok', async () => {
+  const h = hub('docx-veri', { branch: 'ana' });
+  const rax = remoteOf(h, 'rax');
+  assert.equal(await rax.head(), null, 'boş depo');
+  assert.deepEqual(h.log, ['GET /branches/main', 'GET ', 'GET /branches/ana']);
+  await rax.init();
+  h.log.length = 0;
+  assert.ok(await rax.head());
+  assert.deepEqual(h.log, ['GET /branches/ana'], 'dal adı artık biliniyor');
+  await yaz(rax, [{ path: 'projects/a/00.md', bytes: enc('x\n') }]);
+  assert.ok(h.files().has('rax/projects/a/00.md'), 'yazma da doğru dala gider');
+});
+
+/* ─── Depo katmanı (store.js): ortak anahtar ve değişiklik algısı ─── */
+
+/** Tarayıcı veritabanının (IndexedDB) store.js'in kullandığı kadarı: aç, oku, yaz. Aynı nesne yeni açılışlara verilir. */
+function sahteIdb() {
+  const depolar = new Map();
+  const db = {
+    objectStoreNames: { contains: (n) => depolar.has(n) },
+    createObjectStore: (n) => depolar.set(n, new Map()),
+    close() {},
+    transaction(ad) {
+      const t = {};
+      t.objectStore = () => ({
+        get(k) { const q = {}; setTimeout(() => { q.result = depolar.get(ad).get(k); if (q.onsuccess) q.onsuccess(); }); return q; },
+        put(v, k) { depolar.get(ad).set(k, structuredClone(v)); setTimeout(() => { if (t.oncomplete) t.oncomplete(); }); return {}; }
+      });
+      return t;
+    }
+  };
+  return {
+    depolar,
+    open() {
+      const req = {};
+      setTimeout(() => { req.result = db; if (!depolar.size && req.onupgradeneeded) req.onupgradeneeded(); if (req.onsuccess) req.onsuccess(); });
+      return req;
+    }
+  };
+}
+
+function storeOf(h, ayar, ortak, idb) {
+  const mem = new Map();
+  if (ayar) mem.set('ra_ayarlar', JSON.stringify(ayar));
+  if (ortak) mem.set('docx_github', JSON.stringify({ token: ortak }));
+  globalThis.self = globalThis;
+  if (idb) globalThis.indexedDB = idb; else delete globalThis.indexedDB;
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  globalThis.fetch = h.fetchFn;
+  globalThis.RaGitHub = RaGitHub;
+  delete require.cache[require.resolve('../app/js/store.js')];
+  require('../app/js/store.js');
+  return { store: globalThis.RaStore, mem };
+}
+
+test('ortak anahtarla sormadan açılır; öbür programın commit\'i "yeni kayıt" sayılmaz', async () => {
+  const h = hub('docx-veri');
+  const baska = remoteOf(h, 'documentx');
+  await yaz(baska, [{ path: 'a.md', bytes: enc('a\n') }]);
+  await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
+
+  const { store } = storeOf(h, { repo: h.id, klasor: 'rax' }, h.token);
+  assert.equal(store.settings().mode, 'github');
+  assert.equal(store.settings().token, h.token);
+  assert.equal(await store.auto(), true);
+  assert.equal(store.empty, false);
+  assert.deepEqual((await store.list('projects')).map((e) => e.name), ['ornek-a']);
+  assert.equal(await store.text('projects/ornek-a/00-proje.md'), 'p\n');
+  const mtime = (await store.list('projects/ornek-a'))[0].mtime;
+
+  await yaz(baska, [{ path: 'a.md', bytes: enc('a2\n') }]);
+  assert.equal(await store.refresh(true), false, 'öbür klasörün değişikliği algılanmaz');
+  assert.equal((await store.list('projects/ornek-a'))[0].mtime, mtime, 'değişiklik zamanı kaymaz');
+
+  await store.write('projects/ornek-a/01-kapsam.md', 'k\n');
+  assert.ok(h.files().has('rax/projects/ornek-a/01-kapsam.md'));
+  await yaz(baska, [{ path: 'a.md', bytes: enc('a3\n') }]);
+  assert.equal(await store.refresh(true), false, 'kendi commit\'imizden sonra da öbür program sessiz');
+
+  await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/02-x.md', bytes: enc('x\n') }]);
+  assert.equal(await store.refresh(true), true, 'kendi klasörü değişince algılanır');
+  assert.ok(await store.exists('projects/ornek-a/02-x.md'));
+
+  await store.remove('projects/ornek-a');
+  assert.deepEqual([...h.files().keys()].sort(), ['documentx/a.md', 'documentx/projects/.gitkeep']);
+});
+
+test('klasör modu seçiliyse ortak anahtar dokunmaz; ayar yoksa varsayılan depo', async () => {
+  const h = hub('veri');
+  assert.equal(storeOf(h, { mode: 'klasor' }, 'ortak').store.settings().mode, 'klasor');
+  const s = storeOf(h, null, 'ortak').store.settings();
+  assert.deepEqual([s.mode, s.repo, s.token, s.klasor], ['github', 'TheVanerr/docx-veri', 'ortak', 'rax']);
+});
+
+test('taşınma: eski riskanalizix-veri ayarı ve klasörsüz ortak depo rax/ klasörüne çevrilir (sahibi korunur); başka depo kalır', async () => {
+  const h = hub('veri');
+  const of = (ayar) => storeOf(h, ayar, null).store.settings();
+  assert.deepEqual(of({ mode: 'github', repo: 'TheVanerr/riskanalizix-veri', token: 'k' }), { mode: 'github', repo: 'TheVanerr/docx-veri', klasor: 'rax', token: 'k' });
+  assert.deepEqual(of({ mode: 'github', repo: 'baska/riskanalizix-veri', token: 'k' }), { mode: 'github', repo: 'baska/docx-veri', klasor: 'rax', token: 'k' });
+  assert.equal(of({ mode: 'github', repo: 'TheVanerr/docx-veri', token: 'k' }).klasor, 'rax', 'ortak depo klasörsüz açılmaz');
+  assert.deepEqual(of({ mode: 'github', repo: 'ben/veri', token: 'k' }), { mode: 'github', repo: 'ben/veri', token: 'k' });
+});
+
+test('kayıtlı listeyle açılış: dal ve ağaç beklenmez, dosyalar ağsız okunur, değişiklik arkadan gelir', async () => {
+  const h = hub('docx-veri');
+  await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
+  const idb = sahteIdb();
+  const ayar = { repo: h.id, klasor: 'rax' };
+
+  // İlk açılış: liste depodan okunur, dosya indirilir; ikisi de bu tarayıcıda saklanır
+  let { store } = storeOf(h, ayar, h.token, idb);
+  assert.equal(await store.auto(), true);
+  assert.equal(await store.text('projects/ornek-a/00-proje.md'), 'p\n');
+  await bekle(400);
+
+  // Yeni açılış: dal ve ağaç istekleri bekletilirken açılış biter, liste ve dosya kayıtlı kopyadan gelir
+  let birak;
+  h.tut = new Promise((r) => { birak = r; });
+  h.log.length = 0;
+  ({ store } = storeOf(h, ayar, h.token, idb));
+  assert.equal(await store.auto(), true, 'açılış dal/ağaç yanıtını beklemedi');
+  assert.deepEqual(klasorler(await store.list('projects')), ['ornek-a']);
+  assert.equal(await store.text('projects/ornek-a/00-proje.md'), 'p\n');
+  assert.ok(!h.log.some((l) => l.includes('/git/blobs/')), 'dosya yeniden indirilmedi');
+  birak();
+  h.tut = null;
+  assert.equal(await store.settled(), false, 'depoda değişiklik yok');
+  assert.equal(await store.refresh(), false);
+
+  // Başka yerden (Claude, öbür bilgisayar) gelen değişiklik: açılış eski listeyle, yenilik arkadan bildirilir
+  await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-b/00-proje.md', bytes: enc('q\n') }]);
+  ({ store } = storeOf(h, ayar, h.token, idb));
+  assert.equal(await store.auto(), true);
+  assert.deepEqual(klasorler(await store.list('projects')), ['ornek-a'], 'önce kayıtlı liste');
+  assert.equal(await store.settled(), true, 'arka plan denetimi değişikliği buldu');
+  assert.equal(await store.refresh(), true, 'ana ekran / açık rapor yenilensin');
+  assert.equal(await store.refresh(), false, 'yalnız bir kez bildirilir');
+  assert.deepEqual(klasorler(await store.list('projects')), ['ornek-a', 'ornek-b']);
+
+  // Bu uygulamanın yazdığı dosya da sonraki açılışta kayıtlı listede
+  await store.write('projects/ornek-a/01-kapsam.md', 'k\n');
+  await bekle(400);
+  ({ store } = storeOf(h, ayar, h.token, idb));
+  h.tut = new Promise(() => {});
+  assert.equal(await store.auto(), true);
+  assert.equal(await store.text('projects/ornek-a/01-kapsam.md'), 'k\n');
+  h.tut = null;
+});
+
+test('kayıtlı listeyle açılışta da depo denetimi yapılır: anahtar geçersizse bağlanılmaz', async () => {
+  const h = hub('docx-veri');
+  await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
+  const idb = sahteIdb();
+  let { store } = storeOf(h, { repo: h.id, klasor: 'rax' }, h.token, idb);
+  assert.equal(await store.auto(), true);
+  await bekle(400);
+  ({ store } = storeOf(h, { repo: h.id, klasor: 'rax' }, 'yanlis-anahtar', idb));
+  const r = await store.auto();
+  assert.ok(r.github, 'bağlantı ekranı açılır');
+  assert.equal(r.github.auth, true);
+});

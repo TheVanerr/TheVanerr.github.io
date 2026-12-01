@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <script>/* DOCX kabuğunun çerçevesinde: logo kabuğun sol çubuğunda (CSS: html.docx-gomulu) */ if (window.top !== window.self) document.documentElement.classList.add('docx-gomulu');</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocumentX</title>
+  <link rel="icon" href="icon/documentx.png" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="html-view.css" />
+  <link rel="stylesheet" href="doc-content.css" />
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="view-pdf">
+
+  <!-- Custom Title Bar -->
+  <div class="titlebar">
+    <div class="titlebar-drag">
+      <div class="app-logo">
+        <img src="icon/dolfin.png" alt="Dolfin">
+      </div>
+      <span class="app-title">DocumentX</span>
+      <span class="titlebar-hint">Alt+tık: kaynak (VS Code / düzenleyici) · Alt+Shift+tık / Ctrl+E: düzenleyici · Ctrl+F ara · Ctrl+B bölümler · Ctrl+Shift+Q kalite</span>
+    </div>
+    <span class="titlebar-workspace" id="workspaceName" title="Bağlı çalışma klasörü"></span>
+  </div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-left">
+      <button class="icon-btn" onclick="toggleSidebar()" title="Bölümler / sayfalar (Ctrl+B)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/>
+          <path d="M9 4V20" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </button>
+
+      <label class="select-label">Kılavuz</label>
+      <div class="custom-select-wrapper">
+        <select id="modelSelect" class="model-select" onchange="onModelChange(this.value)">
+          <option value="">— Seçiniz —</option>
+        </select>
+        <span class="select-arrow">&#9662;</span>
+      </div>
+
+      <button class="np-btn" onclick="openNewProject()" title="Yeni proje oluştur">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+          <path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <span class="np-btn-text">Yeni Proje</span>
+      </button>
+
+      <!-- Firma Seçici (seçenekler brands.js'ten) -->
+      <label class="select-label">Firma</label>
+      <div class="custom-select-wrapper">
+        <select id="firmaSelect" class="model-select select-sm" onchange="onFirmaChange(this.value)"></select>
+        <span class="select-arrow">&#9662;</span>
+      </div>
+
+      <!-- Kapak Meta (project.yaml → kapak.rev / kapak.tarih) -->
+      <div class="cover-controls">
+        <label class="select-label">Rev</label>
+        <input type="text" id="revInput" class="rev-input" placeholder="00" maxlength="6"
+               oninput="onCoverMetaChange()" title="Revizyon — project.yaml'a kaydedilir" />
+        <input type="date" id="dateInput" class="date-input" onchange="onCoverMetaChange()" />
+        <button class="date-btn" id="dateBtn" onclick="openDatePicker()" title="Tarih seç — project.yaml'a kaydedilir">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/>
+            <path d="M3 9H21M8 2V6M16 2V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span id="dateLabel">Tarih</span>
+        </button>
+        <button class="icon-btn" onclick="openDocSettings()" title="Belge ayarları: hazırlayan, numaralandırma, revizyon geçmişi">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Görünüm Modu -->
+    <div class="navbar-center">
+      <div class="view-toggle">
+        <button class="view-btn" data-view="html" onclick="setViewMode('html')" title="Sürekli kaydırmalı HTML görünümü">HTML</button>
+        <button class="view-btn active" data-view="pdf" onclick="setViewMode('pdf')" title="Sayfalı A4 PDF önizleme">PDF</button>
+        <button class="view-btn" data-view="compare" onclick="setViewMode('compare')" title="İki dili bölüm bölüm yan yana karşılaştır">Karşılaştır</button>
+      </div>
+      <div class="compare-lang-wrap" id="compareLangWrap" style="display:none">
+        <span class="select-label">ile</span>
+        <div class="custom-select-wrapper">
+          <select id="compareLang" class="model-select select-xs" onchange="onCompareLangChange(this.value)"></select>
+          <span class="select-arrow">&#9662;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sağ Aksiyonlar -->
+    <div class="navbar-right">
+      <div class="zoom-controls">
+        <button class="zoom-btn" onclick="zoomOut()" title="Uzaklaştır (Ctrl+-)">&#x2212;</button>
+        <button class="zoom-label" id="zoomLabel" onclick="resetZoom()" title="Sıfırla (Ctrl+0)">100%</button>
+        <button class="zoom-btn" onclick="zoomIn()" title="Yakınlaştır (Ctrl++)">+</button>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <div class="lang-wrapper">
+        <button class="lang-btn active" data-lang="tr" onclick="setLanguage('tr')" title="Türkçe">
+          <img src="flags/tr.svg" alt="TR" class="flag-icon" />
+          <span>TR</span>
+        </button>
+        <button class="lang-btn" data-lang="en" onclick="setLanguage('en')" title="English">
+          <img src="flags/en.svg" alt="EN" class="flag-icon" />
+          <span>EN</span>
+        </button>
+        <button class="lang-btn" data-lang="de" onclick="setLanguage('de')" title="Deutsch">
+          <img src="flags/de.svg" alt="DE" class="flag-icon" />
+          <span>DE</span>
+        </button>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <div class="tools-wrap">
+        <button class="icon-btn" onclick="toggleToolsMenu(event)" title="Araçlar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+        <div class="export-menu tools-menu" id="toolsMenu">
+          <button onclick="openDashboard()"><b>Proje panosu</b><span>tüm kılavuzların hazırlık durumu</span></button>
+          <button onclick="openEditorForView()"><b>Düzenleyici</b><span>bölümü uygulamada düzenle · Ctrl+E</span></button>
+          <button onclick="openAssetReport()"><b>Görsel raporu</b><span>eksik / kullanılmayan / büyük görseller</span></button>
+          <button onclick="closeToolsMenu(); openIsoReport()"><b>ISO 20607 kapsamı</b><span>anahtar kelime taraması</span></button>
+          <div class="export-sep"></div>
+          <button onclick="chooseWorkspace()"><b>Çalışma klasörü…</b><span>projects/ içeren DocumentX klasörü</span></button>
+        </div>
+      </div>
+
+      <button class="icon-btn" onclick="openSearch()" title="Kılavuzda ara (Ctrl+F)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+          <path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <button class="icon-btn qc-btn" onclick="toggleQcPanel()" title="Kalite kontrol (Ctrl+Shift+Q)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <path d="M9 11L11.5 13.5L16 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 3L20 6V12C20 16.4 16.6 20 12 21C7.4 20 4 16.4 4 12V6L12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+        <span class="qc-badge zero" id="qcBadge">0</span>
+      </button>
+
+      <div class="export-wrap">
+        <button class="pdf-btn" onclick="openBatchExport()" title="Seçilen dilleri tek dosyada indir (Ctrl+P)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M12 16L12 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M9 13L12 16L15 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20 16V18C20 19.1046 19.1046 20 18 20H6C4.89543 20 4 19.1046 4 18V16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          Toplu çıktı
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="workspace">
+    <!-- Kenar çubuğu -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sb-tabs">
+        <button class="sb-tab active" data-tab="outline" onclick="setSidebarTab('outline')">Bölümler</button>
+        <button class="sb-tab" data-tab="pages" onclick="setSidebarTab('pages')">Sayfalar</button>
+        <button class="sb-tab" data-tab="data" onclick="setSidebarTab('data')" title="Makine veri dosyası (SSOT)">DATA</button>
+      </div>
+      <div class="sb-body" id="sidebarBody"></div>
+    </aside>
+
+    <!-- İçerik Alanı -->
+    <main class="content-area" id="contentArea">
+      <div class="empty-state" id="emptyState">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none">
+          <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" stroke="#3a4257" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14 2V8H20" stroke="#3a4257" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="8" y1="13" x2="16" y2="13" stroke="#3a4257" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="8" y1="17" x2="13" y2="17" stroke="#3a4257" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <p>Görüntülemek için yukarıdan bir kılavuz seçin</p>
+      </div>
+      <div class="pages-container" id="pagesContainer"></div>
+    </main>
+
+    <!-- Kalite kontrol paneli -->
+    <aside class="qc-panel" id="qcPanel">
+      <div class="qc-head">
+        <span class="qc-title">Kalite kontrol</span>
+        <button class="qc-tool" onclick="openIsoReport()" title="ISO 20607 kapsam raporu (anahtar kelime taraması)">ISO 20607</button>
+        <button class="qc-tool" id="qcParityBtn" onclick="runParityCheck()" title="Bölüm dosyalarının yapısını diğer dillerle karşılaştır">Dil eşleşmesi</button>
+        <button class="qc-tool" onclick="runQc()" title="Yeniden tara">↻</button>
+        <button class="np-close" onclick="toggleQcPanel()" title="Kapat">&#x2715;</button>
+      </div>
+      <div class="qc-body" id="qcBody"></div>
+    </aside>
+  </div>
+
+  <!-- Düzenleyici -->
+  <div class="editor-overlay" id="editorOverlay">
+    <div class="ed-toolbar">
+      <span class="ed-title" id="edTitle"></span>
+      <span class="ed-status" id="edStatus"></span>
+      <div class="ed-tools">
+        <button onclick="edInsert('**', '**', 'kalın')" title="Kalın (Ctrl+B)"><b>B</b></button>
+        <button onclick="edInsert('*', '*', 'italik')" title="İtalik (Ctrl+I)"><i>I</i></button>
+        <button class="ed-sig danger" onclick="edInsertSignal('danger')" title="TEHLİKE uyarısı">TEHLİKE</button>
+        <button class="ed-sig warning" onclick="edInsertSignal('warning')" title="UYARI">UYARI</button>
+        <button class="ed-sig caution" onclick="edInsertSignal('caution')" title="DİKKAT">DİKKAT</button>
+        <button onclick="edInsertSignal('note')" title="Bilgi notu">NOT</button>
+        <button onclick="edInsertXref()" title="Çapraz referans">Bkz.</button>
+        <button onclick="edInsertTable()" title="Tablo kalıbı">Tablo</button>
+        <button onclick="edInsert(':', ':', 'W001')" title="ISO 7010 işareti (:W001:)">ISO 7010</button>
+        <button onclick="showDataTab()" title="DATA anahtarları (kenar çubuğu)">DATA</button>
+      </div>
+      <button class="ed-btn" onclick="openSourceFile(edState && edState.rel, edCaretLine())" title="VS Code'da aç">VS Code</button>
+      <button class="ed-btn primary" onclick="saveEditor()" title="Kaydet (Ctrl+S)">Kaydet</button>
+      <button class="np-close" onclick="closeEditor()" title="Kapat (Esc)">&#x2715;</button>
+    </div>
+    <div class="ed-main">
+      <div class="ed-source">
+        <pre class="ed-gutter" id="edGutter"></pre>
+        <textarea id="edText" class="ed-text" spellcheck="false" wrap="off"></textarea>
+      </div>
+      <div class="ed-preview-wrap">
+        <div class="ed-preview html-flow-content" id="edPreview"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Arama -->
+  <div class="search-bar" id="searchBar">
+    <input type="text" id="searchInput" placeholder="Kılavuzda ara…" autocomplete="off" spellcheck="false" />
+    <span class="search-count" id="searchCount"></span>
+    <button class="search-nav" onclick="searchStep(-1)" title="Önceki (Shift+Enter)">&#x25B2;</button>
+    <button class="search-nav" onclick="searchStep(1)" title="Sonraki (Enter)">&#x25BC;</button>
+    <button class="search-nav" onclick="closeSearch()" title="Kapat (Esc)">&#x2715;</button>
+  </div>
+
+  <!-- Yeni Proje Modalı -->
+  <div class="np-overlay" id="npOverlay" style="display:none;">
+    <div class="np-modal">
+      <div class="np-head">
+        <div class="np-title">Yeni Proje</div>
+        <button class="np-close" onclick="closeNewProject()" title="Kapat">&#x2715;</button>
+      </div>
+
+      <div class="np-body">
+        <label class="np-label">Proje adı</label>
+        <input type="text" id="npName" class="np-input" placeholder="örn. 1730000-XYZ-KNV 40" autocomplete="off" />
+
+        <label class="np-label">Model</label>
+        <div class="custom-select-wrapper np-select-wrap">
+          <select id="npModel" class="model-select"></select>
+          <span class="select-arrow">&#9662;</span>
+        </div>
+
+        <label class="np-label">Diller</label>
+        <div class="np-langs">
+          <label class="np-lang"><input type="checkbox" value="tr" checked disabled /> TR</label>
+          <label class="np-lang"><input type="checkbox" value="en" checked /> EN</label>
+          <label class="np-lang"><input type="checkbox" value="de" checked /> DE</label>
+        </div>
+
+        <p class="np-hint">Seçilen model sablonunun tüm bölüm dosyaları ve assets klasörü yeni proje klasörüne kopyalanır.</p>
+      </div>
+
+      <div class="np-foot">
+        <span class="np-status" id="npStatus"></span>
+        <button class="np-cancel" onclick="closeNewProject()">Vazgeç</button>
+        <button class="np-go" id="npGo" onclick="submitNewProject()">Oluştur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Belge Ayarları Modalı -->
+  <div class="np-overlay" id="dsOverlay" style="display:none;">
+    <div class="np-modal ds-modal">
+      <div class="np-head">
+        <div class="np-title">Belge ayarları</div>
+        <button class="np-close" onclick="closeDocSettings()" title="Kapat">&#x2715;</button>
+      </div>
+
+      <div class="np-body">
+        <div class="ds-section">Kapak</div>
+        <label class="np-label">Hazırlayan (bu kılavuz)</label>
+        <input type="text" id="dsPreparedBy" class="np-input" autocomplete="off" />
+        <label class="np-label">Varsayılan hazırlayan (tüm kılavuzlar)</label>
+        <input type="text" id="dsDefaultBy" class="np-input" autocomplete="off" />
+        <label class="np-label">VS Code için çalışma klasörünün tam yolu (tüm kılavuzlar)</label>
+        <input type="text" id="dsVscodeRoot" class="np-input" autocomplete="off" placeholder="ör. C:\Users\Fatih\OneDrive\DocumentX — boşsa Alt+tık uygulama içi düzenleyiciyi açar" />
+        <label class="np-label">Kapak tasarımı</label>
+        <div class="custom-select-wrapper np-select-wrap">
+          <select id="dsCoverDesign" class="model-select">
+            <option value="B">Kapak B — standart (makine çizimi)</option>
+            <option value="A">Kapak A — tipografik</option>
+            <option value="KLASIK">Klasik — eski düzen</option>
+          </select>
+          <span class="select-arrow">&#9662;</span>
+        </div>
+        <label class="np-label">Kapak B sağ üst</label>
+        <div class="custom-select-wrapper np-select-wrap">
+          <select id="dsCoverCorner" class="model-select">
+            <option value="dil">Dil etiketi (TR, EN, DE)</option>
+            <option value="qr">QR kod (yalnız QR'ı tanımlı firmalar)</option>
+            <option value="yok">Boş</option>
+          </select>
+          <span class="select-arrow">&#9662;</span>
+        </div>
+
+        <div class="ds-section">Çıktı</div>
+        <label class="ds-check"><input type="checkbox" id="dsFigNum" /> Şekil ve tablo numaraları <span>“Şekil 3-1”, “Tablo: …” satırları tablo başlığı olur, içindekilere listeler eklenir</span></label>
+        <label class="ds-check"><input type="checkbox" id="dsRunning" /> Antette bölüm adı <span>sayfanın ana bölümü model adının altında</span></label>
+        <label class="ds-check"><input type="checkbox" id="dsBackCover" /> Arka kapak <span>logo, belge kimliği ve firma adı</span></label>
+        <label class="np-label">Sayfa boyutu (PDF)</label>
+        <div class="custom-select-wrapper np-select-wrap">
+          <select id="dsPaper" class="model-select">
+            <option value="A4">A4 (210 × 297 mm)</option>
+            <option value="A5">A5 (148 × 210 mm) — kapak A4 tasarımından ölçeklenir</option>
+            <option value="Letter">Letter (8,5 × 11 in)</option>
+          </select>
+          <span class="select-arrow">&#9662;</span>
+        </div>
+        <label class="ds-check"><input type="checkbox" id="dsPdfa" /> PDF/A-2b hazırlığı (deneysel) <span>XMP meta verisi, sRGB çıktı amacı ve yazdırılabilir bağlantılar eklenir; arşiv teslimi öncesi veraPDF ile doğrulayın</span></label>
+        <label class="ds-check"><input type="checkbox" id="dsOptimize" /> Çıktıda görselleri küçült <span>uzun kenarı 2000 px'i veya boyutu 600 KB'ı aşan fotoğraflar PDF ve HTML'de küçültülmüş kopyayla basılır (orijinal dosyalara dokunulmaz)</span></label>
+        <label class="ds-check"><input type="checkbox" id="dsIndex" /> Dizin <span>terim sözlüğündeki (sozluk.yaml) terimler, geçtikleri sayfalarla belgenin sonunda</span></label>
+
+        <div class="ds-section">Değişiklik çubukları</div>
+        <label class="ds-check"><input type="checkbox" id="dsChanges" /> Değişen içeriği kenar çizgisiyle işaretle <span>taban sürümden bu yana değişen paragraf, tablo satırı ve maddeler (git); PDF'e de basılır</span></label>
+        <div class="custom-select-wrapper np-select-wrap">
+          <select id="dsChangeBase" class="model-select"></select>
+          <span class="select-arrow">&#9662;</span>
+        </div>
+        <div class="ds-empty" id="dsChangeNote"></div>
+
+        <div class="ds-section">Revizyon geçmişi</div>
+        <div class="ds-rev-list" id="dsRevList"></div>
+        <div class="ds-rev-add">
+          <input type="text" id="dsRevRev" class="np-input ds-rev-rev" placeholder="Rev" maxlength="6" />
+          <input type="date" id="dsRevDate" class="np-input ds-rev-date" />
+          <input type="text" id="dsRevDesc" class="np-input ds-rev-desc" placeholder="Açıklama (seçili dilde)" />
+          <button class="np-cancel" onclick="suggestDsRevision()" title="Taban sürümden bu yana değişen bölümlerden açıklama öner">Öner</button>
+          <button class="np-cancel" onclick="addDsRevision()">Ekle</button>
+        </div>
+        <p class="np-hint">Ayarlar kılavuzun project.yaml dosyasına (kapak, cikti, revizyonlar) yazılır.</p>
+      </div>
+
+      <div class="np-foot">
+        <span class="np-status" id="dsStatus"></span>
+        <button class="np-cancel" onclick="closeDocSettings()">Vazgeç</button>
+        <button class="np-go" onclick="saveDocSettings()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Görsel İşaretleri -->
+  <div class="np-overlay" id="mkOverlay" style="display:none;">
+    <div class="np-modal mk-modal">
+      <div class="np-head">
+        <div class="np-title">Görsel işaretleri · <span id="mkTitle"></span></div>
+        <span class="dash-count" id="mkCount"></span>
+        <button class="np-close" onclick="closeMarkEditor()" title="Kapat">&#x2715;</button>
+      </div>
+      <div class="mk-stage" id="mkStage">
+        <div class="mk-frame">
+          <img id="mkImg" alt="" draggable="false" />
+          <div class="mk-layer" id="mkLayer"></div>
+        </div>
+      </div>
+      <div class="np-foot">
+        <span class="np-status">Tıkla: işaret ekle · sürükle: taşı · çift tık: etiket · sağ tık: sil</span>
+        <button class="np-cancel" onclick="mkState && (mkState.markers = [], renderMarkEditor())">Tümünü sil</button>
+        <button class="np-cancel" onclick="closeMarkEditor()">Vazgeç</button>
+        <button class="np-go" onclick="saveMarkEditor()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Görsel Raporu -->
+  <div class="np-overlay" id="arOverlay" style="display:none;">
+    <div class="np-modal ar-modal">
+      <div class="np-head">
+        <div class="np-title">Görsel raporu</div>
+        <button class="np-close" onclick="closeAssetReport()" title="Kapat">&#x2715;</button>
+      </div>
+      <div class="qc-body ar-body" id="arBody"></div>
+    </div>
+  </div>
+
+  <!-- Proje Panosu -->
+  <div class="np-overlay" id="dashOverlay" style="display:none;">
+    <div class="np-modal dash-modal">
+      <div class="np-head">
+        <div class="np-title">Proje panosu</div>
+        <input type="text" id="dashFilter" class="sb-filter dash-filter" placeholder="Kılavuz, model veya firma ara…" oninput="renderDashboard()" />
+        <label class="ds-check dash-models"><input type="checkbox" id="dashModels" onchange="renderDashboard()" /> Şablonlar</label>
+        <span class="dash-count" id="dashCount"></span>
+        <button class="np-close" onclick="closeDashboard()" title="Kapat">&#x2715;</button>
+      </div>
+      <div class="dash-body" id="dashBody"></div>
+    </div>
+  </div>
+
+  <!-- ISO 20607 Kapsam Raporu -->
+  <div class="np-overlay" id="isoOverlay" style="display:none;">
+    <div class="np-modal iso-modal">
+      <div class="np-head">
+        <div class="np-title">ISO 20607 kapsam raporu</div>
+        <button class="np-close" onclick="closeIsoReport()" title="Kapat">&#x2715;</button>
+      </div>
+      <div class="np-body">
+        <div class="iso-summary" id="isoSummary"></div>
+        <div class="iso-list" id="isoList"></div>
+        <p class="np-hint">Konu satırına tıklayınca ilk geçtiği yere gidilir. Kontrol, konunun anahtar kelimelerinin belgede geçip geçmediğine bakar; içeriğin yeterliliğini EN ISO 20607 / ISO 12100 6.4.5 ile ayrıca değerlendirin.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toplu Çıktı Modalı -->
+  <div class="np-overlay" id="beOverlay" style="display:none;">
+    <div class="np-modal">
+      <div class="np-head">
+        <div class="np-title">Toplu çıktı</div>
+        <button class="np-close" onclick="closeBatchExport()" title="Kapat">&#x2715;</button>
+      </div>
+      <div class="np-body">
+        <label class="np-label">Diller</label>
+        <div class="np-langs" id="beLangs"></div>
+        <label class="np-label">Biçimler</label>
+        <div class="np-langs" id="beFormats">
+          <label class="np-lang"><input type="checkbox" value="pdf" checked /> PDF</label>
+          <label class="np-lang"><input type="checkbox" value="html" /> HTML</label>
+          <label class="np-lang"><input type="checkbox" value="web" /> Web kılavuzu</label>
+        </div>
+        <p class="np-hint">Seçilen diller her biçimde tek dosyada birleşir: PDF ve HTML'de art arda, web kılavuzunda dil seçiciyle. Dosyalar <b id="beTarget">exports/</b> klasörüne kaydedilir ve tarayıcının indirme listesinde görünür.</p>
+        <p class="np-hint be-warn" id="bePdfHint" hidden>PDF için uygulamayı kapatıp <b>DocumentX.vbs</b> ile açın. Bu pencere PDF kaydedemez.</p>
+        <div class="be-log" id="beLog"></div>
+      </div>
+      <div class="np-foot">
+        <span class="np-status"></span>
+        <button class="np-cancel" onclick="openExportsFolder()">Klasörü aç</button>
+        <button class="np-go" id="beGo" onclick="submitBatchExport()">İndir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tarayıcı arka ucu: çalışma klasörü, git, görseller, dışa aktarım (Node/Electron yok) -->
+  <script src="web/vendor/js-yaml.min.js"></script>
+  <script src="web/fs.js"></script>
+  <script src="web/data-file.js"></script>
+  <script src="web/yaml-edit.js"></script>
+  <script src="web/git.js"></script>
+  <script src="web/assets.js"></script>
+  <script src="web/web-export.js"></script>
+  <script src="web/backend.js"></script>
+  <script src="web/watch.js"></script>
+  <script src="web/exporters.js"></script>
+  <script src="web/connect.js"></script>
+  <script src="web/api.js"></script>
+
+  <script src="state.js"></script>
+  <script src="brands.js"></script>
+  <script src="cover.js"></script>
+  <script src="header.js"></script>
+  <script src="data-resolve.js"></script>
+  <script src="iso7010.js"></script>
+  <script src="md-parser.js"></script>
+  <script src="glossary.js"></script>
+  <script src="figures.js"></script>
+  <script src="paginator.js"></script>
+  <script src="changes.js"></script>
+  <script src="document.js"></script>
+  <script src="iso20607.js"></script>
+  <script src="qc.js"></script>
+  <script src="compare.js"></script>
+  <script src="sidebar.js"></script>
+  <script src="search.js"></script>
+  <script src="export.js"></script>
+  <script src="images.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="editor.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

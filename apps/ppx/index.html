@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <script>/* DOCX kabuğunun çerçevesinde: logo kabuğun sol çubuğunda (CSS: html.docx-gomulu) */ if (window.top !== window.self) document.documentElement.classList.add('docx-gomulu');</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>P&amp;PX</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root { color-scheme: dark; --bg: #14161b; --card: #1b1e25; --line: #2f343e; --text: #e8eaef; --muted: #aab0bc; --red: #d40000; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 'Segoe UI', system-ui, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 16px 80px; }
+    h1 { font-size: 22px; font-weight: 600; margin: 0 0 22px; }
+    h2 { font-size: 15px; font-weight: 600; margin: 32px 0 10px; }
+    p { margin: 0 0 10px; color: var(--muted); }
+    a { color: #8ab4ff; }
+    [hidden] { display: none !important; }
+    .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .app { display: block; padding: 18px; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--red);
+      border-radius: 8px; color: inherit; text-decoration: none; }
+    .app:hover, .app:focus-visible { border-color: #5a606d; border-top-color: #ff0000; }
+    .app strong { display: block; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .app span { color: var(--muted); font-size: 13px; }
+    .panel { padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { font: inherit; color: var(--text); background: #2b3039; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+    button:hover { background: #363c47; }
+    button.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+    button.primary:hover { background: #ff0000; }
+    ol { margin: 0 0 14px; padding-left: 20px; color: var(--muted); }
+    li { margin-bottom: 6px; }
+    label { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+    input[type=text], input[type=password] { width: 100%; font: inherit; color: var(--text); background: #14161b; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+    .result { margin-top: 12px; white-space: pre-wrap; color: var(--text); font-size: 13px; }
+    .result.err { color: #ff8585; }
+    #empty { border-color: #6b5620; margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>P&amp;PX</h1>
+
+    <div id="work" hidden>
+      <div class="panel" id="empty" hidden>
+        <strong>Veritabanı boş</strong>
+        <p>Mevcut projeleri, makine kayıtlarını ve kod listesini almak için aşağıdaki "Klasörden aktar" düğmesini kullanın ve P&amp;PX klasörünü seçin; iki program da bulunur.</p>
+      </div>
+
+      <div class="apps">
+        <a class="app" href="P-IDX/P%26ID/codes/cizim.html"><strong>P&amp;ID</strong><span id="pidInfo">ISO 10628 · ISA-5.1</span></a>
+        <a class="app" href="PNOMATIKX/PNOMATIK/codes/cizim.html"><strong>Pnömatik</strong><span id="pnxInfo">ISO 1219-1 · ISO 1219-2</span></a>
+      </div>
+
+      <h2>Veritabanı</h2>
+      <div class="panel">
+        <p id="dbInfo">Bağlanıyor…</p>
+        <p id="programInfo" hidden></p>
+        <div class="actions">
+          <button type="button" id="syncNow" hidden>Şimdi eşitle</button>
+          <button type="button" id="importFolder">Klasörden aktar</button>
+          <button type="button" id="updateData" title="Kod listesini ve güvenlik kataloğunu seçilen P&amp;PX klasöründeki sürüme getirir. Projelere ve kayıtlara dokunmaz.">Program verilerini güncelle</button>
+          <button type="button" id="backup">Yedek indir</button>
+          <button type="button" id="restore">Yedekten yükle</button>
+          <button type="button" id="showConnect">GitHub deposuna bağla</button>
+          <button type="button" id="disconnect" hidden>Bağlantıyı kaldır</button>
+          <button type="button" id="install" hidden>Uygulama olarak yükle</button>
+          <button type="button" id="checkUpdate" hidden title="Programın yeni sürümü var mı, hemen bakar">Güncellemeleri denetle</button>
+          <input type="file" id="restoreFile" accept=".json" hidden>
+        </div>
+        <div class="result" id="result" role="status"></div>
+        <div class="actions" id="dataOffer" hidden>
+          <button type="button" class="primary" id="dataApply">Güncelle</button>
+          <button type="button" id="dataCancel">Vazgeç</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="connect" hidden>
+      <h2 style="margin-top:0">Verileriniz nerede dursun?</h2>
+      <p>Özel bir GitHub deposu veritabanı olur: ücretsizdir, her kayıt geçmişte durur, her bilgisayardan erişilir.</p>
+      <ol>
+        <li>Veriler DOCX'in ortak özel deposunda durur (<strong>docx-veri</strong>, <code>ppx/</code> klasörü). DOCX ana ekranındaki <strong>Veri bağlantısı</strong>na girilen ortak anahtar varsa bu ekran hiç sorulmaz. Depo yoksa <a href="https://github.com/new?name=docx-veri&amp;visibility=private" target="_blank" rel="noopener">özel depo oluşturun</a>.</li>
+        <li><a href="https://github.com/settings/personal-access-tokens/new?name=DOCX%20veri&amp;description=DOCX%20ortak%20veri%20deposu&amp;contents=write&amp;expires_in=365" target="_blank" rel="noopener">Erişim anahtarı oluşturun</a>. "Only select repositories" altında <strong>docx-veri</strong> deposunu seçin, "Generate token" deyin.</li>
+        <li>Anahtarı aşağıya yapıştırın. Yalnız bu tarayıcıda saklanır.</li>
+      </ol>
+      <form id="connectForm">
+        <label for="repo">Depo (kullanıcı/depo)</label>
+        <input type="text" id="repo" value="TheVanerr/docx-veri" autocomplete="off" spellcheck="false">
+        <label for="token">Erişim anahtarı</label>
+        <input type="password" id="token" autocomplete="off" spellcheck="false">
+        <div class="actions">
+          <button type="submit" class="primary">Bağlan</button>
+          <button type="button" id="localOnly">Şimdilik yalnız bu bilgisayarda kullan</button>
+        </div>
+      </form>
+      <div class="result" id="connectResult" role="status"></div>
+    </div>
+  </main>
+
+  <script>window.PPX_LAUNCHER = true;</script>
+  <script src="ortak/ppx-db.js"></script>
+  <script src="ortak/ppx-fs.js"></script>
+  <script src="ortak/ppx-github.js"></script>
+  <script src="ortak/ppx-boot.js"></script>
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const say = (el, text, isError) => {
+        el.textContent = text;
+        el.className = isError ? 'result err' : 'result';
+        // Yeni sonuç, bekleyen güncelleme sorusunu geçersiz kılar
+        if (el.id === 'result') $('dataOffer').hidden = true;
+      };
+
+      /* ── Kurulum ── */
+
+      $('connectForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const repo = $('repo').value.trim();
+        const token = $('token').value.trim();
+        if (!repo || !token) {
+          say($('connectResult'), 'Depo adı ve erişim anahtarı gerekli.', true);
+          return;
+        }
+        say($('connectResult'), 'Deneniyor…');
+        try {
+          await PpxBoot.connectGitHub(repo, token);
+          location.reload();
+        } catch (err) {
+          say($('connectResult'), err.message, true);
+        }
+      });
+      $('localOnly').addEventListener('click', () => {
+        PpxBoot.useLocal();
+        location.reload();
+      });
+
+      // Web uygulamasında anahtarsız açılış giriş ekranına döner (ppx-boot.js)
+      if (PpxBoot.locked) return;
+      const pwa = PpxBoot.pwa;
+      const settings = PpxBoot.settings();
+      if (!settings.mode) {
+        $('connect').hidden = false;
+        return;
+      }
+
+      /* ── Çalışma ekranı ── */
+
+      $('work').hidden = false;
+      $('showConnect').addEventListener('click', () => {
+        $('connect').hidden = !$('connect').hidden;
+        if (!$('connect').hidden) $('connect').scrollIntoView();
+      });
+      const github = settings.mode === 'github';
+      $('syncNow').hidden = !github;
+      $('disconnect').hidden = !github;
+      $('showConnect').textContent = github ? 'Depoyu ya da anahtarı değiştir' : 'GitHub deposuna bağla';
+      $('localOnly').hidden = github;
+      if (github) $('repo').value = settings.repo;
+      $('disconnect').addEventListener('click', async () => {
+        if (!pwa) {
+          PpxBoot.disconnect();
+          location.reload();
+          return;
+        }
+        // Web uygulaması: bağlantı kaldırma yerine çıkış. Önce eşitlenir, gönderilemeyen kayıt varsa sorulur.
+        say($('result'), 'Depoyla eşitleniyor…');
+        const res = await PpxBoot.logout();
+        if (res.ok) return;
+        const why = res.error ? ` (${res.error})` : '';
+        if (!confirm(`${res.pending} dosya depoya gönderilemedi${why}. Çıkarsanız bu değişiklikler kaybolur. Yine de çıkılsın mı?`)) {
+          say($('result'), `Çıkılmadı. ${res.pending} dosya bu cihazda bekliyor; gerekirse "Yedek indir" ile yedek alın.`, true);
+          return;
+        }
+        await PpxBoot.logout({ force: true });
+      });
+      const canPick = typeof window.showDirectoryPicker === 'function';
+      $('importFolder').hidden = !canPick;
+      $('updateData').hidden = !canPick && !pwa;
+      if (pwa) {
+        // Web uygulaması: yerel mod yok; çıkış bu cihazdaki program ve veri kopyasını siler
+        $('disconnect').textContent = 'Çıkış yap';
+        $('disconnect').title = 'Bu cihazdaki program ve veri kopyası silinir; depodaki veriler kalır.';
+        $('showConnect').textContent = 'Anahtarı değiştir';
+        $('updateData').title = 'Kod listesini ve güvenlik kataloğunu programın yayınlanan sürümüne getirir. Projelere ve kayıtlara dokunmaz.';
+        let installPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          installPrompt = e;
+          $('install').hidden = false;
+        });
+        window.addEventListener('appinstalled', () => { $('install').hidden = true; });
+
+        /* Çalışan program sürümü ve güncelleme denetimi: arka plandaki denetim hata verirse de burada görünür */
+        const showProgram = async () => {
+          const info = await PpxBoot.programInfo().catch(() => null);
+          $('programInfo').hidden = !info;
+          if (!info) return;
+          const when = info.at ? new Date(info.at).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+          $('programInfo').textContent = `Program sürümü: ${info.sha.slice(0, 7)}${when ? ` · ${when}` : ''}${info.message ? ` · ${info.message}` : ''}`;
+        };
+        showProgram();
+        PpxBoot.onProgramCheck((res) => {
+          showProgram();
+          const problem = res.state === 'error' ? res.error : res.warning && !res.offline ? res.warning : '';
+          if (problem) say($('result'), `Program güncellemesi denetlenemedi: ${problem}`, true);
+        });
+        $('checkUpdate').hidden = false;
+        $('checkUpdate').addEventListener('click', async () => {
+          say($('result'), 'Programın yeni sürümü denetleniyor…');
+          const res = await PpxBoot.checkProgram();
+          if (res.updated) say($('result'), 'Yeni sürüm indirildi, açılıyor…');
+          else if (res.state === 'ready' && !res.warning) say($('result'), 'Program güncel.');
+          else say($('result'), res.warning || res.error || 'Denetlenemedi.', !res.offline);
+        });
+        $('install').addEventListener('click', async () => {
+          if (!installPrompt) return;
+          installPrompt.prompt();
+          await installPrompt.userChoice.catch(() => null);
+          installPrompt = null;
+          $('install').hidden = true;
+        });
+      }
+
+      (async () => {
+        const result = $('result');
+        await PpxBoot.ready();
+        const db = PpxBoot.db();
+
+        async function refresh() {
+          const rows = await db.list();
+          const projects = (root) => new Set(rows.filter((r) => r.path.startsWith(root)).map((r) => r.path.slice(root.length).split('/')[0]).filter(Boolean)).size;
+          const machines = rows.filter((r) => /^ML\/kayitlar\/[^/]+\.json$/.test(r.path) && !r.path.endsWith('/kodlar.json')).length;
+          const size = rows.reduce((n, r) => n + (r.bytes ? r.bytes.length : 0), 0);
+          $('empty').hidden = PpxFs.hasProgramData(rows);
+          $('pidInfo').textContent = `${projects('P&ID/projects/')} proje · ${machines} makine kaydı`;
+          $('pnxInfo').textContent = `${projects('PNOMATIK/projects/')} proje`;
+          const s = db.status();
+          const where = github ? `GitHub deposu: ${settings.repo}` : 'Yerel mod: veriler yalnız bu tarayıcıda';
+          const state = s.error ? ` · ${s.error}` : s.pending ? ` · ${s.pending} dosya gönderilecek` : '';
+          $('dbInfo').textContent = `${where} · ${rows.length} kayıt · ${(size / 1024).toFixed(0)} KB${state}`;
+        }
+
+        db.onStatus(refresh);
+        await refresh();
+
+        $('syncNow').addEventListener('click', async () => {
+          const s = await db.sync();
+          say(result, s.error || 'Eşitlendi.', !!s.error);
+        });
+
+        /* ── Program verileri: kod listesi ve güvenlik kataloğu ── */
+
+        let offeredDir = null;
+        // Web uygulamasında kaynak, cihaza indirilen programın kendisidir; klasör seçilmez
+        const programSource = () => (pwa
+          ? Promise.resolve(PpxFs.programFolder(new URL('P-IDX/', location.href).href, 'P&PX programı'))
+          : window.showDirectoryPicker({ id: 'ppx-import', mode: 'read' }));
+        const keepNote = github ? 'Eski sürüm GitHub geçmişinde kalır.' : 'Eski sürüm saklanmaz; gerekirse önce "Yedek indir" ile yedek alın.';
+
+        /** Karşılaştırma depodaki son hâlle yapılır: başka bilgisayar daha yeni sürümü yazmış olabilir */
+        async function syncedFirst() {
+          if (!github) return true;
+          const s = await db.sync();
+          if (s.state === 'ok') return true;
+          say(result, `Depoyla eşitlenemedi, program verileri değişmedi. ${s.error || ''}`.trim(), true);
+          return false;
+        }
+
+        function offer(dir, lines) {
+          say(result, lines.concat(keepNote, 'Güncellensin mi?').join('\n'));
+          offeredDir = dir;
+          $('dataOffer').hidden = false;
+        }
+
+        $('updateData').addEventListener('click', async () => {
+          try {
+            const dir = await programSource();
+            say(result, 'Program verileri karşılaştırılıyor…');
+            if (!(await syncedFirst())) return;
+            const plan = await PpxFs.planProgramData(db, dir);
+            if (!plan.ok) {
+              say(result, plan.error, true);
+              return;
+            }
+            if (!plan.files.length) {
+              // Katalog aynı, yalnız sürüm bilgisi eksik: sorulmadan yazılır
+              if (plan.version && (await PpxFs.applyProgramData(db, plan)).ok) db.sync();
+              say(result, `Kod listesi ve güvenlik kataloğu güncel (sürüm ${plan.to.surum}).`);
+              return;
+            }
+            offer(dir, PpxFs.programDataSummary(plan));
+          } catch (e) {
+            if (e.name !== 'AbortError') say(result, e.message, true);
+          }
+        });
+
+        $('dataApply').addEventListener('click', async () => {
+          const dir = offeredDir;
+          offeredDir = null;
+          if (!dir) return;
+          say(result, 'Güncelleniyor…');
+          try {
+            if (!(await syncedFirst())) return;
+            // Onaydan sonra yeniden karşılaştırılır: arada eşitleme daha yeni sürüm getirmiş olabilir
+            const plan = await PpxFs.planProgramData(db, dir);
+            if (!plan.ok) {
+              say(result, plan.error, true);
+              return;
+            }
+            const res = await PpxFs.applyProgramData(db, plan);
+            if (!res.ok) {
+              say(result, res.error, true);
+              return;
+            }
+            await refresh();
+            const done = res.written
+              ? `${res.written} dosya güncellendi, kod listesi ve güvenlik kataloğu sürüm ${plan.to.surum}. Açık P&ID ve Pnömatik sayfalarını yenileyin.`
+              : `Kod listesi ve güvenlik kataloğu zaten güncel (sürüm ${plan.to.surum}).`;
+            say(result, done);
+            const s = await db.sync();
+            if (s.error) say(result, `${done}\nDepoya henüz gönderilemedi, bu cihazda bekliyor: ${s.error}`, s.state === 'error');
+          } catch (e) {
+            say(result, e.message, true);
+          }
+        });
+
+        $('dataCancel').addEventListener('click', () => {
+          offeredDir = null;
+          say(result, 'Program verileri değişmedi.');
+        });
+
+        $('importFolder').addEventListener('click', async () => {
+          try {
+            const dir = await window.showDirectoryPicker({ id: 'ppx-import', mode: 'read' });
+            say(result, 'Aktarılıyor…');
+            const res = await PpxFs.importFolder(db, dir, (p) => say(result, `Aktarılıyor… ${p.written} dosya`));
+            if (!res.ok) {
+              say(result, res.error, true);
+              return;
+            }
+            const lines = [`${res.sources.join(', ')}: ${res.written} dosya aktarıldı, ${res.kept} dosya veritabanında zaten vardı ve korundu.`];
+            if (res.skipped.length) lines.push(`Aktarılmayan büyük dosyalar (bilgisayarda kalır):\n${res.skipped.join('\n')}`);
+            say(result, lines.join('\n'));
+            await refresh();
+            db.sync();
+            // Korunan katalog programdakinden farklıysa güncelleme önerilir; onayda yeniden eşitlenip karşılaştırılır
+            const plan = await PpxFs.planProgramData(db, dir).catch(() => null);
+            if (plan && plan.ok && plan.files.length) offer(dir, lines.concat('', PpxFs.programDataSummary(plan)));
+          } catch (e) {
+            if (e.name !== 'AbortError') say(result, e.message, true);
+          }
+        });
+
+        $('backup').addEventListener('click', async () => {
+          const blob = new Blob([JSON.stringify(await db.exportBackup())], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `ppx-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          say(result, 'Yedek indirildi.');
+        });
+
+        $('restore').addEventListener('click', () => $('restoreFile').click());
+        $('restoreFile').addEventListener('change', async (e) => {
+          const file = e.target.files[0];
+          e.target.value = '';
+          if (!file) return;
+          try {
+            const res = await db.importBackup(JSON.parse(await file.text()));
+            say(result, `${res.written} dosya yüklendi, ${res.kept} dosya zaten vardı ve korundu.`);
+            await refresh();
+          } catch (err) {
+            say(result, err.message, true);
+          }
+        });
+      })().catch((e) => {
+        $('dbInfo').textContent = `Bağlanılamadı: ${e.message}`;
+      });
+    })();
+  </script>
+</body>
+</html>

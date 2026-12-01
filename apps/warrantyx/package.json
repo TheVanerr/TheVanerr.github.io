@@ -1,0 +1,10 @@
+{
+  "name": "warrantyx",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WarrantyX: Dolfin garanti belgesi (TR, EN, DE) ve CE uygunluk beyanı (TR, EN, DE) programı, vektörel PDF. Veritabanı ortak özel GitHub deposu docx-veri, warrantyx/ klasörü. Başlatmak için index.html dosyasını açın.",
+  "scripts": {
+    "test": "node --test test/wx.test.js",
+    "gomulu": "node tools/gomulu-uret.js"
+  }
+}

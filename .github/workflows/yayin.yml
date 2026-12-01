@@ -1,0 +1,99 @@
+# Tek yayın: main'e her gönderimde bütün uygulamaların testleri çalışır; hepsi geçerse site
+# GitHub Pages'e çıkar (https://thevanerr.github.io/docx/: kabuk, uygulamalar apps/<uygulama>/). Test geçmezse yayın olmaz,
+# açık sürüm değişmez. Bir kez: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# Not: apps/*/.github klasörleri eski depolardan kaldı; GitHub yalnız bu kök iş akışını çalıştırır.
+name: Yayın
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Kabuk (Makine sayfası kuralları)
+        run: node araclar/makine-test.js
+      - name: Kabuk (ortak GitHub anahtarı)
+        run: node araclar/anahtar-test.js
+      - name: Kabuk (tutarlılık denetimi)
+        run: node araclar/denetim-test.js
+      - name: Kabuk (düzeltme)
+        run: node araclar/duzelt-test.js
+      - name: Kabuk (kılavuz verisi)
+        run: node araclar/kilavuz-test.js
+      - name: Kabuk (test modu)
+        run: node araclar/test-modu-test.mjs
+      - name: BOMX
+        working-directory: apps/bomx
+        run: npm test
+      - name: WarrantyX
+        working-directory: apps/warrantyx
+        run: npm test
+      - name: P&PX
+        working-directory: apps/ppx
+        run: npm test
+      - name: DocumentX (birim testleri)
+        working-directory: apps/documentx/codes
+        run: npm run test:unit
+      - name: SoftwareX
+        working-directory: apps/softwarex
+        run: npm test
+      - name: R&AX (GitHub deposu)
+        working-directory: apps/rax
+        run: node --test test/github.test.js
+      - name: ELECTRICX (GitHub deposu)
+        working-directory: apps/electricx
+        run: node --test test/ex-github.test.js
+      - name: LayoutX
+        working-directory: apps/layoutx
+        run: |
+          python -m py_compile layout_app.py layout_db.py tools/build_site.py
+          python tools/test_layout_db.py
+
+  # Site ayrı işte üretilip yüklenir; dağıtım ayrı işte, paket kesinleştikten sonra başlar
+  # (aynı işte yükleyip hemen dağıtınca deploy-pages paketi bazen bulamıyor: "No artifacts named github-pages").
+  site:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Site
+        run: node araclar/site-hazirla.mjs _site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  yayin:
+    needs: site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

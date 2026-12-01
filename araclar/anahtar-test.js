@@ -1,0 +1,229 @@
+/* kabuk/anahtar.js (ana ekran > Veri bağlantısı) testi. Tarayıcısız: sayfa öğeleri ve GitHub sahte.
+   Sahte öğeler tarayıcı gibi davranır: boş sınıf adı DOMTokenList hatası verir (30.11.2026'daki hata).
+   Kullanım: node araclar/anahtar-test.js */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const KOD = fs.readFileSync(path.join(__dirname, '..', 'kabuk', 'anahtar.js'), 'utf8');
+const GUN = 86400000;
+
+function oge() {
+  const siniflar = new Set();
+  const dinleyici = {};
+  return {
+    value: '', textContent: '', hidden: false, disabled: false,
+    set className(v) { siniflar.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => siniflar.add(c)); },
+    get className() { return [...siniflar].join(' '); },
+    classList: {
+      add(c) {
+        if (c === '' || /\s/.test(c)) {
+          const e = new Error("Failed to execute 'add' on 'DOMTokenList': The token provided must not be empty.");
+          e.name = 'SyntaxError';
+          throw e;
+        }
+        siniflar.add(c);
+      },
+      contains: (c) => siniflar.has(c)
+    },
+    addEventListener(t, f) { dinleyici[t] = f; },
+    tetikle: (t, e) => dinleyici[t](e || {})
+  };
+}
+
+/** Sayfayı kurar ve anahtar.js'i çalıştırır. github: yol → { status, body, headers } ya da 'ag' (bağlantı yok) */
+function sayfa({ github = {}, kayitli = null, onay = true } = {}) {
+  const o = { anDurum: oge(), anSil: oge(), anKaydet: oge(), anGiris: oge(), anNot: oge(), anBitis: oge() };
+  const depo = new Map(kayitli ? [['docx_github', JSON.stringify(kayitli)]] : []);
+  const istekler = [];
+  const hatalar = [];
+  const ortam = {
+    document: { getElementById: (id) => o[id] || null },
+    localStorage: { getItem: (k) => (depo.has(k) ? depo.get(k) : null), setItem: (k, v) => depo.set(k, String(v)), removeItem: (k) => depo.delete(k) },
+    window: { confirm: () => onay },
+    AbortController, setTimeout, clearTimeout, Date, JSON, Math, Error, String, Number,
+    fetch: async (url, init) => {
+      istekler.push({ url, init });
+      const yol = url.replace('https://api.github.com', '');
+      const y = github[yol];
+      if (y === 'ag') throw new TypeError('Failed to fetch');
+      const v = y || { status: 404, body: { message: 'Not Found' } };
+      const basliklar = Object.fromEntries(Object.entries(v.headers || {}).map(([k, d]) => [k.toLowerCase(), d]));
+      return { ok: v.status >= 200 && v.status < 300, status: v.status, headers: { get: (k) => basliklar[k.toLowerCase()] ?? null }, json: async () => v.body };
+    }
+  };
+  vm.createContext(ortam);
+  vm.runInContext(KOD, ortam);
+  const kaydet = async (token, bitis) => {
+    o.anGiris.value = token;
+    if (bitis !== undefined) o.anBitis.value = bitis;
+    try { await o.anKaydet.tetikle('click'); } catch (e) { hatalar.push(e); }
+    for (let i = 0; i < 20 && o.anKaydet.disabled; i += 1) await new Promise((r) => setTimeout(r, 5));
+  };
+  return { o, depo, istekler, hatalar, kaydet, kayit: () => (depo.has('docx_github') ? JSON.parse(depo.get('docx_github')) : null) };
+}
+
+const ben = (bitis) => ({ status: 200, body: { login: 'ornek' }, headers: bitis ? { 'github-authentication-token-expiration': bitis } : {} });
+const veriDeposu = (body, status = 200) => ({ '/repos/TheVanerr/docx-veri': { status, body } });
+
+const testler = [];
+const test = (ad, fn) => testler.push([ad, fn]);
+
+test('açılış: anahtar yoksa durum yazar, Sil gizli', async () => {
+  const s = sayfa();
+  assert.match(s.o.anDurum.textContent, /Ortak anahtar yok/);
+  assert.equal(s.o.anSil.hidden, true);
+});
+
+test('geçerli anahtar: denenir, kaydedilir, düğme yeniden açılır, kullanıcı ve bitiş görünür', async () => {
+  const s = sayfa({ github: { '/user': ben('2099-03-01 12:00:00 UTC'), ...veriDeposu({ private: true, permissions: { push: true } }) } });
+  await s.kaydet('  github_pat_ornek  ');
+  assert.deepEqual(s.hatalar, []);
+  assert.equal(s.o.anKaydet.disabled, false);
+  const k = s.kayit();
+  assert.equal(k.token, 'github_pat_ornek', 'boşluklar atılır');
+  assert.equal(k.kullanici, 'ornek');
+  assert.equal(new Date(k.bitis).toISOString(), '2099-03-01T12:00:00.000Z');
+  assert.match(s.o.anDurum.textContent, /Ortak anahtar kayıtlı \(ornek\)\. Bitiş: 01\.03\.2099/);
+  assert.equal(s.o.anGiris.value, '', 'giriş kutusu boşaltılır');
+  assert.equal(s.o.anSil.hidden, false);
+  assert.match(s.o.anNot.textContent, /^Kaydedildi\./);
+  assert.ok(s.istekler.every((i) => i.init.headers.Authorization === 'Bearer github_pat_ornek' && i.init.cache === 'no-store'));
+});
+
+test('"deneniyor" yazısı takılı kalmaz: deneme sırasında durum değişir, sonunda sonuç yazılır', async () => {
+  const s = sayfa({ github: { '/user': ben(), ...veriDeposu({ private: true, permissions: { push: true } }) } });
+  s.o.anGiris.value = 'x';
+  const is = s.o.anKaydet.tetikle('click');
+  assert.equal(s.o.anDurum.textContent, 'Anahtar deneniyor…');
+  assert.equal(s.o.anKaydet.disabled, true);
+  await is;
+  assert.notEqual(s.o.anDurum.textContent, 'Anahtar deneniyor…');
+  assert.equal(s.o.anKaydet.disabled, false);
+});
+
+test('geçersiz anahtar (401): kaydedilmez, hata yazılır', async () => {
+  const s = sayfa({ github: { '/user': { status: 401, body: { message: 'Bad credentials' } } } });
+  await s.kaydet('yanlis');
+  assert.deepEqual(s.hatalar, []);
+  assert.equal(s.kayit(), null);
+  assert.match(s.o.anDurum.textContent, /geçersiz/);
+  assert.ok(s.o.anDurum.classList.contains('hata'));
+  assert.equal(s.o.anKaydet.disabled, false);
+});
+
+test('internet yok: kaydedilmez, hata yazılır, düğme açılır', async () => {
+  const s = sayfa({ github: { '/user': 'ag' } });
+  await s.kaydet('x');
+  assert.equal(s.kayit(), null);
+  assert.match(s.o.anDurum.textContent, /İnternet bağlantısı yok/);
+  assert.equal(s.o.anKaydet.disabled, false);
+});
+
+test('anahtarın docx-veri erişimi yok: kaydedilir, not uyarır', async () => {
+  const s = sayfa({ github: { '/user': ben() } });
+  await s.kaydet('x');
+  assert.ok(s.kayit());
+  assert.match(s.o.anNot.textContent, /erişimi yok/);
+});
+
+test('yalnız okuma izni: kaydedilir, not yazma iznini ister', async () => {
+  const s = sayfa({ github: { '/user': ben(), ...veriDeposu({ private: true, permissions: { push: false } }) } });
+  await s.kaydet('x');
+  assert.ok(s.kayit());
+  assert.match(s.o.anNot.textContent, /Read and write/);
+});
+
+test('docx-veri herkese açıksa anahtar kaydedilmez', async () => {
+  const s = sayfa({ github: { '/user': ben(), ...veriDeposu({ private: false }) } });
+  await s.kaydet('x');
+  assert.equal(s.kayit(), null);
+  assert.match(s.o.anDurum.textContent, /herkese açık/);
+  assert.ok(s.o.anDurum.classList.contains('hata'));
+});
+
+test('boş giriş: istek atılmaz', async () => {
+  const s = sayfa();
+  await s.kaydet('   ');
+  assert.equal(s.istekler.length, 0);
+});
+
+test('GitHub bitiş başlığını tarayıcıya vermez: girilen tarih kaydedilir (günün sonu), kutu dolu kalır', async () => {
+  const s = sayfa({ github: { '/user': ben(), ...veriDeposu({ private: true, permissions: { push: true } }) } });
+  await s.kaydet('x', '2099-03-01');
+  assert.equal(s.kayit().bitis, new Date(2099, 2, 1, 23, 59, 59).getTime());
+  assert.match(s.o.anDurum.textContent, /Bitiş: 01\.03\.2099/);
+  assert.equal(s.o.anBitis.value, '2099-03-01');
+});
+
+test('tarih girilmezse kaydedilir, durum tarihin girilmediğini söyler', async () => {
+  const s = sayfa({ github: { '/user': ben(), ...veriDeposu({ private: true, permissions: { push: true } }) } });
+  await s.kaydet('x', '');
+  assert.equal(s.kayit().bitis, null);
+  assert.match(s.o.anDurum.textContent, /Bitiş tarihi girilmedi/);
+});
+
+test('başlık okunabilirse (ileride) girilen tarihin önüne geçer', async () => {
+  const s = sayfa({ github: { '/user': ben('2099-06-30 12:00:00 UTC'), ...veriDeposu({ private: true, permissions: { push: true } }) } });
+  await s.kaydet('x', '2099-03-01');
+  assert.equal(new Date(s.kayit().bitis).toISOString(), '2099-06-30T12:00:00.000Z');
+});
+
+test('yalnız bitiş tarihi güncellenir: anahtar yeniden denenmez, öbür alanlar kalır', async () => {
+  const s = sayfa({ kayitli: { token: 'x', kullanici: 'ornek', bitis: null, kayit: 1 } });
+  await s.kaydet('', '2099-12-31');
+  assert.equal(s.istekler.length, 0);
+  const k = s.kayit();
+  assert.equal(k.token, 'x');
+  assert.equal(k.kullanici, 'ornek');
+  assert.equal(k.bitis, new Date(2099, 11, 31, 23, 59, 59).getTime());
+  assert.match(s.o.anNot.textContent, /Bitiş tarihi kaydedildi/);
+});
+
+test('açılışta tarih kutusu kayıtlı tarihle dolar; geçersiz tarih yok sayılır', async () => {
+  const s = sayfa({ kayitli: { token: 'x', bitis: new Date(2099, 2, 1, 23, 59, 59).getTime() } });
+  assert.equal(s.o.anBitis.value, '2099-03-01');
+  const y = sayfa({ kayitli: { token: 'x', kullanici: 'ornek' } });
+  await y.kaydet('', '01.03.2099');
+  assert.equal(y.kayit().bitis, undefined, 'biçimi yanlış tarih yazılmaz');
+});
+
+test('bitişe 14 gün kala uyarı, süresi dolunca hata', async () => {
+  const yakin = sayfa({ kayitli: { token: 'x', kullanici: 'ornek', bitis: Date.now() + 5 * GUN } });
+  assert.ok(yakin.o.anDurum.classList.contains('uyari'));
+  assert.match(yakin.o.anDurum.textContent, /\(5 gün\)/);
+  const dolmus = sayfa({ kayitli: { token: 'x', bitis: Date.now() - GUN } });
+  assert.ok(dolmus.o.anDurum.classList.contains('hata'));
+  assert.match(dolmus.o.anDurum.textContent, /doldu/);
+  const uzak = sayfa({ kayitli: { token: 'x', bitis: Date.now() + 100 * GUN } });
+  assert.ok(!uzak.o.anDurum.classList.contains('uyari') && !uzak.o.anDurum.classList.contains('hata'));
+});
+
+test('Sil: onaylanınca anahtar silinir, vazgeçilirse kalır', async () => {
+  const vazgec = sayfa({ kayitli: { token: 'x' }, onay: false });
+  vazgec.o.anSil.tetikle('click');
+  assert.ok(vazgec.kayit());
+  const sil = sayfa({ kayitli: { token: 'x' } });
+  sil.o.anSil.tetikle('click');
+  assert.equal(sil.kayit(), null);
+  assert.match(sil.o.anDurum.textContent, /Ortak anahtar yok/);
+  assert.equal(sil.o.anSil.hidden, true);
+  assert.equal(sil.o.anBitis.value, '');
+});
+
+(async () => {
+  let gecen = 0;
+  for (const [ad, fn] of testler) {
+    try {
+      await fn();
+      gecen += 1;
+      console.log('TAMAM ', ad);
+    } catch (e) {
+      console.log('HATA  ', ad, '\n       ', e.message);
+    }
+  }
+  console.log(`${gecen}/${testler.length} test geçti`);
+  if (gecen !== testler.length) process.exit(1);
+})();

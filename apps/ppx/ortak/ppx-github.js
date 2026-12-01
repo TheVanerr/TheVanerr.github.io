@@ -1,0 +1,211 @@
+/* GitHub deposu veritabanı olarak. Sunucu kodu yoktur, tarayıcı doğrudan GitHub API'siyle konuşur.
+   Ayrı dosya yazmak yerine Git'in kendi yapı taşları kullanılır: ağaç, commit, dal başı.
+   Dal başı "yalnız ileri" güncellenir; başka cihaz arada göndermişse GitHub reddeder, hiçbir şey ezilmez. */
+
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) module.exports = factory();
+  else root.PpxGitHub = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const API = 'https://api.github.com';
+  const INLINE_LIMIT = 100 * 1024;
+
+  function isText(bytes) {
+    try {
+      new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function bytesToBase64(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  }
+
+  function base64ToBytes(text) {
+    const binary = atob(String(text).replace(/\s/g, ''));
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+    return out;
+  }
+
+  function failure(message, extra) {
+    return Object.assign(new Error(message), extra);
+  }
+
+  async function explain(res) {
+    let detail = '';
+    try {
+      detail = (await res.json()).message || '';
+    } catch { /* gövde JSON değilse durum kodu yeter */ }
+    const retryAfter = Number(res.headers.get('retry-after')) || 0;
+    const limited = retryAfter > 0 || res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
+    if (res.status === 401) return failure('GitHub anahtarı geçersiz ya da süresi dolmuş. Ana ekrandan yenileyin.', { auth: true, status: 401 });
+    if ((res.status === 403 || res.status === 429) && limited) {
+      return failure('GitHub hız sınırına ulaşıldı. Kayıtlar bu cihazda bekliyor, kendiliğinden gönderilecek.', { retryAfterMs: (retryAfter || 60) * 1000 });
+    }
+    if (res.status === 403) return failure('GitHub anahtarının bu depoya yazma izni yok (Contents: Read and write gerekli).', { auth: true, status: 403 });
+    if (res.status === 404) return failure('Depo bulunamadı ya da anahtarın bu depoya erişimi yok.', { auth: true, status: 404 });
+    if (res.status >= 500) return failure('GitHub şu an yanıt vermiyor. Kayıtlar bu cihazda bekliyor.', { offline: true });
+    return failure(`GitHub hatası ${res.status}: ${detail}`, { status: res.status });
+  }
+
+  /** repo: "kullanici/depo". fetchFn testlerde sahte sunucuya bağlanır. */
+  function createRemote(options) {
+    const [owner, name] = String(options.repo || '').split('/');
+    if (!owner || !name) throw new Error('Depo adı kullanici/depo biçiminde olmalı');
+    const token = options.token || '';
+    const fetchFn = options.fetchFn || ((...args) => fetch(...args));
+    const base = `${API}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
+    let branch = null;
+    let emptyBlob = null;
+
+    async function send(method, path, body, allow) {
+      let res;
+      try {
+        res = await fetchFn(`${base}${path}`, {
+          method,
+          // GitHub yanıtları 60 saniye önbelleğe alınabilir; eski dal başı okunursa eşitleme yanılır
+          cache: 'no-store',
+          headers: Object.assign(
+            { Accept: 'application/vnd.github+json' },
+            token ? { Authorization: `Bearer ${token}` } : {},
+            body ? { 'Content-Type': 'application/json' } : {}
+          ),
+          body: body ? JSON.stringify(body) : undefined
+        });
+      } catch {
+        throw failure('İnternet bağlantısı yok. Kayıtlar bu cihazda bekliyor.', { offline: true });
+      }
+      if (allow && allow.includes(res.status)) return { status: res.status, data: null };
+      if (!res.ok) throw await explain(res);
+      return { status: res.status, data: await res.json() };
+    }
+
+    async function info() {
+      const { data } = await send('GET', '');
+      branch = data.default_branch;
+      return { private: !!data.private, branch: data.default_branch };
+    }
+
+    async function ensureBranch() {
+      if (!branch) await info();
+      return branch;
+    }
+
+    // Son okunan dal başı: dal yanıtı commit'in ağacını ve tarihini de verir, commitInfo yeniden sormaz
+    let lastHead = null;
+
+    /** Dal başı; depo henüz boşsa (dal yok) null. Dal bilinmiyorsa önce main denenir,
+        yoksa varsayılan dal depo bilgisinden öğrenilir (farklıysa bir kez daha sorulur). */
+    async function headSha() {
+      const guess = !branch;
+      let name = branch || 'main';
+      let { data } = await send('GET', `/branches/${name}`, null, [404, 409]);
+      if (!data && guess) {
+        await info();
+        if (branch !== name) {
+          name = branch;
+          ({ data } = await send('GET', `/branches/${name}`, null, [404, 409]));
+        }
+      }
+      if (!data) return null;
+      branch = name;
+      const c = data.commit;
+      lastHead = { sha: c.sha, treeSha: c.commit.tree.sha, at: Date.parse(c.commit.committer.date) };
+      return c.sha;
+    }
+
+    async function commitInfo(sha) {
+      if (lastHead && lastHead.sha === sha) return Object.assign({}, lastHead);
+      const { data } = await send('GET', `/git/commits/${sha}`);
+      return { sha, treeSha: data.tree.sha, at: Date.parse(data.committer.date) };
+    }
+
+    /** Ortak depoda (docx-veri) programın klasörü: okunan yollardan çıkarılır, yazılan yollara eklenir */
+    const folder = String(options.klasor || '').replace(/^\/+|\/+$/g, '');
+    const full = (path) => (folder ? `${folder}/${path}` : path);
+    let cached = null;
+
+    /** Klasörün ağaç kimliği; klasör yoksa null */
+    async function folderTree(sha) {
+      for (const part of folder.split('/')) {
+        const { data } = await send('GET', `/git/trees/${sha}`);
+        const entry = data.tree.find((e) => e.path === part && e.type === 'tree');
+        if (!entry) return null;
+        sha = entry.sha;
+      }
+      return sha;
+    }
+
+    function listing(sha, data) {
+      if (cached && cached.sha === sha) return new Map(cached.map);
+      if (data.truncated) throw new Error('Depo bir seferde okunamayacak kadar büyük');
+      const map = new Map(data.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));
+      cached = { sha, map };
+      return new Map(map);
+    }
+
+    /** @returns yol → dosya kimliği (klasöre göre). Klasör değişmediyse yeniden işlenmez.
+        Klasörün ağacı tek istekle gelir (<kök ağaç>:<klasör>); 404'te klasör eski yoldan aranır, yoksa boş. */
+    async function tree(sha) {
+      if (folder) {
+        const { data } = await send('GET', `/git/trees/${sha}:${folder.split('/').map(encodeURIComponent).join('/')}?recursive=1`, null, [404]);
+        if (data) return listing(data.sha, data);
+        sha = await folderTree(sha);
+      }
+      if (!sha) return new Map();
+      if (cached && cached.sha === sha) return new Map(cached.map);
+      const { data } = await send('GET', `/git/trees/${sha}?recursive=1`);
+      return listing(sha, data);
+    }
+
+    async function blob(sha) {
+      const { data } = await send('GET', `/git/blobs/${sha}`);
+      return base64ToBytes(data.content);
+    }
+
+    /** Boş depoda ağaç ve commit oluşturulamaz; ilk commit dosya arayüzüyle atılır */
+    async function init() {
+      await send('PUT', `/contents/${full('README.md')}`, {
+        message: 'P&PX veri deposu',
+        content: btoa('# P&PX veri deposu\n\nBu depo P&PX programi tarafindan yonetilir. Dosyalari elle degistirmeyin.\n')
+      });
+    }
+
+    const canInline = (bytes) => bytes.length > 0 && bytes.length <= INLINE_LIMIT && isText(bytes);
+
+    async function postBlob(bytes) {
+      const { data } = await send('POST', '/git/blobs', { content: bytesToBase64(bytes), encoding: 'base64' });
+      return data.sha;
+    }
+
+    /** Küçük metin dosyaları ağaç isteğinin içinde gider: istek sayısı dosya sayısından bağımsız kalır */
+    async function treeEntry(entry) {
+      const row = { path: full(entry.path), mode: '100644', type: 'blob' };
+      if (entry.remove) return Object.assign(row, { sha: null });
+      if (canInline(entry.bytes)) return Object.assign(row, { content: new TextDecoder('utf-8', { ignoreBOM: true }).decode(entry.bytes) });
+      if (entry.bytes.length) return Object.assign(row, { sha: await postBlob(entry.bytes) });
+      if (!emptyBlob) emptyBlob = await postBlob(entry.bytes);
+      return Object.assign(row, { sha: emptyBlob });
+    }
+
+    async function commit(head, entries, message) {
+      const rows = [];
+      for (const entry of entries) rows.push(await treeEntry(entry));
+      const newTree = (await send('POST', '/git/trees', { base_tree: head.treeSha, tree: rows })).data;
+      const created = (await send('POST', '/git/commits', { message, tree: newTree.sha, parents: [head.sha] })).data;
+      const moved = await send('PATCH', `/git/refs/heads/${await ensureBranch()}`, { sha: created.sha, force: false }, [409, 422]);
+      if (!moved.data) throw failure('Depo arada değişti', { conflict: true });
+      return { sha: created.sha, treeSha: newTree.sha, at: Date.parse(created.committer.date) };
+    }
+
+    return { id: `${owner}/${name}`, folder, info, headSha, commitInfo, tree, blob, init, commit, canInline };
+  }
+
+  return { createRemote };
+});
