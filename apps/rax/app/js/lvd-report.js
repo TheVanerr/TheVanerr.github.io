@@ -194,7 +194,7 @@
     };
 
     /* Kapak */
-    sections.push({ cover: true, html: cover(m, ev, lang, ctx).replace(/^(s*<[a-z][w-]*)/i, `$1${at(KY.onBilgi)}`) });
+    sections.push({ cover: true, html: cover(m, ev, lang, ctx).replace(/^(\s*<[a-z][\w-]*)/i, `$1${at(KY.onBilgi)}`) });
 
     /* Doküman kontrol + içindekiler + tablo / şekil dizini (satırlar en sonda yazılır) */
     {
