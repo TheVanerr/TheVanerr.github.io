@@ -246,6 +246,8 @@ async function testPdf() {
   check('Kapak B: DE kılavuzda dil etiketi ve çeviri ibaresi', coverB({ lang: 'de' }).querySelector('.k-dil').textContent === 'DE' && coverB({ lang: 'de' }).textContent.includes('Übersetzung der Originalbetriebsanleitung'));
   check('Kapak B: orijinal_dil ile EN orijinal, TR çeviri', coverB({ lang: 'en', originalLangs: ['en', 'de'] }).textContent.includes('Original instructions')
     && !coverB({ lang: 'en', originalLangs: ['en', 'de'] }).textContent.includes('Translation') && coverB({ lang: 'tr', originalLangs: ['en'] }).textContent.includes('Orijinal talimatların çevirisi'));
+  check('Kapak B: orijinal_dil yazılmamışsa EN orijinal, TR ve DE çeviri', coverB({ lang: 'en' }).textContent.includes('Original instructions')
+    && coverB({ lang: 'tr' }).textContent.includes('Orijinal talimatların çevirisi') && coverB({ lang: 'de' }).textContent.includes('Übersetzung der Originalbetriebsanleitung'));
   check('Kapak B: çeviri yoksa makine tipi satırı çıkmaz', !coverB({ lang: 'de' }).querySelector('.k-tur'));
   check('Kapak B: QR seçeneği', !!coverB({ corner: 'qr' }).querySelector('.k-qr') && !coverB({ corner: 'qr' }).querySelector('.k-dil'));
   check('Kapak B: çizim yoksa yedek görünüm', !!coverB({ drawing: '' }).querySelector('.k-cizim-yok'));

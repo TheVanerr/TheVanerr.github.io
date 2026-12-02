@@ -371,11 +371,12 @@ test('belge durumu: taslak yok (her zaman yayın), revizyon, kapandı ↔ açık
   const yerler = seri.kayitlar.map((k) => k.yer).join(' | ');
   assert.ok(/makine seri no/.test(yerler), 'LVD kapağındaki makine seri no');
   assert.ok(/Kılavuz kapsamı \(metinde\)/.test(yerler), 'DATA metnindeki eski seri no');
-  assert.strictEqual(bas(/orijinal talimat AB dilinde değil/).length, 1);
+  assert.ok(!bas(/orijinal talimat AB dilinde değil/).length, 'orijinal_dil yazılmamışsa EN orijinal sayılır');
   // Olgular: teknik dosya ve teslim paketi okur
   const durum = r.olgular.filter((o) => o.konu === 'belge-durumu');
   assert.deepStrictEqual(durum.map((o) => o.yayin), [true, true]);
-  assert.ok(r.olgular.find((o) => o.konu === 'kilavuz-dil').ceviri.includes('en'));
+  assert.deepStrictEqual(r.olgular.find((o) => o.konu === 'kilavuz-dil').orijinal, ['en']);
+  assert.ok(r.olgular.find((o) => o.konu === 'kilavuz-dil').ceviri.includes('tr'));
   // "orijinal_dil" bilerek yazılmışsa sorulmaz
   d[yaml] = `${d[yaml]}orijinal_dil: [en, de]\n`;
   const r2 = await D.denetle(m, okuyucuKur(d));

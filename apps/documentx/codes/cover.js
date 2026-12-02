@@ -197,8 +197,8 @@ function coverHeading(opts, i18n, withDivider) {
 /* Bilgi satırı: seri no ve hazırlayan boşsa sütun çıkmaz (model kılavuzu dört sütun). */
 function coverInfoRow(opts, i18n) {
   const labels = i18n.coverLabels;
-  // "Orijinal talimatlar": project.yaml > orijinal_dil (originalLangs) ya da varsayılan dil; öbür diller çeviri
-  const originals = (Array.isArray(opts.originalLangs) && opts.originalLangs.length ? opts.originalLangs : [opts.originalLang || 'tr']).map(s => String(s).toLowerCase());
+  // "Original instructions": project.yaml > orijinal_dil (originalLangs); yazılmamışsa İngilizce. Öbür diller (TR, DE …) çeviri
+  const originals = (Array.isArray(opts.originalLangs) && opts.originalLangs.length ? opts.originalLangs : ['en']).map(s => String(s).toLowerCase());
   const isOriginal = originals.includes(String(opts.lang || '').toLowerCase());
   const rows = [
     [labels.serial, opts.serial],

@@ -768,7 +768,7 @@
     }
   }
 
-  /* Orijinal talimat dili: project.yaml > orijinal_dil (dil ya da liste); yazılmamışsa varsayilan_dil (DocumentX kapağı da böyle
+  /* Orijinal talimat dili: project.yaml > orijinal_dil (dil ya da liste); yazılmamışsa İngilizce (DocumentX kapağı da böyle
      basar: apps/documentx/codes/cover.js). 2006/42/AT Ek I 1.7.4.1: talimat AB resmî dillerinden birinde, "Orijinal
      talimatlar" üreticinin doğruladığı dil sürümünde, çeviriler orijinalle birlikte. */
   const AB_DILLERI = new Set(['bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'ga', 'hr', 'hu', 'it', 'lt', 'lv', 'mt', 'nl', 'pl', 'pt', 'ro', 'sk', 'sl', 'sv']);
@@ -795,8 +795,9 @@
     const orijinal = yamlListe(y, 'orijinal_dil');
     const dl = diller ? diller.liste : [];
     const acik = !!(orijinal && orijinal.liste.length);
-    const or = acik ? orijinal.liste : varsayilan && varsayilan.liste.length ? [varsayilan.liste[0]] : ['tr'];
-    const anahtar = acik ? 'orijinal_dil' : 'varsayilan_dil';
+    // Yazılmamışsa orijinal İngilizcedir (DocumentX kapağı da öyle basar: apps/documentx/codes/cover.js); TR, DE … çeviri
+    const or = acik ? orijinal.liste : ['en'];
+    const anahtar = acik ? 'orijinal_dil' : 'orijinal_dil (yazılmamış: EN)';
     const konum = { dosya: yYolu, satir: ((acik ? orijinal : varsayilan) || diller || {}).satir };
     const ceviri = dl.filter((d) => !or.includes(d));
     t.konum(konum).ekle({ konu: 'kilavuz-dil', yer: `project.yaml › ${anahtar}`, ham: `orijinal: ${or.join(', ')}${ceviri.length ? ` · çeviri: ${ceviri.join(', ')}` : ''}`, diller: dl, orijinal: or, ceviri, acik });

@@ -76,7 +76,7 @@ function applyGuideMeta(res) {
     drawing: res.kapakCizim,
     drawingStyle: kapak.cizim_stili,
     originalLang: res.varsayilanDil,
-    // project.yaml > orijinal_dil (dil ya da liste): üreticinin doğruladığı sürümler; yoksa varsayılan dil
+    // project.yaml > orijinal_dil (dil ya da liste): üreticinin doğruladığı sürümler; yoksa İngilizce (cover.js)
     originalLangs: Array.isArray(res.orijinalDil) && res.orijinalDil.length ? res.orijinalDil : null
   };
   currentRevisions = Array.isArray(res.revizyonlar) ? res.revizyonlar : [];
