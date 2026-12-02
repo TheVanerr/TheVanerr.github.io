@@ -71,6 +71,22 @@
     ['L3', '#8f969c', d3('Faz 3 · gri', 'Phase 3 · grey', 'Außenleiter 3 · grau')],
     ['N', '#2e6fd2', d3('Nötr · mavi', 'Neutral · blue', 'Neutralleiter · blau')],
     ['PE', 'url(#gy)', d3('Koruma topraklaması · yeşil-sarı', 'Protective earth · green-yellow', 'Schutzleiter · grün-gelb')]];
+  /* Tek fazlı besleme: L, N, PE */
+  const CORES_1 = [['L', '#8b5a2b', d3('Faz · kahverengi', 'Phase · brown', 'Außenleiter · braun')], CORES[3], CORES[4]];
+
+  /* Besleme sistemi: elektrik.faz = 1 tek faz (L + N + PE); boş ya da 3 ise üç faz (3P + N + PE).
+     Nominal akım I = P / (k · U · cos φ), gerilim düşümü ΔU = k' · I · L · ρ · cos φ / S:
+     3 fazda k = k' = √3; tek fazda k = 1, k' = 2 (gidiş + dönüş iletkeni). Uygulama (app.js) da bunları kullanır. */
+  const tekFaz = (E) => String((E || {}).faz == null ? '' : E.faz).trim() === '1';
+  const akimKatsayi = (E) => (tekFaz(E) ? 1 : Math.sqrt(3));
+  const dusumKatsayi = (E) => (tekFaz(E) ? 2 : Math.sqrt(3));
+  /** Hesap gerilimi girilmemişse: üç faz 400 V, tek faz 230 V */
+  const varsayilanGerilim = (E) => (tekFaz(E) ? 230 : 400);
+
+  /* Ölçü yazısı kâğıtta en az DIM_MM yükseklikte (≈ 7 pt). VIEW_BOX: görünümün sayfadaki en büyük kutusu (mm):
+     tam genişlik (üst, ön, arka) belge.js > FLOW.w × svg.view max-height; yan görünüm izometrikle yan yana, yarım sütunda. */
+  const DIM_MM = 2.6;
+  const VIEW_BOX = { full: [378, 190], side: [176, 160] };
 
   /** Bölümler (#lb-src içeriği) ve belge bilgileri. input: { data, views, images: {png: dataURI} } */
   function source(input) {
@@ -78,7 +94,7 @@
     const el0 = raw.elektrik || {};
     const DATA = fill(raw, { '{A}': str(el0.ana_salter_a == null ? '' : el0.ana_salter_a),
       '{kesit}': str((el0.kablo || {}).kesit_mm2 == null ? '' : (el0.kablo || {}).kesit_mm2),
-      '{V}': str(el0.gerilim_v == null ? 400 : el0.gerilim_v) });
+      '{V}': str(el0.gerilim_v == null ? varsayilanGerilim(el0) : el0.gerilim_v) });
     const VIEWS = input.views;
     const IMG = input.images || {};
     const G = DATA.geometri;
@@ -99,6 +115,7 @@
     const SA = G.servis_alani;
 
     let S = 1;
+    let D = 1;   // ölçü yazısı boyu (görünüm birimi): beginView'da kâğıttaki tahmini ölçekten
     let EXT = [0, 0, 0, 0];
     const extAdd = (x0, y0, x1, y1) => {
       if (x1 === undefined) x1 = x0;
@@ -136,22 +153,25 @@
     const svgView = (name, extra, fb, cls) => {
       const v = VIEWS[name];
       const vb = `${fx(fb[0], 0)} ${fx(-fb[3], 0)} ${fx(fb[2] - fb[0], 0)} ${fx(fb[3] - fb[1], 0)}`;
-      return `<svg class="${cls || 'view'}" viewBox="${vb}" style="--fs:${fx(S, 1)}px" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${DEFS}` +
+      return `<svg class="${cls || 'view'}" viewBox="${vb}" style="--fs:${fx(S, 1)}px${D !== S ? `;--fd:${fx(D, 1)}px` : ''}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">${DEFS}` +
         `<image href="${IMG[v.png] || ''}" x="${v.x0}" y="${-v.y1}" width="${v.x1 - v.x0}" height="${v.y1 - v.y0}" preserveAspectRatio="none"/>` +
         extra.join('') + '</svg>';
     };
-    const beginView = (name, base, k) => {
+    /* box: görünümün sayfadaki kutusu (mm, VIEW_BOX). Ölçü yazısı kâğıtta en az DIM_MM olur: uzun ve dar görünümler
+       genişliğe göre değil yüksekliğe göre sığdığından S (genişliğin oranı) onlarda küçük kalıyordu. S'den küçük olmaz. */
+    const beginView = (name, base, k, box) => {
       const fb = finalBounds(name, base);
       S = (fb[2] - fb[0]) * k;
+      D = box ? Math.max(S, DIM_MM * Math.max((fb[2] - fb[0]) / box[0], (fb[3] - fb[1]) / box[1])) : S;
       EXT = fb.slice();
     };
     const endView = (name, extra, cls) => svgView(name, extra, [EXT[0] - 0.5 * S, EXT[1] - 0.5 * S, EXT[2] + 0.5 * S, EXT[3] + 0.5 * S], cls);
     const DH = (x1, x2, y, text, cls) => {
-      extAdd(Math.min(x1, x2), y - 1.5 * S, Math.max(x1, x2), y + 0.4 * S);
+      extAdd(Math.min(x1, x2), y - 1.5 * S, Math.max(x1, x2), y + Math.max(0.4 * S, 0.8 * D - 0.4 * S));
       return dimH(x1, x2, y, text, cls);
     };
     const DV = (y1, y2, x, text, cls) => {
-      extAdd(x - 1.3 * S, Math.min(y1, y2), x + 0.4 * S, Math.max(y1, y2));
+      extAdd(x - Math.max(1.3 * S, 0.8 * D + 0.5 * S), Math.min(y1, y2), x + 0.4 * S, Math.max(y1, y2));
       return dimV(y1, y2, x, text, cls);
     };
     const MK = (x, y, key) => {
@@ -191,13 +211,13 @@
       ticks.forEach(([x, txt]) => {
         out.push(`<line x1="${x}" y1="${-y - 0.3 * S}" x2="${x}" y2="${-y + 0.3 * S}"/>` +
           `<text transform="translate(${x + 0.28 * S},${-(y - 0.45 * S)}) rotate(-90)" text-anchor="end">${esc(txt)}</text>`);
-        extAdd(x - 0.6 * S, y - 0.45 * S - txt.length * 0.42 * S, x + 0.6 * S, y + 0.3 * S);
+        extAdd(x - 0.6 * S, y - 0.45 * S - txt.length * 0.42 * D, x + 0.6 * S, y + 0.3 * S);
       });
       return out.join('') + '</g>';
     };
 
     /* üst görünüm (plan) */
-    beginView('top', [ox - SA.sol, oy - SA.on, ox + L + SA.sag, oy + W + SA.arka], 0.011);
+    beginView('top', [ox - SA.sol, oy - SA.on, ox + L + SA.sag, oy + W + SA.arka], 0.011, VIEW_BOX.full);
     const top = [];
     top.push(`<rect class="svc" x="${ox - SA.sol}" y="${-(oy + W + SA.arka)}" width="${L + SA.sol + SA.sag}" height="${W + SA.on + SA.arka}"/>`);
     top.push(`<rect class="outline" x="${ox}" y="${-(oy + W)}" width="${L}" height="${W}"/>`);
@@ -215,7 +235,7 @@
     const svgTop = endView('top', top);
 
     /* ön görünüm */
-    beginView('front', [ox, oz, ox + L, oz + H], 0.011);
+    beginView('front', [ox, oz, ox + L, oz + H], 0.011, VIEW_BOX.full);
     const front = [`<rect class="outline" x="${ox}" y="${-(oz + H)}" width="${L}" height="${H}"/>`,
       (G.ordinat_on && G.ordinat_on.length) ? DH(ox, ox + L, oz + H + 1.4 * S, fmt(L)) : DH(ox, ox + L, oz - 2.0 * S, fmt(L)),
       DV(oz, oz + H, ox + L + 2.0 * S, fmt(H))];
@@ -227,7 +247,7 @@
     const svgFront = endView('front', front);
 
     /* yan görünüm */
-    beginView('side', [oy, oz, oy + W, oz + H], 0.021);
+    beginView('side', [oy, oz, oy + W, oz + H], 0.021, VIEW_BOX.side);
     const side = [`<rect class="outline" x="${oy}" y="${-(oz + H)}" width="${W}" height="${H}"/>`,
       DH(oy, oy + W, oz - 2.0 * S, fmt(W)), DV(oz, oz + H, oy + W + 2.0 * S, fmt(H))];
     extraDims('ek_olculer_yan', side);
@@ -242,7 +262,7 @@
     let svgRear = '';
     if (VIEWS.rear) {
       const [rx0, rx1] = [proj('rear', ox, oy, oz)[0], proj('rear', ox + L, oy, oz)[0]].sort((a, b) => a - b);
-      beginView('rear', [rx0, oz, rx1, oz + H], 0.011);
+      beginView('rear', [rx0, oz, rx1, oz + H], 0.011, VIEW_BOX.full);
       const rear = [`<rect class="outline" x="${rx0}" y="${-(oz + H)}" width="${L}" height="${H}"/>`, DH(rx0, rx1, oz + H + 1.4 * S, fmt(L))];
       extraDims('ek_olculer_arka', rear);
       Object.keys(P).forEach((k) => {
@@ -302,29 +322,31 @@
     const arka = has(G.arka_baslik) ? G.arka_baslik : d3('Arka görünüm (servis tarafı)', 'Rear view (service side)', 'Rückansicht (Serviceseite)');
 
     /* tablolar */
-    const UV = Number(E.gerilim_v) || 400;
-    const In = Number(E.toplam_guc_kw) * 1000 / (Math.sqrt(3) * UV * Number(E.cos_phi));
+    const TEK = tekFaz(E);
+    const UV = Number(E.gerilim_v) || varsayilanGerilim(E);
+    const In = Number(E.toplam_guc_kw) * 1000 / (akimKatsayi(E) * UV * Number(E.cos_phi));
     const cosTxt = fx(E.cos_phi, 2);
+    const k3 = TEK ? '' : '√3 · ';
     const elecRows = [
       row(t3('Besleme gerilimi', 'Supply voltage', 'Versorgungsspannung'), T(E.besleme)),
       row(t3('Toplam kurulu güç', 'Total installed power', 'Gesamtanschlussleistung'), `<b>${E.toplam_guc_kw} kW</b>`),
       row(t3('Ana şalter', 'Main switch', 'Hauptschalter'), `<b>${E.ana_salter_a} A</b>`),
       row(t3('Hesaplanan nominal akım', 'Calculated rated current', 'Berechneter Nennstrom'),
         `${fx(In, 0)} A <small>` + T({
-          tr: `(${E.toplam_guc_kw} kW / (√3 · ${UV} V · cos φ ${cosTxt.replace('.', ',')}))`,
-          en: `(${E.toplam_guc_kw} kW / (√3 · ${UV} V · cos φ ${cosTxt}))`,
-          de: `(${E.toplam_guc_kw} kW / (√3 · ${UV} V · cos φ ${cosTxt.replace('.', ',')}))`
+          tr: `(${E.toplam_guc_kw} kW / (${k3}${UV} V · cos φ ${cosTxt.replace('.', ',')}))`,
+          en: `(${E.toplam_guc_kw} kW / (${k3}${UV} V · cos φ ${cosTxt}))`,
+          de: `(${E.toplam_guc_kw} kW / (${k3}${UV} V · cos φ ${cosTxt.replace('.', ',')}))`
         }) + '</small>')
     ].concat([
       ['ust_koruma', t3('Müşteri tarafı koruma', 'Customer-side protection', 'Kundenseitige Absicherung')],
       ['rcd', t3('Kaçak akım koruması', 'Residual-current protection', 'Fehlerstromschutz')],
       ['kablo_oneri', t3('Besleme kablosu', 'Supply cable', 'Zuleitung')],
       ['kablo_giris', t3('Kablo girişi', 'Cable entry', 'Kabeleinführung')],
-      ['topraklama', has(E.faz_sirasi) ? t3('Topraklama', 'Earthing', 'Erdung') : t3('Topraklama / faz sırası', 'Earthing / phase sequence', 'Erdung / Drehfeld')],
+      ['topraklama', has(E.faz_sirasi) || TEK ? t3('Topraklama', 'Earthing', 'Erdung') : t3('Topraklama / faz sırası', 'Earthing / phase sequence', 'Erdung / Drehfeld')],
       ['faz_sirasi', t3('Faz sırası', 'Phase sequence', 'Drehfeld')],
       ['kumanda', t3('Kumanda gerilimi', 'Control voltage', 'Steuerspannung')],
       ['kontrol', t3('Kontrol sistemi', 'Control system', 'Steuerung')]
-    ].filter(([k]) => has(E[k])).map(([k, lbl]) => row(lbl, T(E[k])))).join('');
+    ].filter(([k]) => has(E[k]) && !(TEK && k === 'faz_sirasi')).map(([k, lbl]) => row(lbl, T(E[k])))).join('');
 
     const loadRows = (E.yukler || []).map((y) => `<tr><td class="mono">${esc(str(y.ref))}</td><td>${T(y.ad)}</td><td class="num">${esc(str(y.kw))}</td>` +
       `<td>${esc(str(y.koruma))}</td><td class="num">${esc(str(y.sayfa == null ? '' : y.sayfa))}</td></tr>`).join('');
@@ -364,7 +386,7 @@
     };
     let K = E.kablo || null;
     if (K) {
-      [['damar_sayisi', 5], ['kesit_mm2', 0], ['yapi', '3P + N + PE'], ['uzunluklar_m', [5, 10, 15, 20]]].forEach(([k, v]) => {
+      [['damar_sayisi', TEK ? 3 : 5], ['kesit_mm2', 0], ['yapi', TEK ? 'L + N + PE' : '3P + N + PE'], ['uzunluklar_m', [5, 10, 15, 20]]].forEach(([k, v]) => {
         if (K[k] == null || K[k] === '') K[k] = v;
       });
       if (!Number(K.kesit_mm2)) K = null;
@@ -373,8 +395,10 @@
     if (K) {
       const A = E.ana_salter_a;
       const ma = K.rcd_ma == null ? 30 : K.rcd_ma;
-      const ys = { L1: 78, L2: 102, L3: 126, N: 150, PE: 214 };
-      const col = Object.fromEntries(CORES.map(([k, c]) => [k, c]));
+      // iletken hatları: kutular (sigorta 66–138, kaçak akım 66–162, ana şalter 66–138) 3 fazda L1–L3 / L1–N'yi, tek fazda L–N'yi kapsar
+      const ys = TEK ? { L: 90, N: 126, PE: 214 } : { L1: 78, L2: 102, L3: 126, N: 150, PE: 214 };
+      const KORLAR = TEK ? CORES_1 : CORES;
+      const col = Object.fromEntries(KORLAR.map(([k, c]) => [k, c]));
       const o = [`<svg class="sld" viewBox="0 0 760 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="single-line diagram"><defs>${GY}</defs>`,
         '<rect class="box" x="52" y="20" width="270" height="250"/>', '<rect class="box" x="520" y="20" width="230" height="250"/>',
         '<rect class="sheath" x="368" y="62" width="112" height="168" rx="14"/>'];
@@ -389,10 +413,11 @@
         o.push(`<circle class="term" cx="712" cy="${y}" r="4"/>`);
       });
       o.push('<rect class="dev" x="96" y="66" width="54" height="72" rx="3"/>' + st(123, 107, `${A} A`, 'middle', 'dv'));
-      o.push(st(123, 58, d3('Sigorta 3P', 'Fuse 3P', 'Sicherung 3P'), 'middle', 'dl'));
+      o.push(st(123, 58, TEK ? d3('Sigorta 2P', 'Fuse 2P', 'Sicherung 2P') : d3('Sigorta 3P', 'Fuse 3P', 'Sicherung 3P'), 'middle', 'dl'));
       o.push('<rect class="dev" x="194" y="66" width="70" height="96" rx="3"/>' + st(229, 104, `${A} A`, 'middle', 'dv') + st(229, 126, `${ma} mA`, 'middle', 'dv'));
       const tp = K.rcd_tip;
-      o.push(st(229, 58, d3('Kaçak akım 4P' + (tp ? ` · tip ${tp}` : ''), 'RCD 4P' + (tp ? ` · type ${tp}` : ''), 'FI 4P' + (tp ? ` · Typ ${tp}` : '')), 'middle', 'dl'));
+      const pR = TEK ? '2P' : '4P';
+      o.push(st(229, 58, d3(`Kaçak akım ${pR}` + (tp ? ` · tip ${tp}` : ''), `RCD ${pR}` + (tp ? ` · type ${tp}` : ''), `FI ${pR}` + (tp ? ` · Typ ${tp}` : '')), 'middle', 'dl'));
       o.push('<line class="gnd" x1="96" y1="214" x2="96" y2="240"/><line class="gnd" x1="82" y1="240" x2="110" y2="240"/>' +
         '<line class="gnd" x1="87" y1="246" x2="105" y2="246"/><line class="gnd" x1="92" y1="252" x2="100" y2="252"/>');
       o.push(st(118, 246, d3("Topraklama hattı – N'den ayrı", 'Earthing conductor – separate from N', 'Erdungsleiter – getrennt von N'), 'start', 'ds'));
@@ -406,8 +431,8 @@
       const sld = o.join('') + '</svg>';
       const xs = [`<svg class="xsec" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="cable cross-section"><defs>${GY}</defs>`,
         '<circle class="jacket" cx="110" cy="110" r="100"/><circle class="filler" cx="110" cy="110" r="88"/>'];
-      CORES.forEach(([k, c], i) => {
-        const a = (-90 + i * 72) * Math.PI / 180;
+      KORLAR.forEach(([k, c], i) => {
+        const a = (-90 + i * (360 / KORLAR.length)) * Math.PI / 180;
         const cx = 110 + 47 * Math.cos(a);
         const cy = 110 + 47 * Math.sin(a);
         xs.push(`<circle class="core" cx="${fx(cx, 1)}" cy="${fx(cy, 1)}" r="33" fill="${c}"/><circle class="cu" cx="${fx(cx, 1)}" cy="${fx(cy, 1)}" r="17"/>` +
@@ -417,7 +442,7 @@
       const rho = K.rho_ohm_mm2_m == null ? 0.0225 : Number(K.rho_ohm_mm2_m);
       let crow = '';
       (K.uzunluklar_m || []).forEach((Lm) => {
-        const du = Math.sqrt(3) * In * Lm * rho * Number(E.cos_phi) / Number(K.kesit_mm2);
+        const du = dusumKatsayi(E) * In * Lm * rho * Number(E.cos_phi) / Number(K.kesit_mm2);
         crow += `<tr><td class="num">${Lm} m</td><td class="num"><b>${K.damar_sayisi} × ${K.kesit_mm2} mm²</b></td>` +
           `<td>${esc(str(K.yapi))}</td><td class="num">${T(num(du))} V</td><td class="num">${T(pct(du / UV * 100))}</td></tr>`;
       });
@@ -428,7 +453,7 @@
       const note = d3(`Kesit, ${A_} A sigortaya göre seçilmiştir. Gerilim düşümü (ΔU) ${kW} kW tam yükte (${i1.tr} A, ${UV} V, cos φ ${c2.tr}) hesaplanmıştır.`,
         `Cross-section selected for the ${A_} A circuit breaker. Voltage drop (ΔU) calculated at ${kW} kW full load (${i1.en} A, ${UV} V, cos φ ${c2.en}).`,
         `Querschnitt nach dem ${A_}-A-Leitungsschutzschalter gewählt. Spannungsfall (ΔU) bei ${kW} kW Volllast (${i1.de} A, ${UV} V, cos φ ${c2.de}) berechnet.`);
-      const legend = CORES.map(([k, , lbl]) => `<li><span class="sw sw-${k.toLowerCase()}"></span><b>${k}</b>${T(lbl)}</li>`).join('');
+      const legend = KORLAR.map(([k, , lbl]) => `<li><span class="sw sw-${k.toLowerCase()}"></span><b>${k}</b>${T(lbl)}</li>`).join('');
       const reqs = (K.sartlar || []).filter(has).map((r) => `<li>${T(r)}</li>`).join('');
       const tip = has(K.tip) ? `<p class="fine"><b>${t3('Kablo tipi', 'Cable type', 'Leitungstyp')}:</b> ${T(K.tip)}</p>` : '';
       cableParts = `<div class="lb-part" data-kind="full"><div class="cab">
@@ -611,5 +636,5 @@ ${js}
     return m.dosya_adi || `${String(m.model || 'Layout').split(' ').join('-')}-Layout`;
   }
 
-  return { build, source, fileName, LOGO_FILES, BRAND_COLORS, pyRound };
+  return { build, source, fileName, LOGO_FILES, BRAND_COLORS, pyRound, tekFaz, akimKatsayi, dusumKatsayi, varsayilanGerilim };
 });

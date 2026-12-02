@@ -139,10 +139,10 @@ svg.view .svc { fill: var(--accent-2); fill-opacity: .4; stroke: var(--svc); str
 svg.view .floor { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 svg.view .dim line { stroke: var(--accent); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 svg.view marker path { fill: var(--accent); }
-svg.view .dim text { font: 700 var(--fs) var(--lb-font); fill: var(--accent); }
+svg.view .dim text { font: 700 var(--fd, var(--fs)) var(--lb-font); fill: var(--accent); }
 svg.view .dim-svc line { stroke: var(--svc); }
-svg.view .dim-svc text { fill: var(--svc); font-size: calc(var(--fs) * .85); }
-svg.view .dim-2 text { font-size: calc(var(--fs) * .85); }
+svg.view .dim-svc text { fill: var(--svc); font-size: calc(var(--fd, var(--fs)) * .85); }
+svg.view .dim-2 text { font-size: calc(var(--fd, var(--fs)) * .85); }
 svg.view .pt circle { fill: var(--warn); stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 svg.view .pt text { font: 700 calc(var(--fs) * .78) var(--lb-head); fill: #fff; }
 svg.view .side { font: 700 calc(var(--fs) * .8) var(--lb-font); fill: var(--ink-2); letter-spacing: .08em; }
@@ -152,7 +152,7 @@ svg.view .dot { fill: var(--warn); stroke: #fff; stroke-width: 1.5px; vector-eff
 svg.view .dlbl { font: 700 calc(var(--fs) * .85) var(--lb-font); fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: calc(var(--fs) * .3); stroke-linejoin: round; }
 svg.view .cable { stroke: var(--ink); stroke-width: 5px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 svg.view marker path.c { fill: var(--ink); }
-svg.view .ord text { font-size: calc(var(--fs) * .8); }
+svg.view .ord text { font-size: calc(var(--fd, var(--fs)) * .8); }
 img.iso { display: block; width: 100%; height: auto; max-height: var(--cap, 190mm); object-fit: contain; background: #fff; }
 /* Yan görünüm + izometrik: eşit yükseklikte iki çerçeveli pano */
 .lb-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6mm; align-items: stretch; }
@@ -201,7 +201,7 @@ ul.cores { list-style: none; padding: 0; margin: 3mm 0 0; font-size: 8.5pt; }
 ul.cores li { display: flex; gap: 2mm; align-items: center; padding: 0.8mm 0; border-bottom: 0.2mm solid #d7dbe2; }
 ul.cores b { min-width: 6mm; }
 .sw { width: 7mm; height: 2.6mm; border-radius: 1.3mm; flex: none; border: 0.2mm solid var(--ink-2); }
-.sw-l1 { background: #8b5a2b; } .sw-l2 { background: #1d1d1d; } .sw-l3 { background: #8f969c; } .sw-n { background: #2e6fd2; }
+.sw-l1, .sw-l { background: #8b5a2b; } .sw-l2 { background: #1d1d1d; } .sw-l3 { background: #8f969c; } .sw-n { background: #2e6fd2; }
 .sw-pe { background: repeating-linear-gradient(45deg, #2f9a47 0 1.3mm, #f0c419 1.3mm 2.6mm); }
 ol.req { margin: 0; padding: 2mm 3mm 2mm 8mm; border-left: 0.8mm solid var(--warn); background: #fdf3ec; }
 ol.req li { margin: 0.6mm 0 1.6mm; }

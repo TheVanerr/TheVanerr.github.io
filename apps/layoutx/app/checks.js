@@ -80,7 +80,8 @@ const LayoutChecks = (() => {
     /* ── Elektrik (§5, §9) ── */
     if (!(Number(E.toplam_guc_kw) > 0)) add(template ? 'info' : 'error', 'elektrik.toplam_guc_kw', t_('Toplam güç (kW) girilmedi.'));
     if (!(Number(E.ana_salter_a) > 0)) add('error', 'elektrik.ana_salter_a', t_('Ana şalter (A) girilmedi.'));
-    if (!(Number(E.gerilim_v) > 0)) add('warn', 'elektrik.gerilim_v', t_('Hesap gerilimi (V) yok; 400 V ile hesaplanır.'));
+    const TEK = LayoutKaynak.tekFaz(E);   // elektrik.faz = 1: tek fazlı besleme (L + N + PE)
+    if (!(Number(E.gerilim_v) > 0)) add('warn', 'elektrik.gerilim_v', TEK ? t_('Hesap gerilimi (V) yok; 230 V ile hesaplanır.') : t_('Hesap gerilimi (V) yok; 400 V ile hesaplanır.'));
     if (!any(E.besleme)) add('error', 'elektrik.besleme', t_('Besleme gerilimi yazılmadı.'));
     if (!template && !any(E.kablo_giris)) add('warn', 'elektrik.kablo_giris', t_('Kablo girişinin yeri yazılmadı.'));
     if (!any(E.topraklama)) add('warn', 'elektrik.topraklama', t_('Topraklama (TN-S, PE) metni yok.'));
@@ -97,6 +98,23 @@ const LayoutChecks = (() => {
       const need = A > 100 ? 35 : A > 63 ? 25 : A > 50 ? 16 : A > 40 ? 10 : A > 25 ? 6 : A > 20 ? 4 : 2.5;
       if (A > 0 && Number(K.kesit_mm2) > 0 && Number(K.kesit_mm2) < need) {
         add('warn', 'elektrik.kablo.kesit_mm2', t_('{a} A sigorta için {k} mm² kesit küçük görünüyor (önerilen en az {n} mm²).', { a: A, k: K.kesit_mm2, n: need }));
+      }
+    }
+
+    /* ── Tek fazlı besleme: şablondan gelen 3 faz metinleri kalmasın ── */
+    if (TEK) {
+      const UC_FAZ = /L1|L2|L3|3~|\b[34]P\b|[34] kutup|[34]-pole|[34]-polig|5 ×|5G|5 damar|5 cores|5-adrig|√3|3-phase/i;
+      const texts = (v) => (isObj(v) ? LANGS.map((l) => String(v[l] || '')) : [String(v == null ? '' : v)]);
+      const uc = (v) => texts(v).some((s) => UC_FAZ.test(s));
+      const warn3 = (path, label) => add('warn', path, t_('Tek fazlı besleme: "{f}" metni 3 faz anlatıyor; tek faza göre yazın (L + N + PE).', { f: t_(label) }));
+      [['besleme', 'Besleme gerilimi'], ['ust_koruma', 'Müşteri tarafı koruma'], ['rcd', 'Kaçak akım koruması'], ['kablo_oneri', 'Besleme kablosu']]
+        .forEach(([k, label]) => { if (uc(E[k])) warn3(['elektrik', k], label); });
+      if (K) {
+        if (Number(K.damar_sayisi) && Number(K.damar_sayisi) !== 3) add('warn', 'elektrik.kablo.damar_sayisi', t_('Tek fazlı beslemede kablo 3 damarlıdır (L + N + PE).'));
+        if (uc(K.yapi)) warn3('elektrik.kablo.yapi', 'Damar yapısı');
+        if (uc(K.tanim)) warn3('elektrik.kablo.tanim', 'Kablo tanımı');
+        if (uc(K.tip)) warn3('elektrik.kablo.tip', 'Kablo tipi');
+        (K.sartlar || []).forEach((s, i) => { if (uc(s)) warn3(['elektrik', 'kablo', 'sartlar', String(i)], 'Müşteri tesisatında zorunlu olanlar'); });
       }
     }
 

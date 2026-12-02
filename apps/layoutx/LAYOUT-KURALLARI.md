@@ -88,6 +88,11 @@ Kullanıcı başka değer vermedikçe:
   Topraklamalar Yönetmeliği.
 - Besleme kablosu bölümü her paftada bulunur: 5 damar, 5 / 10 / 15 / 20 m için kesit ve gerilim düşümü (70 °C Cu,
   ρ = 0,0225 Ω·mm²/m); kesit sigortaya göre seçilir (63 A → 16 mm²); kablo tipi H07RN-F 5G… veya NYY-J.
+- Tek fazlı makine (elektrik şemasında L + N + PE, ör. 220 V): `elektrik.faz` = 1 (uygulamada Elektrik bağlantısı >
+  Besleme sistemi 1~). Besleme 1~ L + N + PE; müşteri panosunda 1 × `<A>` A sigorta, 2 kutuplu (L-N) + 1 × `<A>` A / 30 mA
+  kaçak akım koruma rölesi, 2 kutuplu; kablo 3 damar (H07RN-F 3G… veya NYY-J 3 × …). Akım I = P / (U · cos φ), gerilim
+  düşümü ΔU = 2 · I · L · ρ · cos φ / S; tek hat şeması ve kablo kesiti L, N, PE ile çizilir, faz sırası satırı basılmaz.
+  Şablonun standart metinleri 3 fazlıdır: Eksikler, tek fazlı paftada 3 faz kalan metinleri gösterir.
 
 ## 6. Yazım kuralları
 

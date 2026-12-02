@@ -124,6 +124,10 @@ Veri JSON'daki `geometri` bloğu görünüm koordinatlarında yazılır: `origin
 - **Besleme kablosu bölümü:** `elektrik.kablo` (damar sayısı, kesit, uzunluklar, `sartlar`) → tek hat şeması, kablo
   kesiti (IEC 60445 renkleri) ve uzunluğa göre gerilim düşümü tablosu (`gerilim_v`, `cos_phi`, 70 °C Cu).
   `kablo.giris_kisa`: şemadaki makine panosu giriş yazısı (boşsa "Kablo girişi (E)").
+  `elektrik.faz`: `1` tek faz (L + N + PE: tek hat şeması, 3 damarlı kesit, I = P / (U · cos φ), ΔU = 2 · I · L · ρ · cos φ / S,
+  hesap gerilimi boşsa 230 V); boş ya da `3` üç faz (√3 ile, boşsa 400 V). Formüller `belge/kaynak.js` > `akimKatsayi`, `dusumKatsayi`.
+- **Ölçü yazıları:** görünümdeki ölçü rakamları kâğıtta en az 2,6 mm (`belge/kaynak.js` > `DIM_MM`; görünümün sayfadaki kutusu
+  `VIEW_BOX`). Uzun / dar makinelerde görünüm yüksekliğe göre sığdığından yazı buna göre büyütülür (`--fd`); işaretler ve etiketler `--fs` ile kalır.
 - **Bağlantılar ön yüzdeyse** (ör. konveyörlü makineler): `geometri.ordinat_on` (sol uçtan X ordinatları ön
   görünümde, zeminin altında; L ölçüsü bu durumda görünümün üstüne geçer). `geometri.on_yazi`: üst görünümdeki ön taraf
   yazısı (boşsa "OPERATÖR / YÜKLEME TARAFI"; konveyörlü makinede yükleme uçtadır). `diger.yag_ayirici`: "Hava · su ·

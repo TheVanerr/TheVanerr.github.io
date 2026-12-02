@@ -1330,9 +1330,9 @@ const LayoutApp = (() => {
       return;
     }
     if (name === 'currentInfo') {
-      const U = Number(E.gerilim_v) || 400;
+      const U = Number(E.gerilim_v) || LayoutKaynak.varsayilanGerilim(E);
       const cos = Number(E.cos_phi) || 0.85;
-      const I = (Number(E.toplam_guc_kw) || 0) * 1000 / (Math.sqrt(3) * U * cos);
+      const I = (Number(E.toplam_guc_kw) || 0) * 1000 / (LayoutKaynak.akimKatsayi(E) * U * cos);
       const num = I ? (LayoutI18n.lang === 'en' ? I.toFixed(1) : I.toFixed(1).replace('.', ',')) + ' A' : '—';
       box.innerHTML = `<label class="field-label"><span>${esc(t_('Hesaplanan nominal akım'))}</span></label><div class="field-input" style="opacity:.8">${num}</div>`;
       box.style.gridColumn = 'span 2';
@@ -1460,14 +1460,14 @@ const LayoutApp = (() => {
       ], ctx);
       return;
     }
-    const U = Number(E.gerilim_v) || 400;
+    const U = Number(E.gerilim_v) || LayoutKaynak.varsayilanGerilim(E);
     const cos = Number(E.cos_phi) || 0.85;
-    const I = (Number(E.toplam_guc_kw) || 0) * 1000 / (Math.sqrt(3) * U * cos);
+    const I = (Number(E.toplam_guc_kw) || 0) * 1000 / (LayoutKaynak.akimKatsayi(E) * U * cos);
     const rho = Number(K.rho_ohm_mm2_m) || 0.0225;
     const kes = Number(K.kesit_mm2) || 0;
     const dec = (v, n) => (LayoutI18n.lang === 'en' ? v.toFixed(n) : v.toFixed(n).replace('.', ','));
     const rows = (K.uzunluklar_m || []).map((Lm) => {
-      const du = kes ? Math.sqrt(3) * I * Lm * rho * cos / kes : 0;
+      const du = kes ? LayoutKaynak.dusumKatsayi(E) * I * Lm * rho * cos / kes : 0;
       return [`${Lm} m`, kes ? `ΔU ${dec(du, 2)} V · ${dec(du / U * 100, 2)} %` : '—'];
     });
     LayoutForm.render(box, [
@@ -1504,6 +1504,7 @@ const LayoutApp = (() => {
       try {
         const tpl = await api('GET', '/api/template');
         const k = clone((tpl.elektrik || {}).kablo || { damar_sayisi: 5, kesit_mm2: 16, yapi: '3P + N + PE', uzunluklar_m: [5, 10, 15, 20], rcd_ma: 30, rho_ohm_mm2_m: 0.0225, sartlar: [] });
+        if (LayoutKaynak.tekFaz(state.data.elektrik)) Object.assign(k, { damar_sayisi: 3, yapi: 'L + N + PE' });   // şablon 3 fazlıdır
         change(['elektrik', 'kablo'], k, { rerender: true });
         toast(t_('Kablo bölümü şablondan eklendi; kesiti sigortaya göre kontrol edin.'));
       } catch (e) { toast(e.message, 'error'); }

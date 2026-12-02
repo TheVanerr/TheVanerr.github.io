@@ -2315,5 +2315,25 @@ const LAYOUT_DICT = {
 "Veritabanına bağlanın": [
 "Connect to the database",
 "Mit der Datenbank verbinden"
+],
+"Besleme sistemi": [
+"Supply system",
+"Versorgungssystem"
+],
+"Tek fazda tek hat şeması ve kablo kesiti L, N, PE ile çizilir; akım ve gerilim düşümü tek faz formülüyle hesaplanır.": [
+"For single-phase, the single-line diagram and the cable cross-section are drawn with L, N, PE; current and voltage drop use the single-phase formula.",
+"Bei einphasiger Versorgung werden Übersichtsschaltplan und Leitungsquerschnitt mit L, N, PE gezeichnet; Strom und Spannungsfall werden einphasig berechnet."
+],
+"Hesap gerilimi (V) yok; 230 V ile hesaplanır.": [
+"No calculation voltage (V); 230 V is used.",
+"Keine Berechnungsspannung (V); es wird mit 230 V gerechnet."
+],
+"Tek fazlı besleme: \"{f}\" metni 3 faz anlatıyor; tek faza göre yazın (L + N + PE).": [
+"Single-phase supply: the text \"{f}\" describes a three-phase supply; rewrite it for single-phase (L + N + PE).",
+"Einphasige Versorgung: Der Text „{f}\" beschreibt eine Drehstromversorgung; einphasig neu schreiben (L + N + PE)."
+],
+"Tek fazlı beslemede kablo 3 damarlıdır (L + N + PE).": [
+"With a single-phase supply the cable has 3 cores (L + N + PE).",
+"Bei einphasiger Versorgung ist die Zuleitung 3-adrig (L + N + PE)."
 ]
 };

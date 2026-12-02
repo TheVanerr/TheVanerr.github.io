@@ -152,6 +152,8 @@ const LayoutSections = (() => {
     {
       id: 'elektrik', group: 'Tablolar', title: 'Elektrik bağlantısı', sub: 'Güç, şalter, besleme, koruma', doc: 'elektrik',
       fields: [
+        { k: 'select', path: 'elektrik.faz', label: 'Besleme sistemi', options: [['3', '3~ · L1, L2, L3, N, PE'], ['1', '1~ · L, N, PE']], def: '3', rerender: true,
+          help: 'Tek fazda tek hat şeması ve kablo kesiti L, N, PE ile çizilir; akım ve gerilim düşümü tek faz formülüyle hesaplanır.' },
         { k: 'row', cols: 3, fields: [
           { k: 'num', path: 'elektrik.toplam_guc_kw', label: 'Toplam güç (kW)' },
           { k: 'num', path: 'elektrik.ana_salter_a', label: 'Ana şalter (A)' },
