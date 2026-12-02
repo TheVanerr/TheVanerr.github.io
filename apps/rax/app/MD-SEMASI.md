@@ -76,9 +76,12 @@ kontrol: Sinan EVKAYA
 kontrol unvan: …
 onay: Sinan EVKAYA
 onay unvan: …
+hazirlayan imza: imza/prepared.png  # isteğe bağlı imza görseli (kapaktaki onay kutusunda); kontrol imza, onay imza
 hazirlayan logo: atlascert  # kapak altındaki "Prepared by" logosu; istenmezse: yok
 ---
 ```
+
+**Onay kutuları ve imzalar.** Kontrol eden ve onaylayan aynı kişiyse kapakta tek kutu basılır (*Kontrol Eden ve Onaylayan*); unvanı ve imzası onaylayanınki, yoksa kontrol edeninki. İmza yolu, alanın yazıldığı md dosyasının klasörüne göredir (makine raporunda şablondaki imza şablon klasöründen); görsel bulunamazsa kontrol hata verir. İmza görselleri yalnız gizli veri deposunda durur.
 
 **Kapak bilgileri ve üst çubuk.** `dokuman`, `rev`, `tarih`, `hazirlayan`, `kontrol`, `onay`, unvanlar ve (projede) `durum` uygulamanın üst çubuğundan da değiştirilir. Çubuk değeri, alanın tanımlı olduğu md dosyasına yazar (yoksa projede ön bilgili ilk md'ye, makine raporunda `rapor.md`'ye); var olan satırın yazımı ve satır sonları korunur. Raporlarda daha önce geçmeyen bir kişi girilince unvanı sorulur. `<rol> unvan: -` unvanı gizler; makine raporunda şablondaki başka kişinin unvanının kapakta kalmasını önler. Makine raporunda şablondaki kişi yeniden seçilirse rapordaki ayrı kayıt silinir ve şablon geçerli olur.
 

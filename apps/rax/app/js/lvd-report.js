@@ -50,10 +50,11 @@
     const photo = coverPhoto ? `<div class="cv-photo" style="height:236px"><img src="${esc(ctx.img(coverPhoto))}" alt=""></div>` : `<div class="cv-photo cv-nophoto" style="height:236px"><span>${esc(T.noPhotos)}</span></div>`;
     const rows = [[R.job, esc(M.job), true], [R.customer, esc(M.customer)], [R.model, esc(M.model)], [R.serial, esc(M.serial || M.job)], [R.docNo, esc(M.docNo)], [R.rev, esc(M.rev)], [R.date, esc(m.cond.date || M.reportDate || '—')], [R.pages, '<span class="cv-pages">—</span>']]
       .map(([k, v, s]) => `<div class="cv-row"><dt>${esc(k)}</dt><dd${s ? ' class="strong"' : ''}>${v || '—'}</dd></div>`).join('');
-    const A = M.approvals || {};
-    const Tt = A.titles || {};
-    const box = (label, name, t) => `<div class="cv-sign-box"><span>${esc(label)}</span><b>${esc(name || '')}</b><i>${t ? X(t, { ph: false }) : ''}</i></div>`;
+    // Onay kutuları: kontrol eden ve onaylayan aynı kişiyse tek kutu (U.signRows); imza görseli varsa adın altında
     const S = T.cover.sign;
+    const signRows = U.signRows(M.approvals, M.signs);
+    const withSig = signRows.some((r) => r.sign);
+    const box = (r) => `<div class="cv-sign-box"><span>${esc(S[U.SIGN_ROLE[r.role]])}</span><b>${esc(r.name)}</b><i>${r.title ? X(r.title, { ph: false }) : ''}</i>${r.sign ? `<img class="cv-sig" src="${esc(ctx.img(r.sign))}" alt="">` : ''}</div>`;
     const model = up(M.model);
     return `<section class="page cover cv cv-bant" lang="${lang}" style="--cv-accent:${brand.accent}">
       <aside class="cvb-band"><span class="cvb-std">${T.cover.std}</span><span class="cvb-mark">${esc(T.cover.mark)}</span></aside>
@@ -68,7 +69,7 @@
         </div>
         ${photo}
         <dl class="cv-list">${rows}</dl>
-        <div class="cv-sign">${box(S[0], A.prepared, Tt.prepared)}${box(S[1], A.checked, Tt.checked)}${box(S[2], A.approved, Tt.approved)}</div>
+        <div class="cv-sign n${signRows.length}${withSig ? ' with-sig' : ''}">${signRows.map(box).join('')}</div>
         <div class="cv-foot"><div class="cv-addr"><b>${esc(brand.footer || M.manufacturer)}</b>${M.brandLine ? `<br>${esc(M.brandLine)}` : ''}</div>${prepLogo ? `<img class="cv-prep" src="${esc(ctx.logo ? ctx.logo(prepLogo) : prepLogo)}" alt="">` : ''}</div>
       </div>
     </section>`;
@@ -396,12 +397,10 @@
     /* 9 Sonuç ve onay: ölçülen aralık · sınır · sonuç, geçerlilik ve yasal uyarı, imzalar */
     {
       const rows = LIB.TESTS.map((t) => `<tr><td class="c nowrap"><b>${t.letter === '+' ? '—' : `${t.letter})`}</b><br><span class="muted small">${esc(t.clause)}</span></td><td>${esc(t.name[lang] || t.name.tr)}</td><td class="num-cell small">${measured(t.key)}</td><td class="c num-cell small">${limShort[t.key]}</td><td class="c">${statePill(tests[t.key].state, t.req)}</td></tr>`).join('');
-      const A = M.approvals || {};
-      const Tt = A.titles || {};
-      const Sg = M.signs || {};
+      // Kontrol eden ve onaylayan aynı kişiyse tek satır (U.signRows)
       const S = T.cover.sign;
-      const sign = [[S[0], A.prepared, Tt.prepared, Sg.prepared], [S[1], A.checked, Tt.checked, Sg.checked], [S[2], A.approved, Tt.approved, Sg.approved]]
-        .map(([r, n, t, s]) => `<tr><td><b>${esc(r)}</b></td><td>${n ? esc(n) : ph('[…]')}</td><td>${t ? Xn(t) : ''}</td><td class="num-cell">${esc(M.reportDate || '')}</td><td class="c lvd-sigcell">${s ? `<img class="lvd-sig" src="${img(s)}" alt="">` : ''}</td></tr>`).join('');
+      const sign = U.signRows(M.approvals, M.signs)
+        .map((r) => `<tr><td><b>${esc(S[U.SIGN_ROLE[r.role]])}</b></td><td>${r.name ? esc(r.name) : ph('[…]')}</td><td>${r.title ? Xn(r.title) : ''}</td><td class="num-cell">${esc(M.reportDate || '')}</td><td class="c lvd-sigcell">${r.sign ? `<img class="lvd-sig" src="${img(r.sign)}" alt="">` : ''}</td></tr>`).join('');
       sections.push({ newPage: true, html: `
         ${h2('9', T.s9, null, null, KY.sonuc)}
         ${cap(T.tbl.sum)}

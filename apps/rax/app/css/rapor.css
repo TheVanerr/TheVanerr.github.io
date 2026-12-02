@@ -232,6 +232,10 @@
 .cv .cv-sign-box > span { display: block; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; color: var(--cv-gray); text-transform: uppercase; margin-bottom: 2px; }
 .cv .cv-sign-box b { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 .cv .cv-sign-box i { display: block; font-style: normal; font-family: Carlito, RaSym, Calibri, sans-serif; font-size: 10px; color: var(--cv-gray); line-height: 1.25; margin-top: 2px; }
+/* Kontrol eden ve onaylayan aynı kişiyse iki kutu (RaUtil.signRows); imza görseli varsa kutu uzar, imza altta */
+.cv .cv-sign.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cv .cv-sign.with-sig .cv-sign-box { height: 128px; display: flex; flex-direction: column; padding-bottom: 6px; }
+.cv .cv-sign-box img.cv-sig { display: block; align-self: flex-start; margin-top: auto; height: 46px; min-height: 0; max-width: 100%; object-fit: contain; object-position: left bottom; }
 .cv .cv-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-top: 1px solid var(--cv-line); padding-top: 9px; }
 .cv .cv-addr { font-family: Carlito, RaSym, Calibri, sans-serif; font-size: 9.5px; color: var(--cv-gray); line-height: 1.45; }
 .cv .cv-addr b { color: var(--cv-accent); font-size: 10.5px; }

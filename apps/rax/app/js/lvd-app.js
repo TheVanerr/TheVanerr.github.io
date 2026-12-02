@@ -1014,7 +1014,7 @@
       <div class="ms-card"><h3>Rapor bilgileri <small>kapak, antet ve onay</small></h3><div class="ms-grid">
         ${field('İş no', inp('meta.job', M.job))}${field('Müşteri', inp('meta.customer', M.customer))}${field('Model', inp('meta.model', M.model))}${field('Makine seri no', inp('meta.serial', M.serial, '', 'boşsa iş no'))}${field('İmal yılı', inp('meta.year', M.year))}
         ${field('Diller', inp('meta.langsStr', (M.langs || []).join(', '), '', 'tr, en, de'))}
-        <div class="hint lv-wide" style="align-self:center">Rapor no (<b>${esc(M.docNo || '—')}</b>), Rev. ${esc(M.rev || '00')}, rapor tarihi, durum ve imza sahipleri (${esc([A.prepared, A.checked, A.approved].filter(Boolean).join(' · ') || '—')}) raporun üstündeki bilgi çubuğundan değiştirilir.</div>
+        <div class="hint lv-wide" style="align-self:center">Rapor no (<b>${esc(M.docNo || '—')}</b>), Rev. ${esc(M.rev || '00')}, rapor tarihi, durum ve imza sahipleri (${esc([A.prepared, A.checked, A.approved].filter(Boolean).join(' · ') || '—')}) raporun üstündeki bilgi çubuğundan değiştirilir. Kontrol eden ve onaylayan aynı kişiyse raporda tek satır basılır; imza onaylayanınkinden (yoksa kontrol edeninkinden) alınır.</div>
         ${sig('prepared', 'İmza — hazırlayan')}${sig('checked', 'İmza — kontrol eden')}${sig('approved', 'İmza — onaylayan')}
       </div></div>
       <div class="ms-card"><h3>Risk analizi bağlantısı <small>yalnız okunur · aktarım yalnız boş alanları doldurur</small></h3>

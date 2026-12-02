@@ -41,9 +41,11 @@ kontrol: …  ·  kontrol unvan: …  ·  onay: …  ·  onay unvan: …
 hazirlayan logo: atlascert
 risk analizi: projects/0399066-FIRMA-KBN 1B 1500     # bağlı risk analizi (yalnız okunur)
 risk analizi no: RA-0399066                          # raporda atıf; rev yazılmaz (güncel revizyon geçerlidir)
-hazirlayan imza: imza/prepared.png                   # isteğe bağlı imza görselleri (onay tablosunda); kontrol imza, onay imza
+hazirlayan imza: imza/prepared.png                   # isteğe bağlı imza görselleri (kapakta ve onay tablosunda); kontrol imza, onay imza
 ---
 ```
+
+Kontrol eden ve onaylayan aynı kişiyse kapakta ve onay tablosunda tek satır basılır (*Kontrol Eden ve Onaylayan*); unvanı ve imzası onaylayanınki, yoksa kontrol edeninki (risk analiziyle aynı kural: `RaUtil.signRows`).
 
 Çok dilli yazım risk analiziyle aynıdır (bkz. [MD-SEMASI.md](MD-SEMASI.md)): kısa metin `TR | EN | DE`, uzun metin `- en:` / `- de:` alt maddeleri, tablolarda `en:` / `de:` devam satırları.
 

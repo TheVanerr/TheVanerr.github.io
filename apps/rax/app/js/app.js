@@ -518,7 +518,7 @@
     raw.photos.forEach((x) => paths.add(x.file));
     for (const k of ['rpe', 'iso', 'hv']) raw.elec[k].forEach((r) => r.photo && paths.add(r.photo));
     (raw.noise.rows || []).forEach((r) => r.photo && paths.add(r.photo));
-    [raw.meta.coverPhoto, raw.meta.panelPhoto, raw.meta.pointsPhoto].forEach((x) => x && paths.add(x));
+    [raw.meta.coverPhoto, raw.meta.panelPhoto, raw.meta.pointsPhoto, ...Object.values(raw.meta.signs || {})].forEach((x) => x && paths.add(x));
     // Termal dosyalar (kurallar için gerekli) ve boyutu yerleşimi belirleyen fotoğraflar birlikte, paralel iner; geri kalanı rapor çizildikten sonra
     const sized = [raw.meta.panelPhoto, raw.meta.pointsPhoto].filter((x) => x && known.has(x));
     await Promise.all([

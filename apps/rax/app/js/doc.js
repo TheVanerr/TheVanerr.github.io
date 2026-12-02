@@ -152,14 +152,19 @@
     };
     const approvals = {};
     const titles = {};
+    const signs = {};
     for (const [k, names] of [['prepared', ['hazirlayan', 'hazırlayan']], ['checked', ['kontrol', 'kontrol eden']], ['approved', ['onay', 'onaylayan']]]) {
       const v = get(...names);
       if (v != null) approvals[k] = v;
       const t = ml(...names.map((n) => `${n} unvan`));
       // "-" / "yok": unvan yazılmaz (makine raporunda şablondaki başka kişinin unvanını da kapatır)
       if (t) titles[k] = /^(-|yok|none)$/i.test(String(t.tr || '').trim()) ? L3('', '', '') : t;
+      // İmza görseli (belge klasörüne göre yol): kapaktaki onay kutusunda basılır
+      const sg = get(...names.map((n) => `${n} imza`));
+      if (sg) signs[k] = sg;
     }
     if (Object.keys(approvals).length || Object.keys(titles).length) m.approvals = { ...approvals, titles };
+    if (Object.keys(signs).length) m.signs = signs;
     for (const k of Object.keys(m)) if (m[k] == null) delete m[k];
     return m;
   }
@@ -619,6 +624,8 @@
       }
     }
     p.dir = ctx.dir;
+    // İmza görselleri yazıldıkları klasöre göre (makine raporunda şablonun imzası şablon klasöründen)
+    if (p.meta.signs) for (const k of Object.keys(p.meta.signs)) p.meta.signs[k] = U.joinPath(ctx.dir, p.meta.signs[k]);
     p._sections = seen;
     p._unknown = unknown;
     return p;

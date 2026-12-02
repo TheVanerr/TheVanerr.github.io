@@ -41,6 +41,7 @@
       logo: ctx.logo ? ctx.logo(brand.logo) : brand.logo,
       prepLogo: prepLogo ? (ctx.logo ? ctx.logo(prepLogo) : prepLogo) : null,
       photo: m.coverPhoto ? ctx.img(m.coverPhoto) : null,
+      img: (f) => (f && ctx.img ? ctx.img(f) : ''),
       model: upper(m.model),
       customer: upper(m.customer),
       machine: tx(m.machineType)
@@ -70,12 +71,13 @@
   const listRows = (I) => fields(I).map(([k, v, strong]) => `<div class="cv-row"><dt>${esc(k)}</dt><dd${strong ? ' class="strong"' : ''}>${v}</dd></div>`).join('');
   const cells = (I) => fields(I).map(([k, v, strong]) => `<div class="cv-cell"><span>${esc(k)}</span><b${strong ? ' class="strong"' : ''}>${v}</b></div>`).join('');
 
+  /** Onay kutuları: kontrol eden ve onaylayan aynı kişiyse tek kutu (U.signRows); imza görseli varsa adın altında */
   function signBoxes(I) {
-    const A = I.m.approvals || {};
-    const Tt = A.titles || {};
-    const box = (label, name, t) => `<div class="cv-sign-box"><span>${esc(label)}</span><b>${esc(name || '')}</b><i>${t ? I.tx(t) : ''}</i></div>`;
     const S = I.L.cover.sign;
-    return `<div class="cv-sign">${box(S[0], A.prepared, Tt.prepared)}${box(S[1], A.checked, Tt.checked)}${box(S[2], A.approved, Tt.approved)}</div>`;
+    const rows = U.signRows(I.m.approvals, I.m.signs);
+    const withSig = rows.some((r) => r.sign);
+    const box = (r) => `<div class="cv-sign-box"><span>${esc(S[U.SIGN_ROLE[r.role]])}</span><b>${esc(r.name)}</b><i>${r.title ? I.tx(r.title) : ''}</i>${r.sign ? `<img class="cv-sig" src="${esc(I.img(r.sign))}" alt="">` : ''}</div>`;
+    return `<div class="cv-sign n${rows.length}${withSig ? ' with-sig' : ''}">${rows.map(box).join('')}</div>`;
   }
 
   function foot(I) {

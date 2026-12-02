@@ -381,7 +381,7 @@ const T = {
     cover: {
       kicker: "RİSK DEĞERLENDİRME RAPORU", mark: "RİSK", sub: "Makine Emniyeti · Teknik Dosya",
       rows: { job: "Proje / İş No", customer: "Müşteri", model: "Model", machine: "Makine", docNo: "Doküman No", rev: "Revizyon", date: "Rapor tarihi", pages: "Sayfa sayısı" },
-      sign: ["Hazırlayan", "Kontrol Eden", "Onaylayan"], preparedBy: "Hazırlayan"
+      sign: ["Hazırlayan", "Kontrol Eden", "Onaylayan", "Kontrol Eden ve Onaylayan"], preparedBy: "Hazırlayan"
     },
     na: { title: "Değerlendirme dışı kalan tehlike grupları (EN ISO 12100 Tablo B.1)", cols: ["Tehlike grubu", "Gerekçe"] },
     noisePara: (d, a) => `${d} tarihinde ölçülen gürültü emisyonu Ek ${a}'de verilmiştir.`,
@@ -407,7 +407,7 @@ const T = {
     cover: {
       kicker: "RISK ASSESSMENT REPORT", mark: "RISK", sub: "Machinery Safety · Technical File",
       rows: { job: "Project / Job No", customer: "Customer", model: "Model", machine: "Machine", docNo: "Document No", rev: "Revision", date: "Report date", pages: "Pages" },
-      sign: ["Prepared by", "Checked by", "Approved by"], preparedBy: "Prepared by"
+      sign: ["Prepared by", "Checked by", "Approved by", "Checked and approved by"], preparedBy: "Prepared by"
     },
     na: { title: "Hazard groups not applicable (EN ISO 12100 Table B.1)", cols: ["Hazard group", "Justification"] },
     noisePara: (d, a) => `The noise emission measured on ${d} is given in Annex ${a}.`,
@@ -433,7 +433,7 @@ const T = {
     cover: {
       kicker: "RISIKOBEURTEILUNG", mark: "RISK", sub: "Maschinensicherheit · Technische Dokumentation",
       rows: { job: "Projekt- / Auftrags-Nr.", customer: "Kunde", model: "Modell", machine: "Maschine", docNo: "Dokument-Nr.", rev: "Revision", date: "Berichtsdatum", pages: "Seiten" },
-      sign: ["Erstellt", "Geprüft", "Freigegeben"], preparedBy: "Erstellt von"
+      sign: ["Erstellt", "Geprüft", "Freigegeben", "Geprüft und freigegeben"], preparedBy: "Erstellt von"
     },
     na: { title: "Nicht zutreffende Gefährdungsgruppen (EN ISO 12100 Tabelle B.1)", cols: ["Gefährdungsgruppe", "Begründung"] },
     noisePara: (d, a) => `Die am ${d} gemessene Geräuschemission ist in Anhang ${a} angegeben.`,

@@ -68,5 +68,23 @@
   const delNorm = (s) => String(s || '').replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr').replace(/ı/g, 'i');
   const delOk = (input, name) => delNorm(input) === delNorm(delPhrase(name));
 
-  return { esc, pad2, todayStr, strip, rich, parseNum, num, fmtDec, fmtInt, safeName, joinPath, delPhrase, delOk };
+  /** Onay kutuları ve imza satırları (risk analizi kapağı, LVD kapağı ve onay tablosu). Kontrol eden ve onaylayan
+      aynı kişiyse tek satır olur ("Kontrol eden ve onaylayan"): unvanı ve imzası onaylayanınki, yoksa kontrol edeninki.
+      A: { prepared, checked, approved, titles: { … } }, Sg: { prepared, checked, approved } (imza görseli yolu).
+      Dönüş: [{ role: 'prepared' | 'checked' | 'approved' | 'both', name, title, sign }]; role sırası etiket dizisinin sırasıdır. */
+  const SIGN_ROLE = { prepared: 0, checked: 1, approved: 2, both: 3 };
+  function signRows(A, Sg) {
+    A = A || {};
+    Sg = Sg || {};
+    const Tt = A.titles || {};
+    const hasTitle = (t) => !!(t && String(t.tr || t.en || t.de || '').trim());
+    const row = (role) => ({ role, name: A[role] || '', title: Tt[role] || null, sign: Sg[role] || '' });
+    const key = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr');
+    const c = row('checked');
+    const a = row('approved');
+    if (!key(c.name) || key(c.name) !== key(a.name)) return [row('prepared'), c, a];
+    return [row('prepared'), { role: 'both', name: a.name, title: hasTitle(a.title) ? a.title : c.title, sign: a.sign || c.sign }];
+  }
+
+  return { esc, pad2, todayStr, strip, rich, parseNum, num, fmtDec, fmtInt, safeName, joinPath, delPhrase, delOk, SIGN_ROLE, signRows };
 });

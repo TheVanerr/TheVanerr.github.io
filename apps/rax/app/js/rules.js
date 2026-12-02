@@ -376,6 +376,7 @@
       miss(m.coverPhoto, 'Kapak fotoğrafı');
       miss(m.panelPhoto, 'Panel fotoğrafı');
       miss(m.pointsPhoto, 'Tehlike noktaları fotoğrafı');
+      for (const f of Object.values(m.signs || {})) miss(f, 'İmza görseli');
     }
     if (!m.coverPhoto) c('info', 'Kapak fotoğrafı yok (Fotoğraflar tablosunda tür: kapak)');
     // EN ISO 12100 Tablo B.1 grupları

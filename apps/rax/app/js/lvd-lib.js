@@ -266,7 +266,7 @@
       cover: {
         kicker: 'ELEKTRİK SİSTEMİ KALİTE VE GÜVENLİK TEST RAPORU', mark: 'LVD', std: '2014/35/AB<br>EN 60204-1:2018<br>Bölüm 18<br>IEC 61557',
         rows: { job: 'İş no', customer: 'Müşteri', model: 'Model', serial: 'Makine seri no', docNo: 'Rapor no', rev: 'Revizyon', date: 'Test tarihi', pages: 'Sayfa sayısı' },
-        sign: ['Hazırlayan', 'Kontrol Eden', 'Onaylayan']
+        sign: ['Hazırlayan', 'Kontrol Eden', 'Onaylayan', 'Kontrol Eden ve Onaylayan']
       },
       stamp: { draft: ['TASLAK', 'Onay bekliyor'], final: ['YAYINLANDI', 'Onaylı'] },
       confidential: 'Bu doküman üreticinin yazılı izni olmadan çoğaltılamaz ve üçüncü kişilerle paylaşılamaz.',
@@ -384,7 +384,7 @@
       cover: {
         kicker: 'ELECTRICAL SYSTEM QUALITY & SAFETY TEST REPORT', mark: 'LVD', std: '2014/35/EU<br>EN 60204-1:2018<br>Clause 18<br>IEC 61557',
         rows: { job: 'Job no', customer: 'Customer', model: 'Model', serial: 'Machine serial no', docNo: 'Report no', rev: 'Revision', date: 'Test date', pages: 'Pages' },
-        sign: ['Prepared by', 'Checked by', 'Approved by']
+        sign: ['Prepared by', 'Checked by', 'Approved by', 'Checked and approved by']
       },
       stamp: { draft: ['DRAFT', 'Pending approval'], final: ['RELEASED', 'Approved'] },
       confidential: "Reproduction or disclosure to third parties without the manufacturer's written consent is prohibited.",
@@ -502,7 +502,7 @@
       cover: {
         kicker: 'PRÜFBERICHT QUALITÄT UND SICHERHEIT DER ELEKTRISCHEN ANLAGE', mark: 'LVD', std: '2014/35/EU<br>EN 60204-1:2018<br>Abschnitt 18<br>IEC 61557',
         rows: { job: 'Auftrags-Nr.', customer: 'Kunde', model: 'Modell', serial: 'Maschinen-Serien-Nr.', docNo: 'Bericht-Nr.', rev: 'Revision', date: 'Prüfdatum', pages: 'Seitenzahl' },
-        sign: ['Erstellt', 'Geprüft', 'Freigegeben']
+        sign: ['Erstellt', 'Geprüft', 'Freigegeben', 'Geprüft und freigegeben']
       },
       stamp: { draft: ['ENTWURF', 'Freigabe ausstehend'], final: ['FREIGEGEBEN', 'Genehmigt'] },
       confidential: 'Vervielfältigung und Weitergabe an Dritte ohne schriftliche Zustimmung des Herstellers untersagt.',
