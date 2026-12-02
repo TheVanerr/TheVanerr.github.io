@@ -79,7 +79,7 @@
   }
 
   function foot(I) {
-    return `<div class="cv-foot"><div class="cv-addr"><b>${esc(I.brand.footer || I.m.manufacturer)}</b>${I.m.brandLine ? `<br>${esc(I.m.brandLine)}` : ''}<br>${esc(I.L.confidential)}</div>${I.prepLogo ? `<img class="cv-prep" src="${esc(I.prepLogo)}" alt="">` : ''}</div>`;
+    return `<div class="cv-foot"><div class="cv-addr"><b>${esc(I.brand.footer || I.m.manufacturer)}</b>${I.m.brandLine ? `<br>${esc(I.m.brandLine)}` : ''}</div>${I.prepLogo ? `<img class="cv-prep" src="${esc(I.prepLogo)}" alt="">` : ''}</div>`;
   }
 
   /* ─── 1. Kırmızı Bant ─────────────────────────────────── */

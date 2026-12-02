@@ -22,7 +22,7 @@
       el.innerHTML = `
         <header class="lh"><div class="lh-brand">${left}</div><div class="lh-right"><div class="lh-model">${esc(String(m.model || '').toLocaleUpperCase(lang === 'tr' ? 'tr' : lang))}</div><div class="lh-doc">${esc(L.hdrTitle)} · ${esc(m.docNo)} · Rev. ${esc(m.rev)}</div></div></header>
         <div class="body"></div>
-        <footer class="lf"><div class="lf-co">${esc(brand.footer || m.manufacturer)}</div><div class="lf-mid">${esc(L.uncontrolled)} · ${esc(L.jobPrefix)} ${esc(m.job)}</div><div class="lf-pg"><span class="pgno"></span></div></footer>`;
+        <footer class="lf"><div class="lf-co">${esc(brand.footer || m.manufacturer)}</div><div class="lf-mid">${esc(L.jobPrefix)} ${esc(m.job)}</div><div class="lf-pg"><span class="pgno"></span></div></footer>`;
       return { el, body: el.querySelector('.body') };
     };
   }

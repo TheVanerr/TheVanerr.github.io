@@ -69,7 +69,7 @@
         ${photo}
         <dl class="cv-list">${rows}</dl>
         <div class="cv-sign">${box(S[0], A.prepared, Tt.prepared)}${box(S[1], A.checked, Tt.checked)}${box(S[2], A.approved, Tt.approved)}</div>
-        <div class="cv-foot"><div class="cv-addr"><b>${esc(brand.footer || M.manufacturer)}</b>${M.brandLine ? `<br>${esc(M.brandLine)}` : ''}<br>${esc(T.confidential)}</div>${prepLogo ? `<img class="cv-prep" src="${esc(ctx.logo ? ctx.logo(prepLogo) : prepLogo)}" alt="">` : ''}</div>
+        <div class="cv-foot"><div class="cv-addr"><b>${esc(brand.footer || M.manufacturer)}</b>${M.brandLine ? `<br>${esc(M.brandLine)}` : ''}</div>${prepLogo ? `<img class="cv-prep" src="${esc(ctx.logo ? ctx.logo(prepLogo) : prepLogo)}" alt="">` : ''}</div>
       </div>
     </section>`;
   }
@@ -470,7 +470,7 @@
       el.innerHTML = `
         <header class="lh"><div class="lh-brand">${left}</div><div class="lh-right"><div class="lh-model">${esc(String(M.model || '').toLocaleUpperCase(lang === 'tr' ? 'tr' : lang))}</div><div class="lh-doc">${esc(T.hdrTitle)} · ${esc(M.docNo)} · Rev. ${esc(M.rev)}</div></div></header>
         <div class="body"></div>
-        <footer class="lf"><div class="lf-co">${esc(brand.footer || M.manufacturer)}</div><div class="lf-mid">${esc(T.uncontrolled)} · ${esc(T.jobPrefix)} ${esc(M.job)}</div><div class="lf-pg"><span class="pgno"></span></div></footer>`;
+        <footer class="lf"><div class="lf-co">${esc(brand.footer || M.manufacturer)}</div><div class="lf-mid">${esc(T.jobPrefix)} ${esc(M.job)}</div><div class="lf-pg"><span class="pgno"></span></div></footer>`;
       return { el, body: el.querySelector('.body') };
     };
   }
