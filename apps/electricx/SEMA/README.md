@@ -2,7 +2,7 @@
 
 Türkçe EPLAN şema PDF'lerine seçilen dillerde kapak, Safety Regulations ve Cable Color Coding sayfalarını ekler ve şema sayfalarındaki etiketleri çevirir. ELECTRICX'in **Şema Çeviri** sekmesidir. Her şey tarayıcıda çalışır; PDF sunucuya yüklenmez, yalnız arşiv açıksa ELECTRICX veritabanına (özel GitHub deposu) gider.
 
-Çeviri **kütüphaneden** yapılır; dış bir çeviri hizmetine bağlanılmaz. Kütüphane, ES klasöründeki geçmiş elektrik şemalarından çıkarılan Türkçe terimlerin İngilizce ve Almanca karşılıklarıdır (`uygulama/sozluk.js`, yaklaşık 290 terim ve 85 çevrilmeyen kod/marka) ve daha önce teslim edilen çevirilerle tutarlıdır. Kütüphanede karşılığı olmayan terimler sağdaki **Eksik** listesine düşer; orada yazdığınız karşılık kütüphaneye eklenir ve bundan sonraki bütün şemalarda kullanılır.
+Çeviri **kütüphaneden** yapılır; dış bir çeviri hizmetine bağlanılmaz. Kütüphane, ES klasöründeki geçmiş elektrik şemalarından çıkarılan Türkçe terimlerin İngilizce ve Almanca karşılıklarıdır (`uygulama/sozluk.js`, yaklaşık 310 terim ve 90 çevrilmeyen kod/marka) ve daha önce teslim edilen çevirilerle tutarlıdır. Kütüphanede karşılığı olmayan terimler sağdaki **Eksik** listesine düşer; orada yazdığınız karşılık kütüphaneye eklenir ve bundan sonraki bütün şemalarda kullanılır.
 
 Eklenen terimler, ayarlar ve arşiv ELECTRICX veritabanındadır: her cihazdan aynısı görünür, her değişiklik depo geçmişinde durur. Eklenen terim programla gelen karşılığın yerine geçer.
 
