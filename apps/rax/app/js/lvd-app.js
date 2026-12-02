@@ -261,7 +261,6 @@
           <label class="mb-f mb-person"><span>Hazırlayan</span><input class="mb-in" data-lmb="prepared" list="lvdPeople" spellcheck="false" autocomplete="off"></label>
           <label class="mb-f mb-person"><span>Kontrol eden</span><input class="mb-in" data-lmb="checked" list="lvdPeople" spellcheck="false" autocomplete="off"></label>
           <label class="mb-f mb-person"><span>Onaylayan</span><input class="mb-in" data-lmb="approved" list="lvdPeople" spellcheck="false" autocomplete="off"></label>
-          <label class="mb-f mb-status"><span>Durum</span><select class="mb-in" data-lmb="status" title="Kapaktaki damga: TASLAK / YAYINLANDI"><option value="draft">Taslak</option><option value="final">Yayın</option></select></label>
           <span class="mb-state" id="lvdMbState"></span>
           <datalist id="lvdPeople"></datalist>
         </div>
@@ -370,7 +369,7 @@
       if (!x.m) return `<div class="project-card empty has-del" data-lvd="${esc(x.path)}" role="button" tabindex="0"><span class="pc-bar"></span>${delBtn(x)}<div class="pc-no">${esc(x.name)}</div><div class="pc-customer">lvd.md yok ya da okunamadı</div></div>`;
       const M = x.m.meta;
       const [c, t] = OVERALL[x.ev.overall];
-      const chips = [`<span class="pc-chip">Rev ${esc(M.rev || '00')}</span>`, M.status === 'final' ? '<span class="pc-chip ok">Yayın</span>' : '<span class="pc-chip">Taslak</span>', `<span class="pc-chip ${c === 'green' ? 'ok' : c === 'red' ? 'bad' : 'warn'}">${t}</span>`, M.link ? `<span class="pc-chip has" title="Bağlı risk analizi: ${esc(M.link)}">${esc(M.riskDoc || 'Risk analizine bağlı')}</span>` : ''].join('');
+      const chips = [`<span class="pc-chip">Rev ${esc(M.rev || '00')}</span>`, `<span class="pc-chip ${c === 'green' ? 'ok' : c === 'red' ? 'bad' : 'warn'}">${t}</span>`, M.link ? `<span class="pc-chip has" title="Bağlı risk analizi: ${esc(M.link)}">${esc(M.riskDoc || 'Risk analizine bağlı')}</span>` : ''].join('');
       return `<div class="project-card lvd-card has-del" data-lvd="${esc(x.path)}" role="button" tabindex="0"><span class="pc-bar"></span>${delBtn(x)}
         <div class="pc-no">${esc(M.job || x.name)}</div><div class="pc-model">${esc(M.model || '')}</div><div class="pc-customer">${esc(M.customer || '')}</div>
         <div class="pc-chips">${chips}</div>
@@ -523,7 +522,7 @@
     const M = S.m.meta;
     $('lvdTitle').textContent = M.link ? `${M.serial || M.job || M.docNo} · ${M.model || ''}` : `${M.docNo || 'LVD'} · ${M.model || ''}`;
     renderSwitch();
-    $('lvdState').textContent = `${M.customer || ''} · Rev ${M.rev || '00'} · ${M.status === 'final' ? 'yayın' : 'taslak'} · LVD test raporu`;
+    $('lvdState').textContent = `${M.customer || ''} · Rev ${M.rev || '00'} · LVD test raporu`;
     const brand = ((root.RA_LIB || {}).brands || {})[String(M.brand || 'DOLFIN').toUpperCase()];
     if (brand && brand.logo) $('lvdLogo').src = logo(brand.logo);
     $('lvdPages').textContent = `${r.pages.length} sayfa${S.lang !== 'tr' && r.stats.missing ? ` · ${r.stats.missing} eksik çeviri (TR gösteriliyor)` : ''}`;
@@ -555,7 +554,7 @@
     const ra = raDocNo();
     host.innerHTML = `<button type="button" class="ds-tab" data-act="open-ra" title="Risk analizine geç: ${esc(ra || '')} (${esc(M.link)})"><span class="ds-k">Risk analizi</span><span class="ds-no">${esc(ra || 'bağlı')}</span></button>${items.map((x) => {
       const o = x.ev ? x.ev.overall : '';
-      const t = `LVD test raporu ${x.m.meta.docNo || ''} · Rev ${x.m.meta.rev || '00'} · ${x.m.meta.status === 'final' ? 'yayın' : 'taslak'} · genel sonuç: ${(OVERALL[o] || ['', '—'])[1].toLowerCase()}`;
+      const t = `LVD test raporu ${x.m.meta.docNo || ''} · Rev ${x.m.meta.rev || '00'} · genel sonuç: ${(OVERALL[o] || ['', '—'])[1].toLowerCase()}`;
       return `<button type="button" class="ds-tab${x.cur ? ' active' : ''}"${x.cur ? ' aria-current="page"' : ` data-lvd-open="${esc(x.path)}"`} title="${esc(t)}${x.cur ? ' (açık)' : ' — açmak için tıklayın'}"><span class="ds-k">LVD testi</span><span class="ds-no">${esc(x.m.meta.docNo || x.path.split('/').pop())}<i class="ds-dot ${DOT[o] || ''}"></i></span></button>`;
     }).join('')}`;
   }
@@ -618,7 +617,7 @@
     const phrase = U.delPhrase(name);
     const ok = (v) => U.delOk(v, name);
     modal(`<h2 class="danger">LVD raporunu sil</h2>
-      <p><b>${esc(M.docNo || name)}</b>${M.customer ? ` · ${esc(M.customer)}` : ''}${M.model ? ` · ${esc(M.model)}` : ''}${M.status === 'final' ? ` · <b>yayınlanmış (Rev ${esc(M.rev || '00')})</b>` : ''}</p>
+      <p><b>${esc(M.docNo || name)}</b>${M.customer ? ` · ${esc(M.customer)}` : ''}${M.model ? ` · ${esc(M.model)}` : ''} · <b>Rev ${esc(M.rev || '00')}</b></p>
       <div class="del-warn"><b>${files.length} dosya</b> silinir${detail ? `: ${detail}` : ''}.<br>Klasör: <code>${esc(path)}</code><br>Bağlı risk analizi etkilenmez.${store.mode === 'github' ? ' Silme depoya kayıt (commit) olarak gider; dosyalar GitHub geçmişinde kalır, yanlışlıkla silinirse Claude geri getirebilir.' : " Dosyalar bilgisayardan <b>kalıcı olarak</b> silinir, Geri Dönüşüm Kutusu'na gitmez."}</div>
       <label class="del-label" for="ldName">Onaylamak için raporun tam adını ve ardından <b>/ Onaylıyorum</b> yazın:<br><b class="del-phrase">${esc(phrase)}</b></label>
       <input class="field-input" id="ldName" autocomplete="off" spellcheck="false">

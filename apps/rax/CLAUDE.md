@@ -49,17 +49,17 @@ Kullanıcı verir: LVD ölçümleri (R<sub>PE</sub>, yalıtım, gerilim dayanım
 
 ### B) Değişiklik isteği
 
-İlgili md'yi düzenle; uygulama kendiliğinden yeniler. Yayınlanmış (`durum: yayın`) raporda içerik değişiyorsa `rev` artır ve `# Revizyonlar` tablosuna satır ekle. Değişikliği üç dilde de yap.
+İlgili md'yi düzenle; uygulama kendiliğinden yeniler. Taslak durumu yoktur: risk analizi ve LVD raporu her zaman yayın olarak basılır (`durum: yayın`; eski dosyalardaki "taslak" yok sayılır). Müşteriye ya da teknik dosyaya gitmiş raporda içerik değişiyorsa `rev` artır ve `# Revizyonlar` tablosuna satır ekle (gidip gitmediği belli değilse sor). Değişikliği üç dilde de yap.
 
 Kullanıcı md'yi uygulamadaki düzenleyiciyle (Ctrl+E, `app/js/md-duzenle.js`) ve DOCX makine sayfasının karşılaştırma ekranından (tutarlılık düzeltmesi, commit "Düzeltme: …") da değiştirir; bu yüzden md düzenlemeden önce mutlaka çek.
 
-Kullanıcı rapor no, rev, tarih, hazırlayan / kontrol eden / onaylayan (unvanlarıyla) ve projede durumu uygulamanın üst çubuğundan değiştirir. Çubuk bunları ön bilgiye ve `# Revizyonlar` tablosuna yazar; bu yüzden düzenlemeden önce çek. Güncel revizyonun tablo satırı (tarih, hazırlayan, onaylayan) raporda ön bilgiden gelir; ikisini birlikte güncel tut. `<rol> unvan: -` unvanı gizler (MD-SEMASI).
+Kullanıcı rapor no, rev, tarih, hazırlayan / kontrol eden / onaylayan (unvanlarıyla) uygulamanın üst çubuğundan değiştirir (durum seçicisi yoktur; rapor her zaman yayındır). Çubuk bunları ön bilgiye ve `# Revizyonlar` tablosuna yazar; bu yüzden düzenlemeden önce çek. Güncel revizyonun tablo satırı (tarih, hazırlayan, onaylayan) raporda ön bilgiden gelir; ikisini birlikte güncel tut. `<rol> unvan: -` unvanı gizler (MD-SEMASI).
 
 ### C) Model şablonu yazmak (`models/<AİLE>/<MODEL>/`)
 
 Ön bilgi `tur: model` (iş no, müşteri, tarih yok). Ölçüme bağlı tehlikelerde (`ölçüm: elektrik | gürültü | termal`) **ölçülen değer yazma** ve `risk:` yazma; kurallar her makinenin ölçümünden yazar. Validasyon sonuçları boş; elektrik / gürültü tablolarında ölçüm noktası açıklamaları var, değerler boş; termografide yöntem, sınır, malzeme var, `## D-x` yok. İş numarası gereken yerde `{{no}}`. Her makinenin raporu `raporlar/<iş no>-<MÜŞTERİ>/rapor.md` (uygulamanın Ölçümler penceresi yazar).
 
-**Şablonu değiştirirken** (içerik, tehlike, SF, ölçüm noktası …) ön bilgideki `sablon rev`'i bir artır (`00` → `01`) ve değişikliği üç dilde yap. Taslak makine raporları değişikliği kendiliğinden alır. Yayınlanmış raporlar (`durum: yayın`) kendi `raporlar/<iş>/sablon/` kopyasını kullanır; bu kopyaya dokunma. Kullanıcı isterse uygulamada **Güncel şablonla yeni revizyon aç** der. Değişiklikten sonra kullanıcıya hangi yayınlanmış raporların eski şablonda kaldığını söyle (`grep -l "durum: yayın" models/<AİLE>/<MODEL>/raporlar/*/rapor.md`).
+**Şablonu değiştirirken** (içerik, tehlike, SF, ölçüm noktası …) ön bilgideki `sablon rev`'i bir artır (`00` → `01`) ve değişikliği üç dilde yap. Dondurulmamış makine raporları (`sablon/` yok) değişikliği kendiliğinden alır. Dondurulmuş raporlar kendi `raporlar/<iş>/sablon/` kopyasını kullanır; bu kopyaya dokunma. Kullanıcı isterse uygulamada **Güncel şablonla yeni revizyon aç** der. Değişiklikten sonra kullanıcıya hangi dondurulmuş raporların eski şablonda kaldığını söyle (`ls -d models/<AİLE>/<MODEL>/raporlar/*/sablon`).
 
 ### D) Standart model makine raporu
 
@@ -74,7 +74,7 @@ Elektriksel güvenlik test raporu; EN 60204-1:2018 Bölüm 18 (§18.1 a–h: gö
 3. Gözle kontrol (G-01 … G-25) ve fonksiyon testlerini (F-xx) **kanıtsız U yapma**: fotoğrafta görülen ya da kullanıcının söylediği kadarını işaretle, gerisini boş bırakıp sor. Yapılmayan test için `- durum:` (kurulum yerinde / uygulanamaz / yapılmadı) yaz.
 4. Test cihazı seri no ve kalibrasyon geçerliliği eksikse sor (geçerlilik test tarihinden önce bitmişse hata).
 5. Üç dil: `diller: tr, en, de` ise not, açıklama, nokta metinleri TR | EN | DE.
-6. Rapor no `LVD-<makine seri no>-<test sırası>`: `00` fabrika testi; aynı makine yeniden test edilirse yeni LVD raporu `-01`, `-02` … (klasör adına da eklenir). Dokümandaki düzeltmede numara değişmez, `rev` artar ve `# Revizyonlar`'a "Doküman düzeltmesi — test tekrarlanmamıştır" satırı eklenir. Aynı numara iki raporda olamaz. Kullanıcı rapor no, rev, tarih, müşteri, kişileri ve durumu görüntüleyicinin üst çubuğundan değiştirir; düzenlemeden önce çek.
+6. Rapor no `LVD-<makine seri no>-<test sırası>`: `00` fabrika testi; aynı makine yeniden test edilirse yeni LVD raporu `-01`, `-02` … (klasör adına da eklenir). Dokümandaki düzeltmede numara değişmez, `rev` artar ve `# Revizyonlar`'a "Doküman düzeltmesi — test tekrarlanmamıştır" satırı eklenir. Aynı numara iki raporda olamaz. Kullanıcı rapor no, rev, tarih, müşteri ve kişileri görüntüleyicinin üst çubuğundan değiştirir; düzenlemeden önce çek.
    Risk analiziyle bağlantı: ortak gövde iş no (= makine seri no), `RA-<no>` ↔ `LVD-<no>-00`. Risk analizi numarası `RA-<iş no>`: son ek yok, rev ayrı alan, numara revizyonla değişmez (eski `RA-<no>-01` biçimi 17.11.2026'da bırakıldı; kontrol uyarır). Bağlantıyı yalnız `lvd.md`'deki `risk analizi:` satırı kurar; risk analizi raporu bağlı LVD'yi kendisi bulur ve İlgili Dokümanlar, Bölüm 12, Bölüm 13'te numarasıyla atıf yapar. `risk analizi no:` rev'siz yazılır (ör. `RA-0399066`).
 7. Kontrol: `node app/araclar/lvd-kontrol.mjs "lvd/<klasör>"` (hata 0 olmalı); özetle: genel sonuç, a–h durumları, açık noktalar.
 

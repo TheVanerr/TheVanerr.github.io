@@ -30,19 +30,18 @@
   function dosyalar(g) {
     if (g === 'lvd') {
       const S = root.RaLvdApp.state;
-      return [{ yol: `${S.path}/lvd.md`, ad: 'lvd.md', grup: 'LVD raporu', metin: null, uyari: S.m && S.m.meta && S.m.meta.status === 'final' ? 'yayin' : '' }];
+      return [{ yol: `${S.path}/lvd.md`, ad: 'lvd.md', grup: 'LVD raporu', metin: null, uyari: '' }];
     }
     const S = root.RaApp.state;
     const e = S.entry;
     const kaynaklar = S.doc.sources;
-    const yayin = S.doc.p && S.doc.p.meta && S.doc.p.meta.status === 'final';
     const out = [];
     kaynaklar.forEach((s, i) => {
       const sablonu = e.kind === 'birim' && i === 0 && kaynaklar.length > 1;
       let grup = 'Proje';
-      let uyari = yayin ? 'yayin' : '';
+      let uyari = '';
       if (e.kind === 'model') { grup = 'Model şablonu'; uyari = 'sablon'; }
-      else if (sablonu) { grup = e.frozen ? 'Dondurulmuş şablon (bu rapor)' : 'Model şablonu'; uyari = e.frozen ? (yayin ? 'yayin' : '') : 'sablon'; }
+      else if (sablonu) { grup = e.frozen ? 'Dondurulmuş şablon (bu rapor)' : 'Model şablonu'; uyari = e.frozen ? 'yayin' : 'sablon'; }
       else if (e.kind === 'birim') grup = 'Bu makine raporu';
       for (const f of s.files) out.push({ yol: `${s.dir}/${f.name}`, ad: f.name, grup, metin: f.text, uyari });
     });
@@ -50,7 +49,7 @@
   }
 
   const UYARILAR = {
-    sablon: 'Model şablonu: buradaki değişiklik modelin bütün taslak makine raporlarına yansır (yayınlanmışlar değişmez). Şablon değişince ön bilgideki "sablon rev" bir artırılır.',
+    sablon: 'Model şablonu: buradaki değişiklik modelin bütün dondurulmamış makine raporlarına yansır (dondurulmuşlar değişmez). Şablon değişince ön bilgideki "sablon rev" bir artırılır.',
     yayin: 'Rapor yayınlanmış: içerik değişiyorsa üst çubuktan yeni rev açın (revizyon tablosuna satır eklenir).'
   };
 

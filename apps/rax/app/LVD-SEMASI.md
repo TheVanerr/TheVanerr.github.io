@@ -33,7 +33,7 @@ marka adi: Dolfin®
 dokuman: LVD-0399066-00              # LVD-<makine seri no>-<test sırası>; 00 = fabrika testi, sonraki test 01, 02 … (yeni rapor)
 rev: 00                             # doküman düzeltmesi: numara aynı kalır, rev artar (+ # Revizyonlar satırı)
 tarih: 16.10.2026                   # rapor tarihi
-durum: taslak                       # taslak | yayın
+durum: yayın                        # her zaman yayın: taslak yoktur, kapakta YAYINLANDI basılır (eski dosyalardaki "taslak" yok sayılır)
 diller: tr, en, de
 hazirlayan: Fatih GÜRAL
 hazirlayan unvan: Kalite Kontrol Sorumlusu | Quality Control Officer | Qualitätskontrollverantwortlicher
@@ -164,7 +164,7 @@ Güvenlik fonksiyonlarının validasyonu (EN ISO 13849-2) risk analizinde kalır
 Tür: `kapak` · `etiket` · `pano` · `kurulum` · `genel`. Ek B sırası: kurulum, kapak, etiket, pano, genel, gözle kontrol kanıtları.
 
 ### `# Sonuç` · `# Revizyonlar`
-Sonuç paragrafı yazılmazsa kurallara göre hazır cümle kullanılır. Revizyon tablosu risk analiziyle aynıdır (`| Rev | Tarih | Açıklama | Hazırlayan | Onaylayan |`); güncel revizyonun satırı ön bilgiden gelir. Revizyon yalnız doküman düzeltmesidir (test tekrarlanmamıştır; öntanımlı açıklama "Doküman düzeltmesi — test tekrarlanmamıştır | Document correction — test not repeated | Dokumentkorrektur — Prüfung nicht wiederholt"). Test yeniden yapıldıysa rev artırılmaz, bir sonraki test sırasıyla yeni LVD raporu açılır (`LVD-<seri no>-01`, klasör `<iş>-<MÜŞTERİ>-<MODEL>-01`). Rapor no, rev, tarih, müşteri, kişiler / unvanlar ve durum uygulamada görüntüleyicinin üstündeki bilgi çubuğundan değiştirilir; aynı rapor no iki LVD raporunda kullanılamaz (kontrol: hata). Tanınmayan bölümler (`# Notlar` vb.) dosyada olduğu gibi korunur, rapora girmez.
+Sonuç paragrafı yazılmazsa kurallara göre hazır cümle kullanılır. Revizyon tablosu risk analiziyle aynıdır (`| Rev | Tarih | Açıklama | Hazırlayan | Onaylayan |`); güncel revizyonun satırı ön bilgiden gelir. Revizyon yalnız doküman düzeltmesidir (test tekrarlanmamıştır; öntanımlı açıklama "Doküman düzeltmesi — test tekrarlanmamıştır | Document correction — test not repeated | Dokumentkorrektur — Prüfung nicht wiederholt"). Test yeniden yapıldıysa rev artırılmaz, bir sonraki test sırasıyla yeni LVD raporu açılır (`LVD-<seri no>-01`, klasör `<iş>-<MÜŞTERİ>-<MODEL>-01`). Rapor no, rev, tarih, müşteri ve kişiler / unvanlar uygulamada görüntüleyicinin üstündeki bilgi çubuğundan değiştirilir (taslak yoktur, rapor her zaman yayındır); aynı rapor no iki LVD raporunda kullanılamaz (kontrol: hata). Tanınmayan bölümler (`# Notlar` vb.) dosyada olduğu gibi korunur, rapora girmez.
 
 ## Fotoğraf ad kuralı
 

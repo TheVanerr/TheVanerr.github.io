@@ -137,7 +137,8 @@
       docNo: get('dokuman', 'doküman', 'dokuman no', 'doküman no'),
       rev: get('rev', 'revizyon'),
       reportDate: get('tarih', 'rapor tarihi'),
-      status: status ? (/yay|onay|final|son/.test(status) ? 'final' : 'draft') : null,
+      // Taslak yok: risk analizi her zaman yayın olarak okunur, yazılır ve basılır
+      status: 'final',
       langs: get('diller') ? ids(get('diller').toLowerCase()).filter((l) => ['tr', 'en', 'de'].includes(l)) : null,
       cover: get('kapak'),
       templateRev: get('sablon rev', 'şablon rev', 'sablon revizyon', 'şablon revizyon'),
@@ -765,7 +766,7 @@
     m.docNo = m.docNo || `RA-${m.job}`;
     m.rev = m.rev || '00';
     m.reportDate = m.reportDate || '';
-    m.status = m.status || 'draft';
+    m.status = 'final';
     m.langs = m.langs && m.langs.length ? m.langs : ['tr', 'en', 'de'];
     m.cover = ['bant', 'ust', 'kose'].includes(String(m.cover || '').toLowerCase()) ? String(m.cover).toLowerCase() : 'bant';
     m.machineType = m.machineType || L3('Endüstriyel parça yıkama makinesi', 'Industrial parts washing machine', 'Industrielle Teilereinigungsanlage');
@@ -855,7 +856,7 @@
     const L = [];
     L.push('---');
     L.push('tur: birim');
-    for (const [k, v] of [['no', u.job], ['musteri', u.customer], ['dokuman', u.docNo], ['rev', u.rev], ['tarih', u.reportDate], ['durum', u.status === 'final' ? 'yayın' : 'taslak'], ['sablon rev', u.templateRev], ['yil', u.year], ['hazirlayan', u.prepared], ['kontrol', u.checked], ['onay', u.approved]]) {
+    for (const [k, v] of [['no', u.job], ['musteri', u.customer], ['dokuman', u.docNo], ['rev', u.rev], ['tarih', u.reportDate], ['durum', 'yayın'], ['sablon rev', u.templateRev], ['yil', u.year], ['hazirlayan', u.prepared], ['kontrol', u.checked], ['onay', u.approved]]) {
       if (v != null && v !== '') L.push(`${k}: ${v}`);
     }
     L.push('---', '', '<!-- Bu dosya Risk Analizi uygulamasının Ölçümler penceresinde yazılır; elle de düzenlenebilir. -->', '');
@@ -1072,7 +1073,7 @@
     const eol = eolOf(oldText);
     const o = splitDoc(oldText);
     const f = splitDoc(fresh);
-    const status = u.status === undefined ? undefined : u.status === 'final' ? 'yayın' : 'taslak';
+    const status = u.status === undefined ? undefined : 'yayın';
     const pairs = [['no', u.job], ['musteri', u.customer], ['dokuman', u.docNo], ['rev', u.rev], ['tarih', u.reportDate], ['durum', status], ['sablon rev', u.templateRev], ['yil', u.year], ['hazirlayan', u.prepared], ['kontrol', u.checked], ['onay', u.approved]].filter(([, v]) => v !== undefined);
     const front = splitLines(setFront(o.front.length ? o.front.join('\n') : '', pairs));
     const keep = o.secs.filter((s) => !MEASURE_SECTIONS.includes(s.key));

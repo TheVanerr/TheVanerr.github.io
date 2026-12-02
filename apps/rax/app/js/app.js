@@ -306,7 +306,6 @@
     const s = e.sections || {};
     const c = [];
     if (m.rev) c.push(`<span class="pc-chip">Rev ${esc(m.rev)}</span>`);
-    c.push(m.status === 'final' ? '<span class="pc-chip ok">Yayın</span>' : '<span class="pc-chip">Taslak</span>');
     if (m.langs) c.push(`<span class="pc-chip dark">${m.langs.map((l) => l.toUpperCase()).join(' ')}</span>`);
     if (s.elektrik) c.push('<span class="pc-chip has">Elektrik</span>');
     if (s.gurultu) c.push('<span class="pc-chip has">Gürültü</span>');
@@ -479,7 +478,7 @@
   }
   const LVD_DOT = { pass: 'ok', fail: 'bad', open: 'warn', cond: 'warn' };
   const LVD_TXT = { pass: 'uygun', fail: 'uygun değil', open: 'açık', cond: 'koşullu' };
-  const lvdTitle = (x) => `LVD test raporu ${x.docNo} · Rev ${x.rev} · ${x.status === 'final' ? 'yayın' : 'taslak'} · genel sonuç: ${LVD_TXT[x.overall] || x.overall}${x.date ? ` · test ${x.date}` : ''}`;
+  const lvdTitle = (x) => `LVD test raporu ${x.docNo} · Rev ${x.rev} · genel sonuç: ${LVD_TXT[x.overall] || x.overall}${x.date ? ` · test ${x.date}` : ''}`;
   /** Ana ekran: risk analizine bağlı LVD raporu kartta ve makine raporu satırında görünür */
   async function decorateHomeLvd() {
     let all = [];
@@ -608,7 +607,7 @@
       msg(`Rapor oluşturulamadı: ${esc(e.message)}`);
     }
   }
-  /** Belgenin türüne göre üst bilgi şeridi: şablon / taslak makine raporu / yayınlanmış (dondurulmuş) rapor */
+  /** Belgenin türüne göre üst bilgi şeridi: şablon / şablona bağlı makine raporu / dondurulmuş rapor */
   function renderBanner() {
     const b = $('docBanner');
     const e = S.entry;
@@ -617,12 +616,12 @@
     const m = d.p.meta;
     const live = e.kind === 'birim' ? ((e.model && e.model.meta) || {}).templateRev || '00' : m.templateRev || '00';
     if (e.kind === 'model') {
-      b.innerHTML = `<b>Model şablonu</b> · şablon rev ${esc(m.templateRev || '00')} — Bu raporu doğrudan vermeyin: her makine için <button type="button" class="link" data-act="newunit">+ Yeni makine raporu</button> açın, Ölçümler'de LVD, gürültü ve termal değerlerini ve fotoğrafları girin; o makinenin risk analizi kurallarla oluşur. Şablondaki değişiklikler taslak makine raporlarına kendiliğinden yansır, yayınlanmış raporlar değişmez.`;
+      b.innerHTML = `<b>Model şablonu</b> · şablon rev ${esc(m.templateRev || '00')} — Bu raporu doğrudan vermeyin: her makine için <button type="button" class="link" data-act="newunit">+ Yeni makine raporu</button> açın, Ölçümler'de LVD, gürültü ve termal değerlerini ve fotoğrafları girin; o makinenin risk analizi kurallarla oluşur. Şablondaki değişiklikler dondurulmamış makine raporlarına kendiliğinden yansır, dondurulmuş raporlar değişmez.`;
     } else if (e.frozen) {
       const newer = m.templateRev && live !== m.templateRev;
       b.innerHTML = `<b>Yayınlandı</b> · şablon rev ${esc(m.templateRev || '00')} ile donduruldu — şablondaki sonraki değişiklikler bu raporu değiştirmez.${newer ? ` <span class="warn">Şablonun güncel revizyonu: rev ${esc(live)}.</span>` : ''} <button type="button" class="link" data-act="renew">Güncel şablonla yeni revizyon aç</button>`;
     } else {
-      b.innerHTML = `<b>Makine raporu (taslak)</b> · ${esc(((e.model && e.model.meta) || {}).model || '')} şablonu rev ${esc(live)} (canlı) — <button type="button" class="link" data-act="measure">Ölçümler</button>'den değerleri ve fotoğrafları girin. Rapor bitince <button type="button" class="link" data-act="publish">Yayınla</button>: rapor o anki şablonla dondurulur.`;
+      b.innerHTML = `<b>Makine raporu</b> · ${esc(((e.model && e.model.meta) || {}).model || '')} şablonu rev ${esc(live)} (canlı) — <button type="button" class="link" data-act="measure">Ölçümler</button>'den değerleri ve fotoğrafları girin. Rapor bitince <button type="button" class="link" data-act="publish">Yayınla</button>: rapor o anki şablonla dondurulur.`;
     }
     b.classList.remove('hidden');
   }
@@ -661,7 +660,7 @@
     await Promise.all(ops);
     await reload();
   }
-  /** Yayınlanmış rapordan yeni revizyon: dondurulmuş kopya silinir, rapor güncel şablona döner (taslak); revizyon tablosuna satır eklenir */
+  /** Dondurulmuş rapordan yeni revizyon: dondurulmuş kopya silinir, rapor güncel şablona bağlanır; revizyon tablosuna satır eklenir */
   function renewDialog(presetRev) {
     const e = S.entry;
     if (!S.doc || !e || !e.frozen) return Promise.resolve(false);
@@ -674,7 +673,7 @@
     const live = ((e.model && e.model.meta) || {}).templateRev || '00';
     const langs = S.doc.p.meta.langs;
     modal(`<h2>Güncel şablonla yeni revizyon</h2>
-      <p>Bu makine raporu güncel şablona (<b>rev ${esc(live)}</b>) bağlanır ve taslak olur. Ölçümler ve fotoğraflar korunur; revizyon tablosuna yeni satır eklenir. Kontrol edip yeniden <b>Yayınla</b> deyin. Önceki revizyonun PDF'ini <code>cikti/</code> klasörüne kaydettiyseniz orada kalır; yeni PDF'in adı yeni revizyon numarasını taşır.</p>
+      <p>Bu makine raporu güncel şablona (<b>rev ${esc(live)}</b>) bağlanır. Ölçümler ve fotoğraflar korunur; revizyon tablosuna yeni satır eklenir. Kontrol edip yeniden <b>Yayınla</b> deyin. Önceki revizyonun PDF'ini <code>cikti/</code> klasörüne kaydettiyseniz orada kalır; yeni PDF'in adı yeni revizyon numarasını taşır.</p>
       <div class="field-row"><div class="field"><label>Yeni rapor revizyonu</label><input class="field-input" id="rnRev" value="${next}"></div><div class="field"><label>Rapor tarihi</label><input class="field-input" type="date" id="rnDate" value="${isoDate(todayStr())}"></div></div>
       ${descFields('rn', langs, `Şablon rev ${live} ile güncellendi`)}
       <div class="modal-actions"><button type="button" class="btn" data-x>Vazgeç</button><button type="button" class="btn btn-primary" id="rnGo">Yeni revizyon aç</button></div>`, (box, close) => {
@@ -687,12 +686,12 @@
         try {
           await Promise.all([
             store.remove(`${e.path}/sablon`),
-            writeDocMd(e, [['durum', 'taslak'], ['rev', rev], ['tarih', date], ['sablon rev', live]], { add: [{ rev, date, desc: readDesc(box, 'rn', langs), by: (m.approvals || {}).prepared || '', approvedBy: (m.approvals || {}).approved || '' }], base })
+            writeDocMd(e, [['durum', 'yayın'], ['rev', rev], ['tarih', date], ['sablon rev', live]], { add: [{ rev, date, desc: readDesc(box, 'rn', langs), by: (m.approvals || {}).prepared || '', approvedBy: (m.approvals || {}).approved || '' }], base })
           ]);
           await reload();
           finish(true);
           close();
-          toast(`Rev ${rev} açıldı: rapor güncel şablona bağlandı (taslak)`);
+          toast(`Rev ${rev} açıldı: rapor güncel şablona bağlandı`);
         } catch (x) { toast(x.message, true); box.querySelector('#rnGo').disabled = false; }
       };
     }, () => finish(false));
@@ -774,7 +773,7 @@
     const gh = store.mode === 'github';
     const what = e.kind === 'birim' ? `${esc((e.model.meta || {}).model || e.model.name)} makine raporu` : 'proje';
     modal(`<h2 class="danger">Raporu sil</h2>
-      <p><b>${esc(m.docNo || e.name)}</b>${m.customer ? ` · ${esc(m.customer)}` : ''} — ${what}${m.status === 'final' ? ` · <b>yayınlanmış (Rev ${esc(m.rev || '00')})</b>` : ''}</p>
+      <p><b>${esc(m.docNo || e.name)}</b>${m.customer ? ` · ${esc(m.customer)}` : ''} — ${what} · <b>Rev ${esc(m.rev || '00')}</b></p>
       <div class="del-warn"><b>${files.length} dosya</b> (${fmtSize(size)}) silinir${detail ? `: ${detail}` : ''}${e.frozen ? ' (dondurulmuş şablon kopyası dahil)' : ''}.<br>Klasör: <code>${esc(e.path)}</code><br>${gh ? "Silme depoya kayıt (commit) olarak gider. Dosyalar GitHub geçmişinde kalır; yanlışlıkla silinirse Claude geri getirebilir." : "Dosyalar bilgisayardan <b>kalıcı olarak</b> silinir, Geri Dönüşüm Kutusu'na gitmez."}</div>
       <label class="del-label" for="delIn">Onaylamak için raporun tam adını ve ardından <b>/ Onaylıyorum</b> yazın:<br><b class="del-phrase">${esc(phrase)}</b></label>
       <input class="field-input" id="delIn" autocomplete="off" spellcheck="false">
@@ -906,7 +905,6 @@
     m.docNo = v.docNo || mbOrig.docNo;
     m.rev = v.rev || mbOrig.rev;
     m.reportDate = v.reportDate;
-    if (S.entry.kind !== 'birim') m.status = v.status;
     const people = knownPeople();
     const A = JSON.parse(JSON.stringify(mbOrigA || {}));
     A.titles = A.titles || {};
@@ -932,7 +930,7 @@
     $('doc').querySelectorAll('.lh-doc').forEach((n) => { n.textContent = `${L.hdrTitle} · ${m.docNo} · Rev. ${m.rev}`; });
     $('docTitle').textContent = docTitleOf(m);
     renderDocSwitch(m);
-    $('docState').textContent = `${m.customer} · Rev ${m.rev} · ${m.status === 'final' ? 'yayın' : 'taslak'}${m.type === 'birim' ? ' · makine raporu' : ''}`;
+    $('docState').textContent = `${m.customer} · Rev ${m.rev}${m.type === 'birim' ? ' · makine raporu' : ''}`;
   }
   function revertField(inp, msg) {
     inp.classList.remove('dirty');
@@ -952,10 +950,9 @@
     try {
       let pairs = [];
       let rev = null;
-      // Yayınlanmış raporda rev artırmadan yapılan değişiklik yayınlanmış revizyonu değiştirir: önce sorulur
-      if (mbOrig.status === 'final' && !['rev', 'status'].includes(k) && !(await confirmPublished())) { revertField(inp); return; }
-      if (k === 'status') pairs = [['durum', v === 'final' ? 'yayın' : 'taslak']];
-      else if (k === 'docNo') pairs = [['dokuman', v]];
+      // Dondurulmuş (yayınlanmış) makine raporunda rev artırmadan yapılan değişiklik önce sorulur
+      if (e.kind === 'birim' && e.frozen && k !== 'rev' && !(await confirmPublished())) { revertField(inp); return; }
+      if (k === 'docNo') pairs = [['dokuman', v]];
       else if (k === 'reportDate') {
         pairs = [['tarih', v]];
         if (v) rev = { set: { rev: mbOrig.rev, date: v } };
@@ -965,7 +962,7 @@
         const same = (x) => root.RaDoc.revNum(x) === root.RaDoc.revNum(v);
         if (same(mbOrig.rev) || rows.some((r) => same(r.rev))) pairs = [['rev', v]];
         else if (e.kind === 'birim' && e.frozen) {
-          // Yayınlanmış makine raporu: yeni revizyon güncel şablonla açılır (dondurma kalkar, taslak olur)
+          // Dondurulmuş makine raporu: yeni revizyon güncel şablonla açılır (dondurma kalkar)
           const okRenew = await renewDialog(v);
           if (!okRenew) revertField(inp);
           else { inp.classList.remove('dirty'); fillMetaBar(); }
@@ -973,8 +970,7 @@
         } else {
           const r = await newRevisionDialog(v);
           if (!r) { revertField(inp); return; }
-          // Yeni revizyon yayınlanana kadar taslaktır
-          pairs = [['rev', v], ['tarih', r.date], ...(mbOrig.status === 'final' ? [['durum', 'taslak']] : [])];
+          pairs = [['rev', v], ['tarih', r.date]];
           rev = { add: [{ rev: v, date: r.date, desc: r.desc, by: mbOrig.prepared, approvedBy: mbOrig.approved }], base: root.RaDoc.syncRevisions(rows, origMeta()) };
         }
       } else {
@@ -995,6 +991,8 @@
         if (eff && k === 'prepared') rev = { set: { rev: mbOrig.rev, by: eff } };
         if (eff && k === 'approved') rev = { set: { rev: mbOrig.rev, approvedBy: eff } };
       }
+      // Taslak yok: projede her kayıtta ön bilgiye "durum: yayın" yazılır (eski dosyalardaki "taslak" kalkar)
+      if (e.kind === 'proje') pairs.push(['durum', 'yayın']);
       await saveMeta(pairs, rev, inp);
     } finally { delete inp.dataset.busy; }
   }
@@ -1128,7 +1126,7 @@
     const m = d.p.meta;
     renderDocSwitch();
     $('docTitle').textContent = docTitleOf(m);
-    $('docState').textContent = `${m.customer} · Rev ${m.rev} · ${m.status === 'final' ? 'yayın' : 'taslak'}${m.type === 'model' ? ' · model şablonu' : m.type === 'birim' ? ' · makine raporu' : ''}`;
+    $('docState').textContent = `${m.customer} · Rev ${m.rev}${m.type === 'model' ? ' · model şablonu' : m.type === 'birim' ? ' · makine raporu' : ''}`;
     $('pageInfo').textContent = `${r.pages.length} sayfa${S.lang !== 'tr' && r.stats.missing ? ` · ${r.stats.missing} eksik çeviri (TR gösteriliyor)` : ''}`;
     renderToc(r.toc);
     renderFiles();
@@ -1196,7 +1194,7 @@
     const lv = ev.lvd || [];
     const lvChip = (o) => `<span class="chip ${o === 'pass' ? 'green' : o === 'fail' ? 'red' : 'amber'}">${LVD_TXT[o] || o}</span>`;
     const lvdCard = switchOn() ? `<div class="sum-card"><h3>LVD test raporu <span>EN 60204-1 §18</span></h3>${lv.length
-      ? lv.map((x) => `<div class="sum-row"><span><button type="button" class="link" data-lvd-open="${esc(x.path)}" title="LVD test raporunu aç">${esc(x.docNo)}</button> <span class="muted">Rev ${esc(x.rev)} · ${x.status === 'final' ? 'yayın' : 'taslak'}${x.date ? ` · test ${esc(x.date)}` : ''}</span></span><span class="v">${lvChip(x.overall)}</span></div>`).join('')
+      ? lv.map((x) => `<div class="sum-row"><span><button type="button" class="link" data-lvd-open="${esc(x.path)}" title="LVD test raporunu aç">${esc(x.docNo)}</button> <span class="muted">Rev ${esc(x.rev)}${x.date ? ` · test ${esc(x.date)}` : ''}</span></span><span class="v">${lvChip(x.overall)}</span></div>`).join('')
       : '<div class="sum-row"><span>Bağlı rapor yok</span><span class="v"><button type="button" class="link" data-lvd-new="1">+ oluştur</button></span></div>'}</div>` : '';
     const tpl = S.entry && S.entry.kind === 'birim' ? `<div class="sum-card"><h3>Şablon</h3><div class="sum-row"><span>${esc(((S.entry.model || {}).meta || {}).model || '')}</span><span class="v">${S.entry.frozen ? chip(true, `rev ${esc(p.meta.templateRev || '00')} · donduruldu`) : chip(null, `rev ${esc(((S.entry.model || {}).meta || {}).templateRev || '00')} · canlı`)}</span></div></div>` : '';
     $('rightSum').innerHTML = `${tpl}
@@ -1569,7 +1567,7 @@ marka: DOLFIN
 dokuman: RA-${o.no}
 rev: 00
 tarih: ${todayStr()}
-durum: taslak
+durum: yayın
 diller: tr, en, de
 kapak: bant
 hazirlayan: Fatih GÜRAL
@@ -1606,7 +1604,7 @@ hazirlayan: Fatih GÜRAL
         try {
           if (await store.exists(`${dir}/rapor.md`)) throw new Error('Bu iş için rapor zaten var');
           for (const sub of ['olcum', 'gurultu', 'termal', 'kurulum', 'cikti']) await store.mkdir(`${dir}/${sub}`);
-          const md = root.RaDoc.serializeUnit({ job: no, customer: cu, docNo: `RA-${no}`, rev: '00', reportDate: box.querySelector('#nuDate').value.trim(), status: 'draft', templateRev: (model.meta || {}).templateRev || '00' });
+          const md = root.RaDoc.serializeUnit({ job: no, customer: cu, docNo: `RA-${no}`, rev: '00', reportDate: box.querySelector('#nuDate').value.trim(), status: 'final', templateRev: (model.meta || {}).templateRev || '00' });
           await store.write(`${dir}/rapor.md`, md);
           close();
           await scan();
@@ -1647,7 +1645,7 @@ hazirlayan: Fatih GÜRAL
     const p = S.doc.raw;
     const rel = (f) => (f && f.startsWith(`${unitDir}/`) ? f.slice(unitDir.length + 1) : '');
     const M = {
-      job: u.meta.job || '', customer: u.meta.customer || '', docNo: u.meta.docNo || '', rev: u.meta.rev || '00', reportDate: u.meta.reportDate || todayStr(), status: u.meta.status || 'draft',
+      job: u.meta.job || '', customer: u.meta.customer || '', docNo: u.meta.docNo || '', rev: u.meta.rev || '00', reportDate: u.meta.reportDate || todayStr(), status: 'final',
       prepared: (u.meta.approvals || {}).prepared || (p.meta.approvals || {}).prepared || '', year: u.meta.year || '',
       elec: { date: p.elec.date, time: p.elec.time, instrument: p.elec.instrument, serial: p.elec.serial, calib: p.elec.calib, testedBy: p.elec.testedBy },
       noise: { date: p.noise.date || '', time: p.noise.time || '', instrument: p.noise.instrument || '', serial: p.noise.serial || '', calib: p.noise.calib || '', bg: p.noise.bg == null ? '' : p.noise.bg, K: p.noise.K == null ? '' : p.noise.K, LWA: p.noise.LWA == null ? '' : p.noise.LWA, testedBy: p.noise.testedBy || '' },

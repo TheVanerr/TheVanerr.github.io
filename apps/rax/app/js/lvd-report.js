@@ -42,7 +42,7 @@
     const M = m.meta;
     const brand = brandOf(m);
     const up = (s) => String(s || '').toLocaleUpperCase(lang === 'tr' ? 'tr' : lang);
-    const st = T.stamp[M.status === 'final' ? 'final' : 'draft'];
+    const st = T.stamp.final;
     const X = makeX(lang, { missing: 0 });
     const R = T.cover.rows;
     const prepLogo = M.preparedLogo && M.preparedLogo !== 'yok' ? ((brandsOf().preparedLogos || {})[M.preparedLogo] || M.preparedLogo) : null;

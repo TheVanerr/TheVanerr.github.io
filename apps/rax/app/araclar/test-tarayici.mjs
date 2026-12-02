@@ -341,17 +341,13 @@ try {
       await evalJs("document.querySelector('#metaBar [data-mb=\"prepared\"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
       await sleep(300);
       console.log('çubuk · Esc:', await evalJs("document.querySelector('#metaBar [data-mb=\"prepared\"]').value"), '· kapak:', (await cover()).includes('Deneme') ? 'GERİ ALINMADI' : 'geri alındı');
-      // 6) Durum: Yayın → yayınlanmış raporda rev artırmadan değişiklik onay ister (Vazgeç → geri alınır)
+      // 6) Taslak yok: çubukta durum seçicisi yok, kapakta her zaman YAYINLANDI; projede değişiklik onay sormaz
       await resetState();
-      await evalJs(`(() => { const s = document.querySelector('#metaBar [data-mb="status"]'); s.value = 'final'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-      console.log('çubuk · durum:', await waitSaved(), '· damga:', (await cover()).includes('YAYINLANDI') ? 'YAYINLANDI' : 'TASLAK', '·', (await md()).match(/^durum: .*$/m)[0]);
+      console.log('çubuk · durum seçicisi:', (await evalJs("!!document.querySelector('#metaBar [data-mb=\"status\"]')")) ? 'VAR' : 'yok', '· damga:', (await cover()).includes('YAYINLANDI') ? 'YAYINLANDI' : 'TASLAK');
       await setField('checked', 'Fatih GÜRAL', true);
       await sleep(500);
-      const conf = await evalJs("!!document.getElementById('cpGo')");
-      await evalJs("document.querySelector('.modal [data-x]').click()");
-      await sleep(400);
-      console.log('çubuk · yayınlanmışta değişiklik:', conf ? 'onay soruldu' : 'SORULMADI', '· vazgeç sonrası:', await evalJs("document.querySelector('#metaBar [data-mb=\"checked\"]').value"));
-      // 7) Yayınlanmış raporda yeni rev → taslak
+      console.log('çubuk · değişiklik:', (await evalJs("!!document.getElementById('cpGo')")) ? 'ONAY SORULDU' : 'onay sorulmadı', '·', await waitSaved());
+      // 7) Yeni rev → rapor yayında kalır
       await resetState();
       await setField('rev', '02', true);
       await sleep(500);

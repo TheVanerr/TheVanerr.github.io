@@ -334,12 +334,10 @@
   }
 
   /* ─── Belge durumu (R&AX): yayın, revizyon, açık işler, yapılmamış testler ──────────────
-     Değer çelişkisi değil, belgenin kendi durumu: taslak belge, kapakla revizyon tablosu, "kapandı" denen aksiyonun açık
-     önlemi, yayınlanmış raporda açık iş ya da değeri girilmemiş test. Kurallar R&AX'inkiyle aynı (app/js/doc.js > status,
-     STATUS): PDF'te ne basılıyorsa denetim de onu görür. */
+     Değer çelişkisi değil, belgenin kendi durumu: kapakla revizyon tablosu, "kapandı" denen aksiyonun açık önlemi,
+     raporda açık iş ya da değeri girilmemiş test. R&AX'te taslak yoktur (belgeler her zaman yayın olarak basılır).
+     Kurallar R&AX'inkiyle aynı (app/js/doc.js > STATUS): PDF'te ne basılıyorsa denetim de onu görür. */
 
-  /** Ön bilgideki durum: "yay|onay|final|son" yayın, öbürü taslak; yazılmamışsa null */
-  const yayinMi = (durum) => (bosluk(durum) ? /yay|onay|final|son|releas|freigeg/.test(sade(durum)) : null);
   /** Aksiyon durumu: kapandı / tamam / bitti … kapalı, uygulanmayacak … reddedildi, öbürü açık (R&AX STATUS; "kapalı" da kapalı) */
   const aksiyonDurumu = (s) => {
     const k = sade(s);
@@ -349,17 +347,13 @@
   };
   const revNo = (r) => { const s = bosluk(r).replace(/^rev\.?\s*/i, ''); return /^\d+$/.test(s) ? String(Number(s)) : s; };
 
-  /** Ön bilginin durumu: olgu (teknik dosya ve teslim paketi okur) ve taslaksa bulgu. Döner: yayında mı (null: yazılmamış) */
-  function belgeDurumu(t, b, f, on, ad) {
+  /** Ön bilginin durumu: olgu (teknik dosya ve teslim paketi okur). R&AX'te taslak yoktur: risk analizi ve LVD raporu
+      her zaman yayın olarak basılır (app/js/doc.js, lvd.js), bu yüzden durum ne yazarsa yazsın yayında sayılır. */
+  function belgeDurumu(t, b, f, on) {
     const durum = bosluk(f.durum);
-    const yayin = yayinMi(durum);
+    const yayin = true;
     t.konum(on('durum')).ekle({ konu: 'belge-durumu', yer: 'Ön bilgi › durum', ham: durum || '(yazılmamış)', metin: durum, yayin,
       rev: bosluk(f.rev), tarih: bosluk(f.tarih), dokuman: bosluk(f.dokuman) });
-    if (yayin === false) {
-      t.bulgular.push({ seviye: 'eksik', konu: 'belge-durumu', icBelge: true, baslik: `${ad} yayınlanmamış (taslak)`,
-        aciklama: `Ön bilgide durum: ${durum}${f.rev ? `, Rev ${bosluk(f.rev)}` : ''}${f.tarih ? ` (${bosluk(f.tarih)})` : ''}. PDF kapağında TASLAK / DRAFT / ENTWURF basılır; müşteriye ya da teknik dosyaya giden sürüm yayınlanmış olmalı.`,
-        kayitlar: [{ belge: b.id, yer: 'Ön bilgi › durum', ham: durum, ayrik: true, kaynak: on('durum') }] });
-    }
     return yayin;
   }
 
@@ -420,12 +414,12 @@
     const acikAksiyon = aksiyonlar.filter((x) => x.hal === 'acik');
     if (yayin && acikAksiyon.length) {
       ekle('celiski', `Yayınlanmış risk analizinde açık aksiyon (${acikAksiyon.map((a) => a.no).join(', ')})`,
-        'Ön bilgide durum yayın; aksiyon tablosunda kapanmamış aksiyon var. Aksiyon kapandıysa durumu "kapandı" yazılmalı, kapanmadıysa rapor taslakta kalmalı.',
+        'Aksiyon tablosunda kapanmamış aksiyon var; rapor her zaman yayın olarak basılır. Aksiyon kapandıysa durumu "kapandı" yazılmalı, kapanmadıysa önce kapatılmalı.',
         acikAksiyon.map((a) => ({ belge: b.id, yer: `Aksiyonlar › ${a.no}`, ham: `${a.no}: ${a.durum || 'açık'}`, ayrik: true, kaynak: a.yer })));
     }
     if (yayin && acikOnlem.length) {
       ekle('celiski', 'Yayınlanmış risk analizinde açık önlem ([Ö])',
-        `Ön bilgide durum yayın; ${[...new Set(acikOnlem.map((o) => o.tehlike))].join(', ')} tehlikelerinde önerilen (uygulanmamış) önlem var.`,
+        `${[...new Set(acikOnlem.map((o) => o.tehlike))].join(', ')} tehlikelerinde önerilen (uygulanmamış) önlem var; rapor her zaman yayın olarak basılır.`,
         acikOnlem.map((o) => ({ belge: b.id, yer: `${o.tehlike} › önlem [Ö]`, ham: o.metin, ayrik: true, kaynak: o.yer })));
     }
     // Validasyon testleri (V-xx): sonucu boş olan PDF'te "yapılmadı" basılır
@@ -495,7 +489,7 @@
     t.konum(on('musteri')).kimlik('musteri', front.musteri, 'Ön bilgi › müşteri');
     if (front.yil) t.konum(on('yil')).etiket('Üretim yılı', front.yil, 'Ön bilgi › yıl');
     if (front.dokuman) t.konum(on('dokuman')).ekle({ konu: 'ra-no', yer: 'Ön bilgi › doküman', ham: front.dokuman, metin: front.dokuman });
-    const yayin = belgeDurumu(t, b, front, on, 'Risk analizi');
+    const yayin = belgeDurumu(t, b, front, on);
     klasorKimligi(t, b);
     const hepsi = dugumler(sections);
     riskDurumlari(t, b, hepsi, md, front, on, yayin);
@@ -662,7 +656,7 @@
     if (f.yil) t.konum(on('yil')).etiket('Üretim yılı', f.yil, 'Ön bilgi › yıl');
     if (f.dokuman) t.konum(on('dokuman')).ekle({ konu: 'lvd-no', yer: 'Ön bilgi › doküman', ham: f.dokuman, metin: f.dokuman });
     if (f['risk analizi no']) t.konum(on('risk analizi no')).ekle({ konu: 'ra-no', atif: true, yer: 'Ön bilgi › risk analizi no', ham: f['risk analizi no'], metin: f['risk analizi no'] });
-    const yayin = belgeDurumu(t, b, f, on, 'LVD test raporu');
+    const yayin = belgeDurumu(t, b, f, on);
     klasorKimligi(t, b);
     const hepsi = dugumler(p.sections);
     lvdTestleri(t, b, hepsi, md, yayin);

@@ -67,7 +67,7 @@ dokuman: RA-0399066         # RA-<iş no>; yoksa bu yazılır. Rev ayrı alandı
 rev: 00
 sablon rev: 00              # yalnız model ve birim: şablonun revizyonu (aşağıya bakın)
 tarih: 22.10.2026           # rapor tarihi
-durum: taslak               # taslak | yayın (kapaktaki damga)
+durum: yayın                # her zaman yayın: taslak yoktur, kapakta YAYINLANDI basılır
 diller: tr, en, de          # rapor ve PDF dilleri
 kapak: bant                 # bant (Kırmızı Bant) | ust (Üst Bant) | kose (Köşe Blok)
 hazirlayan: Fatih GÜRAL
@@ -86,9 +86,9 @@ Birim raporunda (`tur: birim`) model klasörü varsayılan olarak `../..` kabul 
 
 **Şablon revizyonu ve dondurma.** Model şablonunun ön bilgisindeki `sablon rev`, şablonda her içerik değişikliğinde bir artırılır (`00` → `01`).
 
-- **Taslak birim** (`durum: taslak`) modelin güncel şablonunu kullanır; şablon değişince rapor da kendiliğinden değişir.
-- **Yayınla** (uygulamada): şablonun o anki dosyaları (md ve `foto/`; `raporlar/`, `kaynak/`, `README.md` hariç) birim klasörüne `sablon/` olarak kopyalanır; birimin ön bilgisine `durum: yayın`, `rev`, `tarih` ve `sablon rev: <o anki>` yazılır. Rapor artık bu dondurulmuş kopyadan oluşur; şablondaki sonraki değişikliklerden etkilenmez.
-- **Güncel şablonla yeni revizyon aç**: `sablon/` silinir, `rev` bir artar, rapor taslağa döner ve güncel şablona bağlanır. Ölçümler ve fotoğraflar korunur.
+- **Dondurulmamış birim** (`sablon/` klasörü yok) modelin güncel şablonunu kullanır; şablon değişince rapor da kendiliğinden değişir. Taslak durumu yoktur: kapakta her zaman YAYINLANDI basılır.
+- **Yayınla** (uygulamada): şablonun o anki dosyaları (md ve `foto/`; `raporlar/`, `kaynak/`, `README.md` hariç) birim klasörüne `sablon/` olarak kopyalanır; birimin ön bilgisine `rev`, `tarih` ve `sablon rev: <o anki>` yazılır. Rapor artık bu dondurulmuş kopyadan oluşur; şablondaki sonraki değişikliklerden etkilenmez.
+- **Güncel şablonla yeni revizyon aç**: `sablon/` silinir, `rev` bir artar ve rapor güncel şablona bağlanır. Ölçümler ve fotoğraflar korunur.
 - `sablon/` elle düzenlenmez. Yayınlanmış raporda düzeltme gerekiyorsa yeni revizyon açılır.
 
 ## Bölümler

@@ -43,7 +43,7 @@
     const o = opts || {};
     const m = {
       dir: o.dir || '',
-      meta: { type: 'lvd', job: '', customer: '', model: '', serial: '', year: '', brand: 'DOLFIN', manufacturer: '', brandName: '', brandLine: '', docNo: '', rev: '00', reportDate: '', status: 'draft', langs: ['tr', 'en', 'de'], approvals: { titles: {} }, preparedLogo: '', link: '', riskDoc: '', coverPhoto: '', signs: { prepared: '', checked: '', approved: '' } },
+      meta: { type: 'lvd', job: '', customer: '', model: '', serial: '', year: '', brand: 'DOLFIN', manufacturer: '', brandName: '', brandLine: '', docNo: '', rev: '00', reportDate: '', status: 'final', langs: ['tr', 'en', 'de'], approvals: { titles: {} }, preparedLogo: '', link: '', riskDoc: '', coverPhoto: '', signs: { prepared: '', checked: '', approved: '' } },
       frontExtra: [],
       preamble: '',
       machine: { type: L3(''), supply: '', current: '', power: '', network: '', fuse: '', sccr: '', protClass: '', ip: '', connection: L3(''), desc: L3('') },
@@ -151,8 +151,8 @@
     set('link', 'risk analizi', 'risk analizi klasoru');
     set('riskDoc', 'risk analizi no', 'risk analizi dokuman');
     set('coverPhoto', 'kapak foto', 'kapak fotografi');
-    const st = get('durum');
-    if (st) M.status = /yay|onay|final|son/i.test(st) ? 'final' : 'draft';
+    // Taslak yok: LVD raporu her zaman yayın olarak okunur, yazılır ve basılır
+    M.status = 'final';
     const dl = get('diller');
     if (dl) { const ls = dl.toLowerCase().split(/[,;\s]+/).filter((l) => ['tr', 'en', 'de'].includes(l)); if (ls.length) M.langs = ls; }
     for (const [k, names] of [['prepared', ['hazirlayan', 'hazırlayan']], ['checked', ['kontrol', 'kontrol eden']], ['approved', ['onay', 'onaylayan']]]) {
@@ -581,12 +581,11 @@
     return max + 1;
   }
   const REV_DOC = L3('Doküman düzeltmesi — test tekrarlanmamıştır', 'Document correction — test not repeated', 'Dokumentkorrektur — Prüfung nicht wiederholt');
-  /** Yeni revizyon: önceki revizyonların satırları tabloya sabitlenir, yeni satır eklenir, rapor taslağa döner */
+  /** Yeni revizyon: önceki revizyonların satırları tabloya sabitlenir, yeni satır eklenir (rapor yayında kalır) */
   function newRevision(m, o) {
     m.revisions = revisions(m).map((r) => ({ rev: r.rev, date: r.date, desc: r.desc, by: r.by, approvedBy: r.approvedBy }));
     m.meta.rev = o.rev;
     if (o.date) m.meta.reportDate = o.date;
-    m.meta.status = 'draft';
     m.revisions.push({ rev: o.rev, date: m.meta.reportDate, desc: o.desc && !isEmptyML(o.desc) ? o.desc : clone(REV_DOC), by: m.meta.approvals.prepared || '', approvedBy: m.meta.approvals.approved || '' });
     return m;
   }
@@ -655,7 +654,7 @@
     const Tt = A.titles || {};
     const L = [];
     const front = [['tur', 'lvd'], ['no', M.job], ['musteri', M.customer], ['model', M.model], ['makine seri no', M.serial], ['yil', M.year], ['marka', M.brand], ['uretici', M.manufacturer], ['marka adi', M.brandName], ['marka satiri', M.brandLine],
-      ['dokuman', M.docNo], ['rev', M.rev], ['tarih', M.reportDate], ['durum', M.status === 'final' ? 'yayın' : 'taslak'], ['diller', (M.langs || []).join(', ')],
+      ['dokuman', M.docNo], ['rev', M.rev], ['tarih', M.reportDate], ['durum', 'yayın'], ['diller', (M.langs || []).join(', ')],
       ['hazirlayan', A.prepared], ['hazirlayan unvan', mlInline(Tt.prepared)],
       ['kontrol', A.checked], ['kontrol unvan', mlInline(Tt.checked)],
       ['onay', A.approved], ['onay unvan', mlInline(Tt.approved)],

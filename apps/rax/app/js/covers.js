@@ -33,7 +33,7 @@
     const tx = (o) => (o ? rich(o[lang] || o.tr || '') : '');
     const brand = LIB.brands[m.brand] || LIB.brands.DOLFIN;
     const upper = (s) => String(s || '').toLocaleUpperCase(lang === 'tr' ? 'tr' : lang);
-    const st = L.stamp[m.status === 'final' ? 'final' : 'draft'];
+    const st = L.stamp.final;
     const prepLogo = m.preparedLogo && m.preparedLogo !== 'yok' ? (LIB.preparedLogos[m.preparedLogo] || m.preparedLogo) : null;
     return {
       L, m, brand, upper, st, tx,

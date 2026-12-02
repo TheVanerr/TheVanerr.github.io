@@ -318,13 +318,13 @@ test('makine künyesi: değer sahibinden, belge sayısı ve çelişki; değeri o
   assert.strictEqual(s('guc').bulgu, r.bulgular.find((b) => b.konu === 'guc'), 'çelişkinin bulgusu (karşılaştırma ekranı için)');
 });
 
-test('belge durumu: taslak, revizyon, kapandı ↔ açık önlem, yayında açık iş, boş test, seri no alanları, orijinal dil', async () => {
+test('belge durumu: taslak yok (her zaman yayın), revizyon, kapandı ↔ açık önlem, açık iş, boş test, seri no alanları, orijinal dil', async () => {
   const { DOSYALAR, okuyucuKur } = require(path.join(__dirname, 'ornek-makine.js'));
   const M = require(path.join(__dirname, '..', 'kabuk', 'makine-cekirdek.js'));
   const d = JSON.parse(JSON.stringify(DOSYALAR));
   const ra = Object.keys(d).find((k) => /rax\/projects\/.*00-proje\.md$/.test(k));
   const klasor = ra.replace(/00-proje\.md$/, '');
-  // Risk analizi: taslak, Rev 02 ama tablo Rev 01'de bitiyor; A-01 kapandı ama [Ö] önlemi açık; V-02 sonuçsuz
+  // Risk analizi: ön bilgide "taslak" yazsa da yayın sayılır; Rev 02 ama tablo Rev 01'de bitiyor; A-01 kapandı ama [Ö] önlemi açık; V-02 sonuçsuz
   d[ra] = ['---', 'tur: proje', 'no: 1234567', 'musteri: ORNEK', 'model: KBN 1B 1850', 'yil: 2026', 'dokuman: RA-1234567', 'rev: 02', 'tarih: 20.11.2026',
     'durum: taslak', '---', '# Revizyonlar', '| Rev | Tarih | Açıklama |', '|---|---|---|', '| 00 | 01.10.2026 | İlk yayın |', '| 01 | 20.11.2026 | Güncelleme |', ''].join('\n');
   d[`${klasor}03-tehlikeler.md`] = ['# Tehlikeler', '## H-01 · Mekanik — kesilme', '- faz: Bakım', '- önlemler:', '  - [M] Koruyucu', '  - [Ö] Çapak kontrolü → A-01',
@@ -354,12 +354,12 @@ test('belge durumu: taslak, revizyon, kapandı ↔ açık önlem, yayında açı
   const m = M.topla(kayitlar)[0];
   const r = await D.denetle(m, okuyucuKur(d));
   const bas = (rx) => r.bulgular.filter((g) => rx.test(g.baslik));
-  assert.strictEqual(bas(/^Risk analizi yayınlanmamış \(taslak\)$/).length, 1);
+  assert.ok(!bas(/yayınlanmamış/).length, 'R&AX belgelerinde taslak bulgusu yok');
   assert.strictEqual(bas(/kapaktaki revizyon revizyon tablosunda son değil/).length, 1, 'Rev 02 ↔ tablo Rev 01');
   const kapandi = bas(/A-01 kapandı ama önlemi hâlâ açık/);
   assert.strictEqual(kapandi.length, 1);
   assert.strictEqual(kapandi[0].seviye, 'celiski');
-  assert.ok(!bas(/açık aksiyon/).length, 'taslak raporda açık aksiyon çelişki değil');
+  assert.strictEqual(bas(/açık aksiyon/).length, 1, 'rapor her zaman yayında: açık aksiyon çelişki');
   assert.strictEqual(bas(/sonucu girilmemiş validasyon/)[0].aciklama.startsWith('V-02'), true);
   const test = bas(/LVD raporunda yapılmamış test/);
   assert.strictEqual(test.length, 1);
@@ -374,7 +374,7 @@ test('belge durumu: taslak, revizyon, kapandı ↔ açık önlem, yayında açı
   assert.strictEqual(bas(/orijinal talimat AB dilinde değil/).length, 1);
   // Olgular: teknik dosya ve teslim paketi okur
   const durum = r.olgular.filter((o) => o.konu === 'belge-durumu');
-  assert.deepStrictEqual(durum.map((o) => o.yayin).sort(), [false, true]);
+  assert.deepStrictEqual(durum.map((o) => o.yayin), [true, true]);
   assert.ok(r.olgular.find((o) => o.konu === 'kilavuz-dil').ceviri.includes('en'));
   // "orijinal_dil" bilerek yazılmışsa sorulmaz
   d[yaml] = `${d[yaml]}orijinal_dil: [en, de]\n`;

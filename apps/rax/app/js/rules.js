@@ -354,7 +354,6 @@
         else if (raNo && lv && raNo[1] !== lv[1]) c('warn', `Rapor numaraları farklı makineyi gösteriyor: ${m.docNo} ↔ ${x.docNo}`);
         if (x.overall === 'fail') c('error', `${x.docNo}: LVD test sonucu UYGUN DEĞİL`);
         else if (x.overall === 'open') c('warn', `${x.docNo}: LVD test raporu tamamlanmamış (zorunlu test açık)`);
-        if (m.status === 'final' && x.status !== 'final') c('warn', `${x.docNo} henüz taslak; risk analizi yayında`);
       }
     }
     const G = ev.noise;
