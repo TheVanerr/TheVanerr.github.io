@@ -101,7 +101,7 @@ Geçerlilik test tarihinden önce bitmişse kontrol listesinde **hata**.
 | G-01 | U | Etiket kapak arkasında | foto/G-01.jpg |
 | G-15 | UY | Koruma iletkeni akımı 1,2 mA | |
 ```
-Sonuç: `U` uygun · `UD` uygun değil · `UY` uygulanamaz · boş (kontrol edilmedi). Madde metinleri ve madde numaraları [js/lvd-lib.js](js/lvd-lib.js) içindedir (G-01 … G-25: dokümantasyon ve işaretleme, besleme ve ayırma, elektrik çarpmasına karşı koruma, koruyucu bağlama devresi, donanımın korunması, kumanda ve acil durdurma, kablolama). Ek madde için `Kontrol` ve `Madde` sütunları yazılır.
+Sonuç: `U` uygun · `UD` uygun değil · `UY` uygulanamaz · `S` sapma · boş (kontrol edilmedi). **Sapma (`S`)**: makine maddenin dayandığı standart hükmünü karşılamıyor, ama eşdeğer güvenlik bağlı risk analizinde gerekçelendirilmiş ve sapma orada kabul edilmiştir (uyumlaştırılmış standartlar gönüllüdür: 2006/42/AT Madde 7(2), (AB) 1025/2012 Madde 2(1)). Not sütununa kısa gerekçe ve risk analizindeki yeri (ör. `RA-0399066 H-27`) yazılır. Sapma uygunsuzluk sayılmaz, genel sonucu düşürmez; rapor etiketi S / DEV / Abw. olur ve sonuç cümlesine "… sapma risk değerlendirmesinde kabul edilmiştir" eklenir. Gerekçesiz ya da risk analizine bağlanmamış sapma kontrol listesinde uyarıdır. Madde metinleri ve madde numaraları [js/lvd-lib.js](js/lvd-lib.js) içindedir (G-01 … G-25: dokümantasyon ve işaretleme, besleme ve ayırma, elektrik çarpmasına karşı koruma, koruyucu bağlama devresi, donanımın korunması, kumanda ve acil durdurma, kablolama). Ek madde için `Kontrol` ve `Madde` sütunları yazılır.
 
 ### `# Ölçümler`
 Her test bir alt başlıktır; `- durum:` yazılabilir: `kurulum yerinde` · `uygulanamaz` · `yapılmadı` (boş: değerler girildikçe değerlendirilir). `- not:` tablonun altında çıkar.
@@ -188,6 +188,7 @@ Fotoğraflar uygulamada **Veriler ve fotoğraflar → Fotoğraflar** sekmesine t
 |---|---|
 | uygun | değerler girilmiş, hepsi kabul kriterinde |
 | uygun değil | en az bir değer kriter dışında / gözle kontrol veya fonksiyon testinde UD |
+| (sapma) | gözle kontrol / fonksiyon testinde S: sonucu düşürmez, sonuç cümlesinde ayrıca belirtilir |
 | açık | eksik değer ya da zorunlu test (a, b, h) yapılmamış |
 | yapılmadı | uygulanabilir test (c – g) bu revizyonda yapılmamış (sonucu engellemez) |
 | kurulum yerinde | Test 2 (§18.2.3) makine nihai beslemeye bağlandıktan sonra yapılacak |

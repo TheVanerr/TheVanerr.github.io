@@ -100,10 +100,12 @@
     if (!k) return '';
     if (/^(ud|uygun degil|nok|nc|n i o|nio|fail|hata|x)$/.test(k)) return 'nok';
     if (/^(uy|uygulanamaz|na|n a|entf|entfallt|yok)$/.test(k)) return 'na';
+    // Sapma: standarttan sapma, risk analizinde gerekçelendirilip kabul edilmiş (uygunsuzluk sayılmaz, raporda ayrıca belirtilir)
+    if (/^(s|sapma|dev|deviation|abw|abweichung)$/.test(k)) return 'dev';
     if (/^(u|uygun|ok|c|i o|io|pass|evet|tamam)$/.test(k) || /^✓|✔/.test(String(s).trim())) return 'ok';
     return '';
   };
-  const RESULT_MD = { ok: 'U', nok: 'UD', na: 'UY' };
+  const RESULT_MD = { ok: 'U', nok: 'UD', na: 'UY', dev: 'S' };
   const STATUS = (s) => {
     const k = norm(s);
     if (!k) return '';
@@ -446,7 +448,7 @@
       const nums = valid.map((x) => x.v);
       tests[k] = { state, rows, n: valid.length, fails, missing, lo: nums.length ? nums.reduce((a, b) => (b.n < a.n ? b : a)) : null, hi: nums.length ? nums.reduce((a, b) => (b.n > a.n ? b : a)) : null, allGt: nums.length && nums.every((x) => x.gt) };
     }
-    const tally = (list) => ({ ok: list.filter((x) => x.result === 'ok').length, nok: list.filter((x) => x.result === 'nok').length, na: list.filter((x) => x.result === 'na').length, open: list.filter((x) => !x.result).length, n: list.length });
+    const tally = (list) => ({ ok: list.filter((x) => x.result === 'ok').length, nok: list.filter((x) => x.result === 'nok').length, na: list.filter((x) => x.result === 'na').length, dev: list.filter((x) => x.result === 'dev').length, open: list.filter((x) => !x.result).length, n: list.length });
     const vt = tally(m.visual);
     tests.visual = Object.assign({ state: vt.nok ? 'fail' : !vt.n || vt.open === vt.n ? 'none' : vt.open ? 'open' : 'pass' }, vt);
     const ft = tally(m.func);
@@ -520,6 +522,12 @@
       else if (!t.req && s === 'none') add('info', `${t.letter}) ${t.name.tr}: bu revizyonda yapılmadı`);
     }
     for (const v of m.visual) if (v.result === 'nok') add('error', `Gözle kontrol ${v.id}: uygun değil`);
+    // Sapma yalnız gerekçesi yazılmış ve risk analiziyle bağlanmışsa kabul edilebilir
+    for (const x of [...m.visual, ...m.func].filter((y) => y.result === 'dev')) {
+      if (isEmptyML(x.note)) add('warn', `${x.id}: sapma gerekçesi (not) yazılmamış`);
+      if (!M.link) add('warn', `${x.id}: sapma var ama bağlı risk analizi yok (ön bilgi: risk analizi)`);
+      else add('info', `${x.id}: standarttan sapma — gerekçesi bağlı risk analizinde olmalı (${M.riskDoc || M.link})`);
+    }
     if (vt.open && vt.open < vt.n) add('warn', `Gözle kontrol: ${vt.open} madde sonuçsuz`);
     for (const f of m.func) if (f.result === 'nok') add('error', `Fonksiyon testi ${f.id}: uygun değil`);
     if (ft.open && ft.open < ft.n) add('warn', `Fonksiyon testleri: ${ft.open} test sonuçsuz`);
@@ -692,7 +700,7 @@
     L.push('');
 
     L.push('# Gözle Kontrol');
-    L.push('<!-- Sonuç: U (uygun) · UD (uygun değil) · UY (uygulanamaz) · boş (kontrol edilmedi). Madde metinleri app/js/lvd-lib.js içindedir; ek madde için Kontrol ve Madde sütunları yazılır. -->');
+    L.push('<!-- Sonuç: U (uygun) · UD (uygun değil) · UY (uygulanamaz) · S (sapma: risk analizinde gerekçelendirilip kabul edilmiş, gerekçe Not sütununda) · boş (kontrol edilmedi). Madde metinleri app/js/lvd-lib.js içindedir; ek madde için Kontrol ve Madde sütunları yazılır. -->');
     const custom = m.visual.some((v) => v.text);
     L.push(...tableLines(custom ? ['No', 'Sonuç', 'Not', 'Foto', 'Kontrol', 'Madde'] : ['No', 'Sonuç', 'Not', 'Foto'],
       m.visual.map((v) => (custom ? [v.id, RESULT_MD[v.result] || '', v.note, relOf(m, v.photo), v.text || '', v.clause || ''] : [v.id, RESULT_MD[v.result] || '', v.note, relOf(m, v.photo)]))));
@@ -728,7 +736,7 @@
     }
 
     L.push('# Fonksiyon Testleri');
-    L.push('<!-- F-xx: test metni kütüphaneden gelir (Test / Beklenen boşsa). V-xx: risk analizinin validasyon testleri. Sonuç: U / UD / UY. -->');
+    L.push('<!-- F-xx: test metni kütüphaneden gelir (Test / Beklenen boşsa). V-xx: risk analizinin validasyon testleri. Sonuç: U / UD / UY / S (sapma). -->');
     L.push(...tableLines(['No', 'Ref', 'Test', 'Beklenen', 'Sonuç', 'Tarih', 'Not'], m.func.map((f) => [f.id, f.ref, f.test, f.expected, RESULT_MD[f.result] || '', f.date, f.note])));
     L.push('');
 

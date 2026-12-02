@@ -94,7 +94,7 @@
     const pill = (state, txt) => `<span class="pill ${state === 'pass' ? 'ok' : state === 'fail' ? 'bad' : state === 'na' || state === 'none' || state === 'skip' ? 'na' : 'pend'}">${txt}</span>`;
     // Zorunlu test (a, b, h) yapılmamışsa "açık", uygulanabilir test yapılmamışsa "yapılmadı"
     const statePill = (s, req) => ((s === 'none' || s === 'skip') && req ? pill('open', T.pill.open) : pill(s, s === 'none' ? T.pill.skip : T.pill[s] || T.pill.open));
-    const resPill = (r) => (r === 'ok' ? pill('pass', T.res.ok) : r === 'nok' ? pill('fail', T.res.nok) : r === 'na' ? pill('na', T.res.na) : '—');
+    const resPill = (r) => (r === 'ok' ? pill('pass', T.res.ok) : r === 'nok' ? pill('fail', T.res.nok) : r === 'na' ? pill('na', T.res.na) : r === 'dev' ? pill('dev', T.res.dev) : '—');
     const lab = (t) => (t.letter === '+' ? '' : `${t.letter}) `);
     const toc = [];
     const tabs = [];
@@ -144,7 +144,7 @@
     /** Ölçülen değer aralığı (özet ve sonuç tabloları) */
     const measured = (k) => {
       const t = tests[k];
-      if (k === 'visual' || k === 'func') return t.n ? `${t.ok} ${T.res.ok} · ${t.nok} ${T.res.nok} · ${t.na} ${T.res.na}${t.open ? ` · ${t.open} ${{ tr: 'boş', en: 'open', de: 'offen' }[lang]}` : ''}` : '—';
+      if (k === 'visual' || k === 'func') return t.n ? `${t.ok} ${T.res.ok} · ${t.nok} ${T.res.nok} · ${t.na} ${T.res.na}${t.dev ? ` · ${t.dev} ${T.res.dev}` : ''}${t.open ? ` · ${t.open} ${{ tr: 'boş', en: 'open', de: 'offen' }[lang]}` : ''}` : '—';
       if (!t.n) return '—';
       const ok = t.rows.filter((x) => x.v);
       if (k === 'pwr') {
@@ -291,10 +291,13 @@
     function verdict() {
       const names = (list) => list.map((t) => `${lab(t)}${esc(t.name[lang] || t.name.tr)}`).join('; ');
       const model = esc(M.model);
-      if (ev.overall === 'fail') return T.verdict.fail(model, names(ev.fails));
-      if (ev.overall === 'open') return T.verdict.open(model, names(ev.blocking));
-      if (ev.overall === 'cond') return T.verdict.cond(model, names(ev.conds));
-      return T.verdict.pass(model);
+      // Risk analiziyle kabul edilmiş sapmalar sonuç cümlesinde ayrıca belirtilir
+      const devIds = [...m.visual, ...m.func].filter((x) => x.result === 'dev').map((x) => esc(x.id));
+      const dev = devIds.length ? ` ${T.verdict.dev(devIds.join(', '), esc(M.riskDoc || ''))}` : '';
+      if (ev.overall === 'fail') return T.verdict.fail(model, names(ev.fails)) + dev;
+      if (ev.overall === 'open') return T.verdict.open(model, names(ev.blocking)) + dev;
+      if (ev.overall === 'cond') return T.verdict.cond(model, names(ev.conds)) + dev;
+      return T.verdict.pass(model) + dev;
     }
 
     /* 6 Gözle kontrol */

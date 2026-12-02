@@ -49,7 +49,7 @@ line('Risk analizi', M.link ? `${M.riskDoc || '—'} (${M.link})` : 'bağlı de�
 console.log(`\nTest programı (§18.1) — genel sonuç: ${OVERALL[ev.overall]}`);
 for (const t of LIB.TESTS) {
   const x = ev.tests[t.key];
-  const n = t.key === 'visual' || t.key === 'func' ? `${x.ok} U · ${x.nok} UD · ${x.na} UY · ${x.open} boş` : `${x.n} ölçüm${x.fails ? `, ${x.fails} sınır dışı` : ''}`;
+  const n = t.key === 'visual' || t.key === 'func' ? `${x.ok} U · ${x.nok} UD · ${x.na} UY${x.dev ? ` · ${x.dev} S` : ''} · ${x.open} boş` : `${x.n} ölçüm${x.fails ? `, ${x.fails} sınır dışı` : ''}`;
   line(`${t.letter}) ${t.clause}${t.req ? ' *' : ''}`, `${STATE[x.state] || x.state} · ${n} — ${t.name.tr}`);
 }
 console.log('  (* zorunlu)');

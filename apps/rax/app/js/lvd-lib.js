@@ -311,8 +311,8 @@
       s6: 'Gözle Kontrol ve Dokümantasyon Doğrulaması', s6ref: '(EN 60204-1 §18.1 a)',
       p6: 'Elektrik donanımı, devre şemaları ve teknik dokümantasyonla karşılaştırılarak aşağıdaki maddelere göre kontrol edilmiştir.',
       visCols: ['No', 'Kontrol maddesi', 'Madde', 'Sonuç', 'Not / kanıt'],
-      legend: '<b>U</b>: uygun · <b>UD</b>: uygun değil · <b>UY</b>: uygulanamaz',
-      res: { ok: 'U', nok: 'UD', na: 'UY', open: '—' },
+      legend: '<b>U</b>: uygun · <b>UD</b>: uygun değil · <b>UY</b>: uygulanamaz · <b>S</b>: standarttan sapma (risk analizinde gerekçelendirilmiş ve kabul edilmiştir)',
+      res: { ok: 'U', nok: 'UD', na: 'UY', dev: 'S', open: '—' },
       s7: 'Ölçüm ve Test Sonuçları', s7ref: '(EN 60204-1 §18.2 – §18.5, §8.2.6)',
       h71: 'Koruyucu bağlama devresinin sürekliliği — Test 1 (§18.2.2)',
       p71: (l) => `Her koruyucu bağlama devresinin direnci, besleme fişinin / PE terminalinin koruma iletkeni kontağı ile ilgili noktalar arasında ${l.rpeI} A test akımıyla, ${l.rpeT} s süreyle ölçülmüştür. Ölçülen direnç, ilgili koruma iletkeninin uzunluğuna, kesitine ve malzemesine göre beklenen aralıkta olmalıdır; kabul kriteri olarak ${l.rpeMax} Ω kullanılmıştır.`,
@@ -338,7 +338,8 @@
         pass: (m) => `<b>${m}</b> makinesinin elektrik donanımı, EN 60204-1:2018 Bölüm 18'e göre yapılan doğrulamada <b>uygun</b> bulunmuştur.`,
         cond: (m, x) => `<b>${m}</b> makinesinin elektrik donanımı yapılan testlerde uygun bulunmuştur; ${x} tamamlanmalıdır.`,
         open: (m, x) => `<b>${m}</b> makinesinin doğrulaması tamamlanmamıştır: ${x} sonucu bekleniyor.`,
-        fail: (m, x) => `<b>${m}</b> makinesinin elektrik donanımı <b>uygun bulunmamıştır</b> (${x}). Uygunsuzluklar giderildikten sonra ilgili testler tekrarlanmalıdır (§18.7).`
+        fail: (m, x) => `<b>${m}</b> makinesinin elektrik donanımı <b>uygun bulunmamıştır</b> (${x}). Uygunsuzluklar giderildikten sonra ilgili testler tekrarlanmalıdır (§18.7).`,
+        dev: (x, ra) => `${x}: EN 60204-1'den sapma bulunmaktadır; sapma ${ra ? `<b>${ra}</b> numaralı risk değerlendirmesinde` : 'risk değerlendirmesinde'} gerekçelendirilmiş ve kabul edilmiştir.`
       },
       signTitle: 'Onay', signCols: ['', 'Ad Soyad', 'Unvan', 'Tarih', 'İmza'],
       pill: { pass: 'UYGUN', fail: 'UYGUN DEĞİL', open: 'AÇIK', na: 'UY', site: 'KURULUMDA', skip: 'YAPILMADI', warn: 'KOŞULLU' },
@@ -428,8 +429,8 @@
       s6: 'Visual Inspection and Verification of Documentation', s6ref: '(EN 60204-1 §18.1 a)',
       p6: 'The electrical equipment has been compared with the circuit diagrams and the technical documentation and inspected against the following items.',
       visCols: ['No', 'Inspection item', 'Clause', 'Result', 'Note / evidence'],
-      legend: '<b>C</b>: compliant · <b>NC</b>: not compliant · <b>N/A</b>: not applicable',
-      res: { ok: 'C', nok: 'NC', na: 'N/A', open: '—' },
+      legend: '<b>C</b>: compliant · <b>NC</b>: not compliant · <b>N/A</b>: not applicable · <b>DEV</b>: deviation from the standard (justified and accepted in the risk assessment)',
+      res: { ok: 'C', nok: 'NC', na: 'N/A', dev: 'DEV', open: '—' },
       s7: 'Measurement and Test Results', s7ref: '(EN 60204-1 §18.2 – §18.5, §8.2.6)',
       h71: 'Continuity of the protective bonding circuit — Test 1 (§18.2.2)',
       p71: (l) => `The resistance of each protective bonding circuit has been measured between the protective conductor contact of the supply plug / PE terminal and the relevant points with a test current of ${l.rpeI} A for ${l.rpeT} s. The measured resistance shall be in the expected range for the length, cross-section and material of the related protective conductor; ${l.rpeMax} Ω has been used as the acceptance criterion.`,
@@ -455,7 +456,8 @@
         pass: (m) => `The electrical equipment of the <b>${m}</b> machine has been found <b>compliant</b> in the verification according to EN 60204-1:2018 Clause 18.`,
         cond: (m, x) => `The electrical equipment of the <b>${m}</b> machine has been found compliant in the tests performed; ${x} shall be completed.`,
         open: (m, x) => `The verification of the <b>${m}</b> machine is not complete: results pending for ${x}.`,
-        fail: (m, x) => `The electrical equipment of the <b>${m}</b> machine has been found <b>not compliant</b> (${x}). After the non-conformities have been corrected, the relevant tests shall be repeated (§18.7).`
+        fail: (m, x) => `The electrical equipment of the <b>${m}</b> machine has been found <b>not compliant</b> (${x}). After the non-conformities have been corrected, the relevant tests shall be repeated (§18.7).`,
+        dev: (x, ra) => `${x}: deviation from EN 60204-1; the deviation has been justified and accepted in ${ra ? `risk assessment <b>${ra}</b>` : 'the risk assessment'}.`
       },
       signTitle: 'Approval', signCols: ['', 'Name', 'Title', 'Date', 'Signature'],
       pill: { pass: 'PASS', fail: 'FAIL', open: 'OPEN', na: 'N/A', site: 'ON SITE', skip: 'NOT DONE', warn: 'CONDITIONAL' },
@@ -545,8 +547,8 @@
       s6: 'Sichtprüfung und Prüfung der Dokumentation', s6ref: '(EN 60204-1 §18.1 a)',
       p6: 'Die elektrische Ausrüstung wurde mit den Stromlaufplänen und der technischen Dokumentation abgeglichen und anhand der folgenden Punkte geprüft.',
       visCols: ['Nr.', 'Prüfpunkt', 'Abschnitt', 'Ergebnis', 'Hinweis / Nachweis'],
-      legend: '<b>i.O.</b>: in Ordnung · <b>n.i.O.</b>: nicht in Ordnung · <b>entf.</b>: entfällt',
-      res: { ok: 'i.O.', nok: 'n.i.O.', na: 'entf.', open: '—' },
+      legend: '<b>i.O.</b>: in Ordnung · <b>n.i.O.</b>: nicht in Ordnung · <b>entf.</b>: entfällt · <b>Abw.</b>: Abweichung von der Norm (in der Risikobeurteilung begründet und akzeptiert)',
+      res: { ok: 'i.O.', nok: 'n.i.O.', na: 'entf.', dev: 'Abw.', open: '—' },
       s7: 'Mess- und Prüfergebnisse', s7ref: '(EN 60204-1 §18.2 – §18.5, §8.2.6)',
       h71: 'Durchgängigkeit des Schutzleitersystems — Prüfung 1 (§18.2.2)',
       p71: (l) => `Der Widerstand jedes Schutzleiterkreises wurde zwischen dem Schutzleiterkontakt des Netzsteckers / der PE-Klemme und den jeweiligen Punkten mit einem Prüfstrom von ${l.rpeI} A für ${l.rpeT} s gemessen. Der gemessene Widerstand muss im erwarteten Bereich für Länge, Querschnitt und Werkstoff des zugehörigen Schutzleiters liegen; als Annahmekriterium wurden ${l.rpeMax} Ω verwendet.`,
@@ -572,7 +574,8 @@
         pass: (m) => `Die elektrische Ausrüstung der Maschine <b>${m}</b> wurde bei der Prüfung nach EN 60204-1:2018 Abschnitt 18 als <b>in Ordnung</b> befunden.`,
         cond: (m, x) => `Die elektrische Ausrüstung der Maschine <b>${m}</b> wurde in den durchgeführten Prüfungen als in Ordnung befunden; ${x} ist abzuschließen.`,
         open: (m, x) => `Die Prüfung der Maschine <b>${m}</b> ist nicht abgeschlossen: Ergebnisse ausstehend für ${x}.`,
-        fail: (m, x) => `Die elektrische Ausrüstung der Maschine <b>${m}</b> wurde als <b>nicht in Ordnung</b> befunden (${x}). Nach Beseitigung der Abweichungen sind die betroffenen Prüfungen zu wiederholen (§18.7).`
+        fail: (m, x) => `Die elektrische Ausrüstung der Maschine <b>${m}</b> wurde als <b>nicht in Ordnung</b> befunden (${x}). Nach Beseitigung der Abweichungen sind die betroffenen Prüfungen zu wiederholen (§18.7).`,
+        dev: (x, ra) => `${x}: Abweichung von EN 60204-1; die Abweichung wurde in ${ra ? `der Risikobeurteilung <b>${ra}</b>` : 'der Risikobeurteilung'} begründet und akzeptiert.`
       },
       signTitle: 'Freigabe', signCols: ['', 'Name', 'Funktion', 'Datum', 'Unterschrift'],
       pill: { pass: 'i.O.', fail: 'n.i.O.', open: 'OFFEN', na: 'ENTF.', site: 'VOR ORT', skip: 'NICHT DURCHGEF.', warn: 'BEDINGT' },

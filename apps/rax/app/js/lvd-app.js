@@ -581,7 +581,7 @@
       <div class="sum-card"><h3>Sonuç</h3><div class="sum-row"><span>EN 60204-1 Bölüm 18</span><span class="v">${chip(c, t)}</span></div></div>
       <div class="sum-card"><h3>Test programı <span>§18.1</span></h3>${LIB.TESTS.map((x) => `<div class="sum-row"><span><b>${x.letter})</b> ${SHORT[x.key]}</span><span class="v">${stateChip(T[x.key].state, x.req)}</span></div>`).join('')}</div>
       <div class="sum-card"><h3>Ölçümler</h3>${LIB.MEAS.map((k) => `<div class="sum-row"><span>${SHORT[k]}</span><span class="v">${T[k].n ? `${T[k].n} · ${rng(k)}` : '—'}</span></div>`).join('')}
-        <div class="sum-row"><span>Gözle kontrol</span><span class="v">${T.visual.ok} U · ${T.visual.nok} UD · ${T.visual.na} UY · ${T.visual.open} boş</span></div>
+        <div class="sum-row"><span>Gözle kontrol</span><span class="v">${T.visual.ok} U · ${T.visual.nok} UD · ${T.visual.na} UY${T.visual.dev ? ` · ${T.visual.dev} S` : ''} · ${T.visual.open} boş</span></div>
         <div class="sum-row"><span>Fonksiyon testleri</span><span class="v">${T.func.ok} U · ${T.func.nok} UD · ${T.func.open} boş</span></div></div>
       ${m.meta.link ? `<div class="sum-card"><h3>Risk analizi <span>bağlı</span></h3><div class="sum-row"><span><button type="button" class="link" data-act="open-ra" title="Risk analizine geç">${esc(raDocNo() || m.meta.link.split('/').pop())}</button></span><span class="v"><button type="button" class="link" data-act="open-ra">aç →</button></span></div><div class="sum-row"><span class="muted">${esc(m.meta.link)}</span></div></div>` : ''}`;
   }
@@ -922,7 +922,7 @@
   const mlInp = (k, o, cls, ph) => `<input class="field-input ${cls || ''}" data-k="${k}" data-ml="1" value="${esc(mlStr(o))}"${ph ? ` placeholder="${esc(ph)}"` : ''} autocomplete="off" title="Türkçe | English | Deutsch — çeviriler ' | ' ile ayrılır">`;
   const ml3 = (k, o, rows) => `<div class="lv-ml3">${['tr', 'en', 'de'].map((l) => `<label><span>${l.toUpperCase()}</span><textarea class="field-input" data-k="${k}.${l}" rows="${rows || 3}">${esc((o && o[l]) || '')}</textarea></label>`).join('')}</div>`;
   const sel = (k, v, opts, cls) => `<select class="field-input ${cls || ''}" data-k="${k}">${opts.map(([val, t]) => `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
-  const resSel = (k, v) => `<select class="field-input lv-res r-${v || 'x'}" data-k="${k}" data-res="1">${[['', '—'], ['ok', 'U'], ['nok', 'UD'], ['na', 'UY']].map(([val, t]) => `<option value="${val}"${val === (v || '') ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  const resSel = (k, v) => `<select class="field-input lv-res r-${v || 'x'}" data-k="${k}" data-res="1">${[['', '—'], ['ok', 'U'], ['nok', 'UD'], ['na', 'UY'], ['dev', 'S']].map(([val, t]) => `<option value="${val}"${val === (v || '') ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   const thumb = (f, up) => { const src = f ? ctx.img(f) : ''; return `<label class="ms-up" title="${src ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}">${src ? `<img class="thumb" src="${src}" alt="">` : '<div class="nothumb">+ foto</div>'}<input type="file" accept="image/*" data-up="${up}" hidden></label>`; };
   function setPath(obj, path, val) {
     const ks = path.split('.');
@@ -1061,8 +1061,8 @@
       const text = L ? esc(L.text.tr) : (v.text ? esc(v.text.tr || '') : '');
       return `${head}<tr><td class="w-tag">${esc(v.id)}</td><td class="desc">${text}<br><span class="lv-cl">${esc(L ? L.clause : v.clause || '')}</span></td><td>${resSel(`visual.${i}.result`, v.result)}</td><td>${mlInp(`visual.${i}.note`, v.note, 'lv-w-note', 'not / kanıt')}</td><td>${thumb(v.photo, `visual.${i}`)}</td></tr>`;
     }).join('');
-    return `<div class="ms-card"><h3>Gözle kontrol ve dokümantasyon doğrulaması <small>EN 60204-1 §18.1 a · ${ev.ok} U · ${ev.nok} UD · ${ev.na} UY · ${ev.open} boş</small></h3>
-      <div class="ms-uprow"><button type="button" class="btn btn-sm" data-act="vis-all-ok">Boş maddeleri U yap</button><span class="hint">U: uygun · UD: uygun değil · UY: uygulanamaz · kanıt fotoğrafı raporun Ek B'sine girer</span></div>
+    return `<div class="ms-card"><h3>Gözle kontrol ve dokümantasyon doğrulaması <small>EN 60204-1 §18.1 a · ${ev.ok} U · ${ev.nok} UD · ${ev.na} UY${ev.dev ? ` · ${ev.dev} S` : ''} · ${ev.open} boş</small></h3>
+      <div class="ms-uprow"><button type="button" class="btn btn-sm" data-act="vis-all-ok">Boş maddeleri U yap</button><span class="hint">U: uygun · UD: uygun değil · UY: uygulanamaz · S: sapma (gerekçesi Not'a, kabulü risk analizine yazılır) · kanıt fotoğrafı raporun Ek B'sine girer</span></div>
       <table class="ms-table lv-vis"><thead><tr><th>No</th><th>Kontrol maddesi</th><th>Sonuç</th><th>Not (TR | EN | DE)</th><th>Kanıt</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   };
   PANES.olcum = () => {
