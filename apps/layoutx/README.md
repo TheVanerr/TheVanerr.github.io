@@ -9,7 +9,8 @@ PDF ya da HTML çıktı. Arayüz P&PX (P&ID / pnömatik) programlarıyla aynıd�
 2. Masaüstündeki **Layout Çizim Motoru** simgesi ya da `index.html` (çift tık; dosyadan açılınca başlatma sayfasına, `app/baslat.html`, geçer).
 3. Ana ekranda **Veritabanı** sekmesinden ortak özel `docx-veri` deposuna bağlanın (program `layoutx/` klasörünü kullanır; DOCX ana ekranındaki ortak anahtar varsa web sürümü kendiliğinden bağlanır); projeler oradan gelir.
 
-Gereksinimler: Windows, Python 3.11 (numpy, OCP / OpenCASCADE, vtk), Edge ya da Chrome.
+Gereksinimler: Windows, Python 3.11 ya da 3.12 (numpy, OCP / OpenCASCADE, vtk, Pillow), Edge ya da Chrome.
+Kurulum: `python -m pip install "cadquery-ocp<8" vtk pillow numpy` — OCP 8'de sınıf adları değişti (`TDF_LabelSequence` yok), STEP okuyucu 7.x ister.
 
 ## Web sürümü (PWA, GitHub Pages)
 

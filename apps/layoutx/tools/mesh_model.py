@@ -1,7 +1,9 @@
-import os as _os
-_sp = r'C:\Users\fatih.gural\AppData\Local\Programs\Python\Python311\Lib\site-packages'
-for _d in ('cadquery_ocp.libs', 'vtk.libs'):
-    _os.add_dll_directory(_os.path.join(_sp, _d))
+import os as _os, site as _site
+# pip paketlerinin (cadquery-ocp, vtk) DLL klasörleri: çalışan Python'un site-packages'ında hangisi varsa eklenir
+for _sp in [*getattr(_site, 'getsitepackages', list)(), _site.getusersitepackages()]:
+    for _d in ('cadquery_ocp.libs', 'vtk.libs'):
+        if hasattr(_os, 'add_dll_directory') and _os.path.isdir(_os.path.join(_sp, _d)):
+            _os.add_dll_directory(_os.path.join(_sp, _d))
 import sys, time, json
 import numpy as np
 from OCP.TopoDS import TopoDS_Shape, TopoDS, TopoDS_Compound
