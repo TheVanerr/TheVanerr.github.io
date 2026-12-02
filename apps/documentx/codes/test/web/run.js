@@ -328,16 +328,19 @@ async function uiTests(browser, base) {
     window.print = () => { printed++; };
     const r = await runBatch([currentLang], ['pdf'], () => {});
     window.print = orig;
+    const file = r.ok ? await DXFS.file(r.files[0]) : null;
+    const head = file ? new TextDecoder('latin1').decode(new Uint8Array(await file.slice(0, 8).arrayBuffer())) : '';
+    const markers = document.querySelectorAll('.dx-pdf-marker, .dx-pdf-pseudo').length;
     await openBatchExport();
     const box = document.querySelector('#beFormats input[value="pdf"]');
-    const ui = { disabled: box.disabled, checked: box.checked, hint: !document.getElementById('bePdfHint').hidden, langs: document.querySelectorAll('#beLangs input:checked').length, total: currentDiller.length };
+    const ui = { disabled: box.disabled, checked: box.checked, langs: document.querySelectorAll('#beLangs input:checked').length, total: currentDiller.length };
     closeBatchExport();
-    return { r, printed, ui };
+    return { r, printed, head, markers, ui };
   });
-  check('PDF: DocumentX.vbs ile açılmadıysa yazdırma penceresi açılmaz, yönlendirme gösterilir',
-    !noDirect.r.ok && /DocumentX\.vbs/.test(noDirect.r.errors[0]) && noDirect.printed === 0, JSON.stringify(noDirect));
-  check('Toplu çıktı penceresi: PDF kapalı ve uyarılı, varsayılan bütün diller',
-    noDirect.ui.disabled && !noDirect.ui.checked && noDirect.ui.hint && noDirect.ui.langs === noDirect.ui.total, JSON.stringify(noDirect.ui));
+  check('PDF: DocumentX.vbs olmadan uygulamanın PDF motoruyla yazılır, yazdırma penceresi açılmaz, geçici öğeler kalmaz',
+    noDirect.r.ok && noDirect.printed === 0 && noDirect.head.startsWith('%PDF-') && noDirect.markers === 0, JSON.stringify(noDirect));
+  check('Toplu çıktı penceresi: PDF seçilebilir, varsayılan bütün diller',
+    !noDirect.ui.disabled && noDirect.ui.langs === noDirect.ui.total, JSON.stringify(noDirect.ui));
   check('Word seçeneği yok', await js(() => !document.querySelector('#beFormats input[value="docx"]') && typeof buildDocxHtml === 'undefined' && !window.dxApi.exportDocx));
   check('tek çıktı düğmesi: menü yok', await js(() => !document.getElementById('exportMenu') && !!document.querySelector('.export-wrap .pdf-btn')));
 

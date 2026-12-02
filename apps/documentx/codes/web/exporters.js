@@ -3,12 +3,14 @@
    yazılır; HTML / Web ayrıca indirilir, PDF tarayıcının baskısıyla indirme listesine girer.
    - HTML / Web: görseller data URI olarak gömülür (isteğe bağlı küçültme). Birden çok dil
      tek dosyada birleşir, ortak görsel bir kez gömülür (web-export.js).
-   - PDF: yalnız DocumentX.vbs ile açılınca (?dxprint=direct). Tarayıcı --kiosk-printing ile
-     penceresiz, son dosya adıyla exports/.pdf-spool/ altına basar ve bunu indirme listesine
-     ekler; yer imleri (bölüm başlıkları ve sayfaları), meta veri ve isteğe bağlı PDF/A-2b
-     eklentileri pdf-lib ile aynı dosyanın üzerine yazılır, kopyası exports/<proje>/ altına.
-     Ayrıca indirme yapılmaz. Seçilen diller tek baskıda birleşir; belge içi bağlantılar
-     tarayıcının PDF'inde korunur.
+   - PDF, DocumentX.vbs ile açılınca (?dxprint=direct): tarayıcı --kiosk-printing ile penceresiz,
+     son dosya adıyla exports/.pdf-spool/ altına basar ve bunu indirme listesine ekler; kopyası
+     exports/<proje>/ altına. Ayrıca indirme yapılmaz; belge içi bağlantılar tarayıcının PDF'inde korunur.
+   - PDF, başka yolla açılınca (DOCX kabuğu, tarayıcı): sayfalar uygulamanın PDF motoruyla (web/pdf,
+     R&AX'teki motorun kopyası) doğrudan PDF'e çizilir; dosya exports/<proje>/ altına yazılır ve indirilir.
+     Belge içi ve dış bağlantılar pdf-lib ile eklenir.
+   - İki yolda da yer imleri (bölüm başlıkları ve sayfaları), sayfa etiketleri, meta veri ve isteğe bağlı
+     PDF/A-2b eklentileri pdf-lib ile eklenir; seçilen diller tek dosyada birleşir.
    - Yazdırma penceresi hiçbir zaman açılmaz. */
 const DXExport = (() => {
   const DEFAULT_LANG = 'tr';
@@ -292,11 +294,188 @@ ${inlined}
     }
   }
 
-  /* Kiosk ayarı olmadan window.print() yazdırma penceresini açar; o yüzden burada durulur. */
+  /* ── Uygulama içi PDF (DocumentX.vbs gerekmez: DOCX kabuğu, normal tarayıcı) ──
+     Sayfalar web/pdf motoruyla doğrudan PDF'e çizilir; yazdırma penceresi açılmaz. Motor tarayıcının ölçtüğü
+     harf ve kutu yerlerini kullanır. Ekranda düğüm olmayan çizimler (liste işaretleri, ::before kutuları)
+     çizimden önce geçici olarak gerçek öğeye çevrilir; baskıya özel kurallar (@media print) html.pdf-exporting
+     altında uygulanır. Hepsi çizimden sonra geri alınır. */
+  const ENGINE = ['web/pdf/pdf.js', 'web/pdf/pdf-dom.js', 'web/pdf/fonts.js'];
+  const PT_PER_PX = 72 / 96;
+  const PRINT_CSS = [
+    'html.pdf-exporting .a4-page { box-shadow: none !important; border-radius: 0 !important; }',
+    'html.pdf-exporting a.xref-broken { color: inherit !important; border-bottom: none !important; }',
+    'html.pdf-exporting .data-missing { color: inherit !important; background: none !important; border-bottom: none !important; }',
+    'html.pdf-exporting li.dx-pdf-li { position: relative; list-style-type: none !important; }',
+    'html.pdf-exporting .dx-pdf-marker { position: absolute; right: 100%; top: 0; white-space: pre; text-indent: 0; text-transform: none; letter-spacing: normal; font-variant-numeric: tabular-nums; }',
+    'html.pdf-exporting .dx-pdf-marker.dx-pdf-inside { position: static; }'
+  ].join('\n');
+
+  /* Liste işareti metni (CSS Lists: sembolden sonra boşluk, sayıdan sonra ". ") */
+  const ROMAN = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+  const roman = (n) => ROMAN.reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
+  const latin = (n) => { let s = ''; while (n > 0) { n -= 1; s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26); } return s; };
+  function markerText(type, n) {
+    switch (type) {
+      case 'disc': return '\u2022 ';
+      case 'circle': return '\u25E6 ';
+      case 'square': return '\u25AA ';
+      case 'decimal': return `${n}. `;
+      case 'decimal-leading-zero': return `${String(n).padStart(2, '0')}. `;
+      case 'lower-alpha': case 'lower-latin': return `${latin(n)}. `;
+      case 'upper-alpha': case 'upper-latin': return `${latin(n).toUpperCase()}. `;
+      case 'lower-roman': return `${roman(n)}. `;
+      case 'upper-roman': return `${roman(n).toUpperCase()}. `;
+      default: return null;
+    }
+  }
+
+  /* Tarayıcının liste işaretleri (::marker) DOM'da yok: aynı metinle, aynı yerde gerçek öğe olarak eklenir.
+     Dışarıdaki işaret satır düzenini etkilemediği için sayfa düzeni değişmez. */
+  function prepareMarkers(root, undo) {
+    root.querySelectorAll('ol, ul').forEach((list) => {
+      let n = list.localName === 'ol' && list.hasAttribute('start') ? list.start : 1;
+      for (const li of list.children) {
+        if (li.localName !== 'li') continue;
+        if (li.hasAttribute('value')) n = li.value;
+        const cs = getComputedStyle(li);
+        if (cs.display !== 'list-item') continue;
+        const ordinal = n;
+        n += 1;
+        if (cs.listStyleType === 'none' || cs.listStyleImage !== 'none') continue;
+        const text = markerText(cs.listStyleType, ordinal);
+        if (!text) continue;
+        const mark = document.createElement('span');
+        mark.className = 'dx-pdf-marker' + (cs.listStylePosition === 'inside' ? ' dx-pdf-inside' : '');
+        mark.textContent = text;
+        mark.setAttribute('aria-hidden', 'true');
+        li.classList.add('dx-pdf-li');
+        li.prepend(mark);
+        undo.push(() => { mark.remove(); li.classList.remove('dx-pdf-li'); });
+      }
+    });
+  }
+
+  /* Değişiklik çubukları (::before kutusu) gerçek öğe olarak eklenir; konum ve boy hesaplanmış stilden alınır. */
+  function preparePseudoBoxes(root, undo) {
+    root.querySelectorAll('.dx-changed, tr.dx-changed > td:first-child').forEach((el) => {
+      const p = getComputedStyle(el, '::before');
+      if (!p.content || p.content === 'none' || p.content === 'normal' || p.display === 'none') return;
+      const box = document.createElement('span');
+      box.className = 'dx-pdf-pseudo';
+      box.style.cssText = `display:block;position:${p.position};left:${p.left};top:${p.top};width:${p.width};height:${p.height};background-color:${p.backgroundColor};pointer-events:none`;
+      el.prepend(box);
+      undo.push(() => box.remove());
+    });
+  }
+
+  /* Bağlantılar → [{ page, rect: [x1, y1, x2, y2] (pt, sayfanın sol üstünden), dest: { page, y } | uri }] */
+  function collectLinks(container, pages) {
+    const index = new Map(pages.map((p, i) => [p, i]));
+    const pageOf = (el) => { const p = el.closest('.a4-page'); return p ? index.get(p) : undefined; };
+    const out = [];
+    pages.forEach((page, pi) => {
+      const pr = page.getBoundingClientRect();
+      page.querySelectorAll('a[href]').forEach((a) => {
+        const href = a.getAttribute('href') || '';
+        let dest = null;
+        let uri = null;
+        if (href.length > 1 && href[0] === '#') {
+          let target = null;
+          try { target = container.querySelector('#' + CSS.escape(decodeURIComponent(href.slice(1)))); } catch (e) { /* geçersiz kimlik */ }
+          const tp = target ? pageOf(target) : undefined;
+          if (tp === undefined) return;
+          const tr = target.getBoundingClientRect();
+          dest = { page: tp, y: Math.max(0, (tr.top - pages[tp].getBoundingClientRect().top) * PT_PER_PX) };
+        } else if (/^(https?:|mailto:)/i.test(href)) {
+          uri = a.href;
+        } else {
+          return;
+        }
+        for (const r of a.getClientRects()) {
+          if (r.width < 1 || r.height < 1) continue;
+          out.push({ page: pi, rect: [(r.left - pr.left) * PT_PER_PX, (r.top - pr.top) * PT_PER_PX, (r.right - pr.left) * PT_PER_PX, (r.bottom - pr.top) * PT_PER_PX], dest, uri });
+        }
+      });
+    });
+    return out;
+  }
+
+  async function printPdfInPage(t, info) {
+    if (directBusy) return { success: false, error: 'Önceki PDF çıktısı henüz bitmedi' };
+    directBusy = true;
+    const progress = (text) => { if (typeof exportProgress === 'function') exportProgress(text); };
+    const container = document.getElementById('pagesContainer');
+    const undo = [];
+    try {
+      progress('PDF: motor ve yazı tipleri yükleniyor…');
+      for (const src of ENGINE) await loadScript(src);
+      await loadScript('web/vendor/pdf-lib.min.js');
+      await RaPdfDom.loadFonts();
+      const pages = container ? [...container.children].filter((el) => el.classList.contains('a4-page')) : [];
+      if (!pages.length) return { success: false, error: 'Basılacak sayfa yok' };
+
+      const css = document.createElement('style');
+      css.textContent = PRINT_CSS;
+      document.head.appendChild(css);
+      undo.push(() => css.remove());
+      const zoom = container.style.zoom;
+      container.style.zoom = '1';
+      undo.push(() => { container.style.zoom = zoom; });
+      RaPdfDom.begin();
+      undo.push(() => RaPdfDom.end());
+      prepareMarkers(container, undo);
+      preparePseudoBoxes(container, undo);
+      await document.fonts.ready;
+      await new Promise((r) => setTimeout(r, 50));
+
+      const links = collectLinks(container, pages);
+      const out = await RaPdfDom.render(container, {
+        title: (info.meta && info.meta.title) || t.name,
+        // Uzantısı JPEG olmayan görselin saydamlığı piksellerden anlaşılır (PNG, SVG, WebP, küçültülmüş kopya)
+        pngHint: (href) => !/\.jpe?g(\?|$)/i.test(href),
+        onProgress: (i, n) => progress(`PDF: sayfa ${i} / ${n}`)
+      });
+      while (undo.length) undo.pop()();
+
+      progress('PDF: yer imleri ve bağlantılar ekleniyor…');
+      const warnings = [];
+      if (out.missing.length) warnings.push(`yazı tipinde bulunmayan karakter: ${out.missing.map((c) => `${c} (U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')})`).join(', ')}`);
+      if (out.failedImages) warnings.push(`${out.failedImages} görsel PDF'e çizilemedi`);
+      let bytes = out.bytes;
+      try {
+        const post = await postProcessPdf(bytes, info.meta, { pdfa: info.pdfa, outline: info.outline, labels: info.labels, links });
+        bytes = post.bytes;
+        if (post.warning) warnings.push(post.warning);
+      } catch (e) {
+        warnings.push('yer imleri ve belge bilgileri eklenemedi: ' + e.message);
+      }
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      // Klasöre yazılamasa da (salt okunur klasör, test modu) PDF indirilir
+      let filePath = t.name;
+      if (DXFS.writable()) {
+        try {
+          await DXFS.writeBytes(`${t.dir}/${t.name}`, blob);
+          filePath = `${t.dir}/${t.name}`;
+        } catch (e) {
+          if (e && e.name === 'NoModificationAllowedError') return { success: false, error: `${t.name} başka bir programda açık; kapatıp yeniden deneyin` };
+          warnings.push(`${t.dir}/ klasörüne yazılamadı (${e.message}); PDF yalnız indirildi`);
+        }
+      }
+      download(blob, t.name);
+      return { success: true, filePath, warning: warnings.join('; '), pages: out.pages };
+    } catch (e) {
+      return { success: false, error: e.message };
+    } finally {
+      while (undo.length) undo.pop()();
+      directBusy = false;
+    }
+  }
+
+  /* DocumentX.vbs ile açıldıysa tarayıcının sessiz baskısı, değilse uygulamanın PDF motoru. */
   async function printPdf(opts = {}) {
-    if (!directPdfEnabled()) return { success: false, error: 'PDF için uygulamayı DocumentX.vbs ile açın' };
     const t = target(opts, 'pdf');
-    return printPdfDirect(t, { meta: opts.meta || {}, pdfa: !!opts.pdfa, outline: opts.outline || collectOutline(), labels: opts.labels });
+    const info = { meta: opts.meta || {}, pdfa: !!opts.pdfa, outline: opts.outline || collectOutline(), labels: opts.labels };
+    return directPdfEnabled() ? printPdfDirect(t, info) : printPdfInPage(t, info);
   }
 
   /* sRGB IEC61966-2.1 ICC v2 profili (PDF/A çıktı amacı için; burada üretilir). */
@@ -452,7 +631,38 @@ ${inlined}
     pdf.catalog.set(PDFName.of('PageLabels'), ctx.obj({ Nums: nums }));
   }
 
-  /* meta: { title, author, subject, keywords: [], lang }  opts: { pdfa, outline, labels } */
+  /* Bağlantı notları: belge içi (sayfa + yükseklik) ya da dış adres. links: collectLinks() çıktısı. */
+  function addLinks(pdf, links) {
+    const { PDFName, PDFString, PDFNumber, PDFNull } = PDFLib;
+    const ctx = pdf.context;
+    const pages = pdf.getPages();
+    let n = 0;
+    links.forEach((l) => {
+      const page = pages[l.page];
+      if (!page) return;
+      const h = page.getHeight();
+      const [x1, y1, x2, y2] = l.rect;
+      const dict = {
+        Type: PDFName.of('Annot'),
+        Subtype: PDFName.of('Link'),
+        Rect: ctx.obj([x1, h - y2, x2, h - y1]),
+        Border: ctx.obj([0, 0, 0]),
+        F: PDFNumber.of(4)
+      };
+      if (l.uri) {
+        dict.A = ctx.obj({ Type: PDFName.of('Action'), S: PDFName.of('URI'), URI: PDFString.of(l.uri) });
+      } else {
+        const target = pages[l.dest.page];
+        if (!target) return;
+        dict.Dest = ctx.obj([target.ref, PDFName.of('XYZ'), PDFNull, PDFNumber.of(target.getHeight() - l.dest.y), PDFNull]);
+      }
+      page.node.addAnnot(ctx.register(ctx.obj(dict)));
+      n += 1;
+    });
+    return n;
+  }
+
+  /* meta: { title, author, subject, keywords: [], lang }  opts: { pdfa, outline, labels, links } */
   async function postProcessPdf(input, meta = {}, opts = {}) {
     const { PDFDocument, PDFName, PDFHexString, PDFNumber, PDFDict, PDFArray, ParseSpeeds } = PDFLib;
     // Zamanlayıcıyla adım adım çalışmasın: pencere arka plandayken tarayıcı zamanlayıcıları
@@ -480,6 +690,7 @@ ${inlined}
     }
 
     if (opts.labels && opts.labels.length) addPageLabels(pdf, opts.labels);
+    if (opts.links && opts.links.length) addLinks(pdf, opts.links);
 
     let pdfa = false;
     if (opts.pdfa) {

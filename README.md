@@ -113,8 +113,9 @@ Bu iki uygulamada belgeleri yapay zekâ (Cursor) yazar; uygulama gösterir. Belg
 girmez, bilgisayardaki klasörden okunur (Chrome / Edge, File System Access API). Klasör bir kez seçilir, sonra hatırlanır.
 
 - **DocumentX:** kılavuzlar gizli `docx-veri` deposunun yerel kopyasında, `documentx/` klasöründe (`projects/`, `templates/`,
-  `assets/`). Tarayıcıda deponun kökü seçilir (ör. `Masaüstü\docx-veri`; değişiklik çubukları kökteki `.git`'i okur). PDF çıktısı için
-  `apps/documentx/DocumentX.vbs` ile açın (ayrı tarayıcı profili, doğrudan PDF). Başlatıcı veri klasörünü
+  `assets/`). Tarayıcıda deponun kökü seçilir (ör. `Masaüstü\docx-veri`; değişiklik çubukları kökteki `.git`'i okur). PDF çıktısı her açılışta
+  alınır: DOCX kabuğunda ve tarayıcıda uygulamanın PDF motoruyla, `apps/documentx/DocumentX.vbs` ile açılınca tarayıcının
+  sessiz baskısıyla (ayrı tarayıcı profili). Başlatıcı veri klasörünü
   `apps/documentx/veri-klasoru.txt` dosyasından okur; yoksa bir kez sorar. Deneme: `cscript //nologo DocumentX.vbs /kuru`.
 - **SoftwareX:** belgeler gizli `docx-veri` deposunun yerel kopyasında, `softwarex/` klasöründe (`Yazılım Dokümantasyonu.html`, `Servis.html`,
   `KKOut.html`, `Rapor.html`). Ayrıntı: `apps/softwarex/README.md`.

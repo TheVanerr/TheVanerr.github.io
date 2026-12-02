@@ -226,15 +226,12 @@ async function openBatchExport() {
     label.innerHTML = `<input type="checkbox" value="${l}"${!picked.length || picked.includes(l) ? ' checked' : ''} /> ${l.toUpperCase()}`;
     langBox.appendChild(label);
   });
-  // DocumentX.vbs ile açılmadıysa PDF seçilemez: yazdırma penceresi hiçbir yolla açılmaz.
-  const direct = window.dxApi.directPdfEnabled();
+  // PDF her açılışta seçilebilir: DocumentX.vbs ile tarayıcının sessiz baskısı, değilse uygulamanın PDF motoru.
   const formats = prefGet('exportFormats', ['pdf']);
   document.querySelectorAll('#beFormats input').forEach((box) => {
-    const off = box.value === 'pdf' && !direct;
-    box.disabled = off;
-    box.checked = !off && formats.includes(box.value);
+    box.disabled = false;
+    box.checked = formats.includes(box.value);
   });
-  document.getElementById('bePdfHint').hidden = direct;
   document.getElementById('beLog').innerHTML = '';
   document.getElementById('beGo').disabled = false;
   document.getElementById('beTarget').textContent = `exports/${currentGuideId.replace(/^proje:/, '')}/`;
