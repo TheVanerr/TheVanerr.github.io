@@ -182,8 +182,10 @@ const WxCe = (() => {
       line('ce-kriter', g.kriter.b[i], sol(g.kriter.xd), esc(ad))
     ]);
 
+    // Standarttan sapma (risk değerlendirmesinde gerekçelendirilmiş madde) başlık satırının sonuna yazılır; düzen değişmez
+    const sapmalar = K.ceSapmalar(b.sapma, t.standartlar.map((s) => s.kod));
     const standartlar = t.standartlar.flatMap((s, i) => [
-      line('ce-std-ad', d.std[i][0], sol(g.metin.x), `<b>${esc(s.kod)}</b> | ${esc(s.ad)}`),
+      line('ce-std-ad', d.std[i][0], sol(g.metin.x), `<b>${esc(s.kod)}</b> | ${esc(s.ad)}${sapmalar[s.kod] ? esc(t.sapma(sapmalar[s.kod], b.riskRapor)) : ''}`),
       ...s.metin.map((m, j) => line('ce-std-metin', d.std[i][1] + j * g.metin.aralik, sol(g.metin.x), esc(m)))
     ]);
 

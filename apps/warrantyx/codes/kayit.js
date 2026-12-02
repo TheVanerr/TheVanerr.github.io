@@ -217,6 +217,8 @@
       marka: pick('marka'),
       lvdRapor: pick('lvdRapor'),
       riskRapor: pick('riskRapor'),
+      // Standarttan sapmalar: "EN 60204-1: 9.1.1" (birden çok: ';' ile); belgede ilgili standardın başlığına yazılır
+      sapma: clean(src.sapma),
       dil: CE_DILLER.includes(src.dil) ? src.dil : 'en',
       imza: IMZA_ADI.test(imza) ? imza : '',
       // Ayarlardaki distribütörün kodu; boşsa belgede distribütör yazmaz
@@ -224,6 +226,27 @@
       olusturma: clean(src.olusturma),
       guncelleme: clean(src.guncelleme)
     };
+  }
+
+  /**
+   * Standart sapmaları: "EN 60204-1: 9.1.1; EN ISO 12100: 5.3" → { 'EN 60204-1:2018': '9.1.1', … }.
+   * Girdi standardın yılsız koduyla başlar (yıl yazılabilir); kodlar belgedeki standart kodlarıdır.
+   */
+  function ceSapmalar(metin, kodlar) {
+    const out = {};
+    const norm = (x) => String(x || '').toUpperCase().replace(/\s+/g, ' ').trim();
+    for (const parca of String(metin || '').split(/[;\n]+/)) {
+      const p = norm(parca);
+      if (!p) continue;
+      for (const kod of kodlar || []) {
+        const taban = norm(kod).replace(/:\d{4}.*$/, '');
+        if (!p.startsWith(taban)) continue;
+        const madde = parca.trim().slice(taban.length).replace(/^:\d{4}/, '').replace(/^[\s:§,–-]+/, '').replace(/^§\s*/, '').trim();
+        if (madde) out[kod] = madde;
+        break;
+      }
+    }
+    return out;
   }
 
   /** CE belgesinde seçili distribütör; seçilmemişse ya da ayarlarda yoksa null */
@@ -416,6 +439,7 @@
     bosCe,
     ceNormalize,
     ceDistributoru,
+    ceSapmalar,
     ceKomsular,
     imzaSec,
     yeniCeImzasi,

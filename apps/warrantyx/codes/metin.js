@@ -394,6 +394,8 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     tarihEtiket: 'Düzenleme Yeri ve Tarihi:',
     abEtiket: 'AB DİSTRİBÜTÖRÜ VE TEKNİK DOSYAYI DERLEMEYE YETKİLİ KİŞİ (AB İÇİNDE YERLEŞİK)',
     abYetkili: 'YETKİLİ KİŞİ',
+    // Standarttan sapma: standardın başlık satırının sonuna (risk değerlendirmesinde gerekçelendirilmiş madde)
+    sapma: (madde, ra) => ` (§${madde} hariç uygulanmıştır${ra ? `, bkz. ${ra}` : ''})`,
     alt: 'Doküman Revizyon Numarası / Tarihi: 01 / 15.12.2025 | Doküman Kodu: CNK52022161002'
   };
 
@@ -489,6 +491,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     abEtiket: 'EU DISTRIBUTOR AND PERSON AUTHORISED TO COMPILE THE TECHNICAL FILE (ESTABLISHED IN THE EU)',
     // Distribütörün yetkilisi (ayarlarda yazılıysa adresin altına)
     abYetkili: 'AUTHORISED PERSON',
+    sapma: (madde, ra) => ` (applied except clause ${madde}${ra ? `, see ${ra}` : ''})`,
     alt: 'Document Revision Number / Date: 01 / 15.12.2025 | Document Code: CNK52022161002'
   };
 
@@ -582,6 +585,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     tarihEtiket: 'Ort und Datum der Ausstellung:',
     abEtiket: 'EU-HÄNDLER UND ZUR ZUSAMMENSTELLUNG DER TECHNISCHEN UNTERLAGEN BEVOLLMÄCHTIGTE PERSON (IN DER EU ANSÄSSIG)',
     abYetkili: 'VERANTWORTLICHE PERSON',
+    sapma: (madde, ra) => ` (außer Abschnitt ${madde}${ra ? `, siehe ${ra}` : ''})`,
     alt: 'Dokument-Überarbeitungsnummer / Datum: 01 / 15.12.2025 | Dokumentencode: CNK52022161002'
   };
 

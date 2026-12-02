@@ -679,6 +679,7 @@
     { key: 'marka', label: 'Marka', ph: 'Dolfin®' },
     { key: 'lvdRapor', label: 'LVD Test Raporu No', ph: '62024041.001' },
     { key: 'riskRapor', label: 'Risk Değerlendirme Raporu No', ph: 'RA62024041001' },
+    { key: 'sapma', label: 'Standart sapmaları', ph: 'EN 60204-1: 9.1.1', help: 'Yalnız risk değerlendirmesinde gerekçelendirilip kabul edilmiş sapma. Biçim: standart kodu ve madde, birden çoksa noktalı virgülle ayrılır. Belgede standardın başlığına "(§9.1.1 hariç uygulanmıştır, bkz. <risk raporu>)" yazılır.' },
     { section: 'Distribütör', hint: 'AB içinde teknik dosya kişisi' },
     {
       key: 'distributor',

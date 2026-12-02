@@ -699,3 +699,15 @@ test('yayın hazırlayıcı proje klasörünü silmez', () => {
   assert.throws(() => hazirla(root, { surum: 'x' }), /proje klasörünü içeriyor/);
   assert.throws(() => hazirla(path.dirname(root), { surum: 'x' }), /proje klasörünü içeriyor/);
 });
+
+test('CE standart sapması: kayıtta korunur, standart koduna bağlanır, başlık eki üç dilde', () => {
+  const kodlar = WxMetin.ceDil('en').standartlar.map((s) => s.kod);
+  assert.equal(WxKayit.ceNormalize({ sapma: ' EN 60204-1: 9.1.1 ' }).sapma, 'EN 60204-1: 9.1.1');
+  assert.equal(WxKayit.ceNormalize({}).sapma, '');
+  assert.deepEqual(WxKayit.ceSapmalar('EN 60204-1: 9.1.1', kodlar), { 'EN 60204-1:2018': '9.1.1' });
+  assert.deepEqual(WxKayit.ceSapmalar('en 60204-1:2018 §9.1.1; YOK 1', kodlar), { 'EN 60204-1:2018': '9.1.1' });
+  assert.deepEqual(WxKayit.ceSapmalar('', kodlar), {});
+  assert.equal(WxMetin.ceDil('tr').sapma('9.1.1', 'RA-1'), ' (§9.1.1 hariç uygulanmıştır, bkz. RA-1)');
+  assert.equal(WxMetin.ceDil('en').sapma('9.1.1', ''), ' (applied except clause 9.1.1)');
+  assert.equal(WxMetin.ceDil('de').sapma('9.1.1', 'RA-1'), ' (außer Abschnitt 9.1.1, siehe RA-1)');
+});
