@@ -485,7 +485,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
       'specified in the relevant legislation, standards, and directives currently in force.'
     ],
     // İmza satırı parçaları: [metin, kalın mı, büyük mü]
-    imzalayan: [['Fatih GÜRAL', true, true], [' – Quality Kontrol Supervisor of C.N.K ELEKTRONİK MAKİNE SANAYİ AŞ | Signature:', false, false]],
+    imzalayan: [['Fatih GÜRAL', true, true], [' – Quality Control Supervisor of C.N.K ELEKTRONİK MAKİNE SANAYİ AŞ | Signature:', false, false]],
     tarihEtiket: 'Place and Date of Issue:',
     // Distribütör seçilince beyanın altına: 2006/42/EC Ek II 1.A.2
     abEtiket: 'EU DISTRIBUTOR AND PERSON AUTHORISED TO COMPILE THE TECHNICAL FILE (ESTABLISHED IN THE EU)',
