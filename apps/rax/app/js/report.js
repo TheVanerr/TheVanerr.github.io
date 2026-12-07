@@ -329,6 +329,9 @@
     const es = ev.elec;
     const photos = { c: [[], [], []], noise: [], noiseRef: {} };
     let cNo = 0;
+    // HV satırı yoksa ve bağlı LVD raporu testi gerekçeli "yapılmadı" / "uygulanamaz" sayıyorsa eksik (açık) değil o durumla gösterilir
+    const hvLvd = !E.hv.length && ['skip', 'na'].includes(lvdTest('hv')) ? lvdTest('hv') : null;
+    const hvLvdNote = () => `<p class="muted">${L.lvdState[hvLvd] || ''} — ${L.lvdSee(lvdNos)}</p>`;
     {
       const fmtM = (mm) => (mm ? `${mm.gt ? '&gt; ' : ''}${fmt(mm.n, mm.d)}` : '—');
       const unitOf = (k) => (k === 'rpe' ? 'Ω' : k === 'iso' ? 'MΩ' : 'mA');
@@ -346,7 +349,11 @@
       };
       const limTxt = { rpe: `≤ ${fmt(lim.rpeMax, 2)} Ω`, iso: `≥ ${fmt(lim.isoMin, 2)} MΩ`, hv: `≤ ${fmt(lim.hvMax, 2)} mA` };
       const crit = { rpe: limTxt.rpe, iso: limTxt.iso, hv: `I ${limTxt.hv}, ${L.breakdown}` };
-      const sumRow = (k) => { const s = es[k]; return `<tr><td><b>${L.tests[k]}</b></td><td>${L.clause[k]}</td><td>${params[k]}</td><td>${crit[k]}</td><td class="c">${s.n}</td><td class="num-cell">${s.n ? range(k) : ph(L.noRows)}</td><td class="c">${s.n ? pill(s.pass, s.pass ? L.pass : L.fail) : pill(null, L.open)}</td></tr>`; };
+      const sumRow = (k) => {
+        const s = es[k];
+        if (k === 'hv' && hvLvd) return `<tr><td><b>${L.tests[k]}</b></td><td>${L.clause[k]}</td><td colspan="4" class="muted">${L.lvdState[hvLvd] || ''} — ${L.lvdSee(lvdNos)}</td><td class="c">${lvdPill(hvLvd)}</td></tr>`;
+        return `<tr><td><b>${L.tests[k]}</b></td><td>${L.clause[k]}</td><td>${params[k]}</td><td>${crit[k]}</td><td class="c">${s.n}</td><td class="num-cell">${s.n ? range(k) : ph(L.noRows)}</td><td class="c">${s.n ? pill(s.pass, s.pass ? L.pass : L.fail) : pill(null, L.open)}</td></tr>`;
+      };
       const ref = {};
       ['rpe', 'iso', 'hv'].forEach((k, ki) => E[k].forEach((r) => {
         if (!r.photo) return;
@@ -387,7 +394,7 @@
         <div class="note small">${L.elecNote}</div>
         ${detail('rpe', L.h122, 'I<sub>test</sub>')}
         ${detail('iso', L.h123, 'U<sub>ISO</sub>')}
-        ${detail('hv', L.h124, L.detCols.u)}
+        ${hvLvd ? h3(L.h124) + hvLvdNote() : detail('hv', L.h124, L.detCols.u)}
         ${matrix()}` });
     }
 
@@ -434,7 +441,7 @@
         photos.noise.push(`<figure${at(r._k)}><img src="${img(r.photo)}" alt=""><figcaption><b>C-${++cNo}.</b> ${esc(r.no)}${Xn(r.pos) ? ` · ${Xn(r.pos)}` : ''}${r.dist ? ` · ${esc(r.dist)}` : ''} · <span class="v">${v ? `${fmt(v.n, v.d)} dB(A)` : ''}</span></figcaption></figure>`);
       });
       sections.push({ newPage: true, html: `${h2('C', L.sC, '', 'C', K.fotograflar)}
-        ${h3(L.c1)}${grid(photos.c[0])}${h3(L.c2)}${grid(photos.c[1])}${h3(L.c3)}${grid(photos.c[2])}${extra.length ? h3(L.c4) + grid(extra) : ''}${photos.noise.length ? h3(L.c5) + grid(photos.noise) : ''}` });
+        ${h3(L.c1)}${grid(photos.c[0])}${h3(L.c2)}${grid(photos.c[1])}${h3(L.c3)}${hvLvd ? hvLvdNote() : grid(photos.c[2])}${extra.length ? h3(L.c4) + grid(extra) : ''}${photos.noise.length ? h3(L.c5) + grid(photos.noise) : ''}` });
     }
 
     /* ---------- EK D TERMOGRAFİ ---------- */
