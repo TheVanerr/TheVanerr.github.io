@@ -64,11 +64,8 @@
   };
   const kok = () => (hal.dosya ? hal.dosya.name.replace(/\.pdf$/i, "") : "");
 
-  /** Kayıt adı: kapak adı + ELECTRICAL SCHEMATIC. Ek zaten yazılmışsa (TR/EN/DE biçimi) çift yazılmaz. */
-  function dosyaAdi(ad, yedek, ek) {
-    const a = Tasarim.adTemizle(ad || "") || Tasarim.adTemizle(yedek || "") || "Sema";
-    return `${a} ELECTRICAL SCHEMATIC${ek ? " " + ek : ""}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").replace(/\s+/g, " ").trim();
-  }
+  /** Kayıt adı: kapak adı + ELECTRICAL SCHEMATIC (birlestir.js). */
+  const dosyaAdi = Motor.dosyaAdi;
 
   // ---------------------------------------------------------------- durum satırı
   let durumZaman = null, sonuc = 0;

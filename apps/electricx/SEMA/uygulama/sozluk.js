@@ -165,6 +165,7 @@ window.SOZLUK = {
     "MAVİ": ["Blue", "Blau"],
     "MOTOR": ["Motor", "Motor"],
     "MOTOR KORUMA ŞALTERİ": ["Motor protection circuit breaker", "Motorschutzschalter"],
+    "MST EKO": ["MST ECO", "MST ECO"],
     "Müşteri": ["Customer", "Kunde"],
     "Orijin": ["Origin", "Ursprung"],
     "PAKO ŞALTER": ["Cam switch", "Nockenschalter"],

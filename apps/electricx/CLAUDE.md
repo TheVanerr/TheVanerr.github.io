@@ -37,3 +37,23 @@ Kullanıcı «elektrik panosu malzeme listesi hazırla», «elektrik kutusu yap�
 - Şema çevirisi yalnız kütüphaneden yapılır: `SEMA/uygulama/sozluk.js` (`"TR": ["EN", "DE"]`, çevrilmeyenler `sabit`). Claude/API ile çeviri yoktur, geri eklenmez.
 - `ES/` geçmiş elektrik şemalarıdır (müşteri PDF'leri; bilgisayarda ve gizli `docx-veri/electricx/` klasöründe durur, ELECTRICX'e girmez). Kütüphane bunlardan ve teslim edilmiş EN/DE çıktılardan çıkarıldı. Yeni terim eklerken aynı terminolojiye uy (YIKAMA = Washing / Wasch-, TERMİK = Thermal relay / Thermorelais, ACİL STOP = Emergency stop / Not-Halt, ARIZA = fault / Störung), `{0}` yer tutucularını koru.
 - Kullanıcının uygulamada **Eksik** listesinden yazdığı karşılıklar veritabanındadır (`SEMA/hafiza/`) ve sözlükteki karşılığın yerine geçer.
+- Arşiv (biçimi `SEMA/uygulama/arsiv-kayit.js` başında): bırakılan her PDF çeviri ayarıyla (`SEMA/kaynaklar/<sha256>.json`, aynı içerik bir kez), Kaydet ile üretilen her çıktı kaynağıyla (`SEMA/arsiv/`) saklanır; PDF'ler `SEMA/dosyalar/`'da. Arşiv sekmesindeki **Yeniden çevir** kaynağı kayıtlı ayarla güncel kütüphaneyle üretip kaydeder. Komut satırı aracı (aşağıda) uygulamanın kodunu yükler: kayıt biçimi değişince ayrıca uyarlanmaz, ama `SEMA/index.html`'e arayüz dışı yeni betik eklenirse araçtaki `BETIKLER` listesine de ekle; ikisinde de testini çalıştır.
+
+## Şema çevir koy (komut satırı)
+
+Kullanıcı bir şema için «çevir koy», «çevirip arşive at» ya da benzerini dediğinde şema uygulamanın kendi koduyla komut satırında çevrilir ve Şema Çeviri arşivine konur: `SEMA/araclar/cevir.mjs` (Node yalnız bu araç ve testler içindir, uygulama saf HTML kalır). Çeviri yalnız kütüphaneden (sozluk.js + docx-veri'deki `SEMA/hafiza`); çıktılar Kaydet'inkiyle aynıdır (her dilde kapak, Safety Regulations, Cable Color Coding, çevrilmiş şema); kayıt uygulamanın biçimindedir, docx-veri gönderilince Arşiv sekmesinde görünür.
+
+```
+node apps/electricx/SEMA/araclar/cevir.mjs "<pdf>" --tarih <YYYY-AA-GG> [--ad <kapak adı>] [--dil EN,DE] [--tek] [--tasarim A,A,A] [--cikis <klasör>] [--koy] [--yine-de] [--json]
+```
+
+1. docx-veri güncel olmalı: kullanıcının eklediği terimler ve tasarım seçimi oradan okunur. Araç docx-veri GitHub'dakinden gerideyse söyler (son alınan hâle göre). Veri klasörü `--veri`, `DOCX_VERI` ya da docx'in yanındaki `docx-veri`.
+2. Önce `--koy` olmadan dene: hiçbir yere yazılmaz; eksik terimler (sayfa, kaç yerde), küçültülen yazılar, fontta olmayan harfler ve çıktılar listelenir. PDF'lere bakmak için `--cikis <scratchpad klasörü>`.
+3. Eksik terimleri `sozluk.js`'e yukarıdaki terminolojiyle ekle (kod, marka, kişi `sabit`'e). Karşılığından emin olmadığını ekleme, kullanıcıya listele (uygulamada Eksik listesinden yazar). sozluk.js herkese açık depodadır: müşteri adı ve seri no eklenmez.
+4. `--koy` ile arşive yaz. Eksik terim kaldıysa yazılmaz (çıkış kodu 2); eksiklerin Türkçe kalmasını kullanıcı kabul ederse `--yine-de`.
+5. Varsayılanlar: EN ve DE, her dil ayrı PDF (`--tek`: hepsi tek PDF); kapak adı dosya adı (uygulamadaki gibi; sondaki ELECTRICAL SCHEMATIC kapakta tekrar yazılmaz); tasarım veritabanındaki seçim. Tarih verilmezse bugündür: şema antetindeki son tarihi ver.
+6. Araç yalnız `docx-veri/electricx/SEMA/` altında `dosyalar/`, `kaynaklar/`, `arsiv/`'e yeni dosya yazar (kayıtta `kim: "claude"`; kaynak daha önce saklandıysa PDF'i yeniden yazılmaz, yalnız `kaynaklar/<sha256>.json`'daki ayarı güncellenir); hafızaya, ayarlara ve git'e dokunmaz.
+7. docx-veri yalnız kullanıcı isteyince gönderilir. Önce deponun gizli olduğunu doğrula, oturumsuz istek **404** dönmeli (200 = herkese açık, şema gönderilmez): `curl -s -o /dev/null -w "%{http_code}" https://api.github.com/repos/TheVanerr/docx-veri`. `git add -n -- electricx/SEMA` ile listeye bak, yalnız o dosyaları ekle; commit `electricx: <model> şemasının EN ve DE çevirisi arşive eklendi`, `git pull --rebase`, gönder. sozluk.js değiştiyse docx'e ayrı commit.
+8. Rapor: kapak adı, tarih, diller, eksik sayısı, eklenen terimler (TR → EN / DE), arşive yazılan dosyalar.
+
+Test: `node --test test/sema-cevir.test.mjs` (genel örnek PDF, geçici veri klasörü).

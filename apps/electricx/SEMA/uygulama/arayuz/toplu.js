@@ -1,6 +1,7 @@
 // Toplu işlem: birkaç PDF birlikte taranır, kütüphanedeki karşılıklarla çevrilir ve hepsi tek zip olarak
 // kaydedilir (isteğe bağlı her dil ayrı dosya). Kapak adı dosya başına, dil ve tarih üst şeritten gelir.
-// Kütüphanede olmayan terimler Önizlemede açılan PDF'in Eksik listesinden yazılır.
+// Kütüphanede olmayan terimler Önizlemede açılan PDF'in Eksik listesinden yazılır. Bırakılan PDF'ler arşive de
+// saklanır (Arşive ekle açıksa), üretilenler arşive eklenir.
 (function () {
   "use strict";
   const { $, el, hal, olay, depo } = U;
@@ -41,6 +42,7 @@
       try {
         o.bayt = new Uint8Array(await o.dosya.arrayBuffer());
         o.kaynak = await Motor.kaynakAc(o.bayt.slice());
+        U.arsiv.kaynakSakla(o.dosya, o.bayt, o.ad); // Arşive ekle açıksa: sonra Arşiv sekmesinden yeniden çevrilir
         await Ceviri.hazirla(o.kaynak);
         o.durum = "hazir";
       } catch (e) {

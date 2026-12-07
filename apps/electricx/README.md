@@ -65,7 +65,7 @@ Pafta yenilenince önceki hâli proje dosyalarında `surumler/` altında kalır.
 
 ### Şema çeviri
 
-Şema etiketleri programla gelen **kütüphaneden** çevrilir (geçmiş şemalardan çıkarılan TR → EN, DE karşılıklar); dış bir çeviri hizmeti ya da API anahtarı gerekmez. Kütüphanede karşılığı olmayan terimler önizlemenin sağındaki **Eksik** listesine düşer; tıklayıp karşılığını yazdığınız terim kütüphaneye (veritabanına) eklenir ve sonraki bütün şemalarda kullanılır. Ayrıntılar: [SEMA/README.md](SEMA/README.md).
+Şema etiketleri programla gelen **kütüphaneden** çevrilir (geçmiş şemalardan çıkarılan TR → EN, DE karşılıklar); dış bir çeviri hizmeti ya da API anahtarı gerekmez. Kütüphanede karşılığı olmayan terimler önizlemenin sağındaki **Eksik** listesine düşer; tıklayıp karşılığını yazdığınız terim kütüphaneye (veritabanına) eklenir ve sonraki bütün şemalarda kullanılır. Bırakılan her PDF ayarlarıyla arşivde saklanır; **Arşiv** sekmesinden güncel kütüphaneyle tek adımda yeniden çevrilir. Ayrıntılar: [SEMA/README.md](SEMA/README.md).
 
 ## Klasörler
 

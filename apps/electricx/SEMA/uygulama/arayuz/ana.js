@@ -80,6 +80,8 @@
       dilDugmeleri();
       olay.emit("diller");
     }
+    // Bırakılan PDF ve ayarları arşive (Arşive ekle açıksa): sonra Arşiv sekmesinden yeniden çevrilir
+    U.arsiv.kaynakSakla(f, bayt);
     durum("Etiketler taranıyor", "", { donen: true });
     try {
       await Ceviri.hazirla(kaynak, (y, t) => { if (t > 12 && hal.kaynak === kaynak) durum(`Etiketler taranıyor (${y}/${t})`, "", { donen: true }); });
@@ -189,30 +191,19 @@
   }
 
   /**
-   * Kaydedilecek dosyaları üretir: tek PDF veya her dil ayrı PDF. sec: {kaynak, ad, yedekAd}
-   * Dönüş: {dosyalar: [{ad, bayt}], diller, sayfa, ayri}
+   * Kaydedilecek dosyaları üretir (Motor.ciktilar): tek PDF veya her dil ayrı PDF. sec: {kaynak, ad, yedekAd, ayri?}
+   * ayri verilmezse Kaydet menüsündeki seçim. Dönüş: {dosyalar: [{ad, bayt}], diller, sayfa, ayri, sonuclar}
    */
-  async function ciktiUret(sec) {
+  function ciktiUret(sec) {
     const diller = U.seciliDiller();
-    const ayri = $("bicimAyri").checked && diller.length > 1;
-    const dosyalar = [];
-    let sayfa = 0;
-    if (ayri) {
-      for (const d of diller) {
-        const y = await Motor.olustur(ortakAyar(sec.kaynak, [d], sec.ad));
-        dosyalar.push({ ad: U.dosyaAdi(sec.ad, sec.yedekAd, `(${d})`) + ".pdf", bayt: y.bayt });
-        sayfa += y.sayfa;
-      }
-    } else {
-      const hazir = sec.kaynak === hal.kaynak && hal.sonuc && sec.ad === $("ad").value ? hal.sonuc : null;
-      const y = hazir || await Motor.olustur(ortakAyar(sec.kaynak, diller, sec.ad));
-      dosyalar.push({ ad: U.dosyaAdi(sec.ad, sec.yedekAd) + ".pdf", bayt: y.bayt });
-      sayfa = y.sayfa;
-    }
-    return { dosyalar, diller, sayfa, ayri };
+    const ayri = (sec.ayri != null ? !!sec.ayri : $("bicimAyri").checked) && diller.length > 1;
+    const hazir = !ayri && sec.kaynak === hal.kaynak && hal.sonuc && sec.ad === $("ad").value ? hal.sonuc : null;
+    return Motor.ciktilar(Object.assign(ortakAyar(sec.kaynak, diller, sec.ad), { yedekAd: sec.yedekAd, ayri, hazir }));
   }
 
-  async function kaydet() {
+  /** Kaydet: indirir ve (Arşive ekle açıksa) arşive ekler. sec.ayri: her dil ayrı PDF (verilmezse menüdeki seçim) */
+  async function kaydet(sec) {
+    sec = sec || {};
     if (!hal.uretilen || !hal.kaynak) return;
     const d = U.cevrilenDiller();
     const bek = d.length ? Ceviri.onaysizlar(hal.kaynak, d) : [];
@@ -231,7 +222,7 @@
     }
     try {
       durum("Kaydediliyor", "", { donen: true });
-      const c = await ciktiUret({ kaynak: hal.kaynak, ad: $("ad").value, yedekAd: U.kok() });
+      const c = await ciktiUret({ kaynak: hal.kaynak, ad: $("ad").value, yedekAd: U.kok(), ayri: sec.ayri });
       let ad;
       if (c.dosyalar.length === 1) { ad = c.dosyalar[0].ad; await Bulut.kaydet(ad, c.dosyalar[0].bayt); }
       else { ad = U.dosyaAdi($("ad").value, U.kok()) + ".zip"; await Bulut.kaydet(ad, Zip.olustur(c.dosyalar)); }
@@ -246,7 +237,7 @@
       else durum("Kaydedilemedi: " + ((e && e.message) || e), "hata");
     }
   }
-  $("kaydet").addEventListener("click", kaydet);
+  $("kaydet").addEventListener("click", () => kaydet());
 
   // Kaydetme seçenekleri
   const menu = $("kaydetMenu"), menuDugme = $("kaydetMenuDugme");
@@ -335,5 +326,6 @@
 
   U.belgeAc = belgeAc;
   U.ciktiUret = ciktiUret;
+  U.kaydet = kaydet;
   U.yenile = yenile;
 })();

@@ -13,7 +13,7 @@ Eklenen terimler, ayarlar ve arşiv ELECTRICX veritabanındadır: her cihazdan a
 3. Çeviri dili seçiliyse şema etiketleri taranır ve kütüphanedeki karşılıklarıyla çevrilir.
 4. **Eksik terimler.** Kütüphanede karşılığı olmayan terimler önizlemede kırmızı çerçeveyle işaretlenir ve sağdaki **Eksik** listesinde bir kez (kaç yerde geçtiği ve şema sayfalarıyla) listelenir; liste PDF açılınca kendiliğinden açılır. Bir terime tıklayınca şemadaki yerine gidilir ve terim düzenleyici açılır: her dilin karşılığını yazın, `Kaydet ve sonraki` ile sıradaki eksik terime geçin (Enter da aynı işi yapar). Düzenleyici, kütüphanede aynı sözcükleri taşıyan terimleri örnek olarak gösterir; `Kutulara yaz` ile birini başlangıç alıp düzeltebilirsiniz. Marka, kişi adı veya kısaltma ise türü **Sabit** yapın, çevrilmez. Yazdığınız karşılık hemen kütüphaneye eklenir ve PDF yenilenir.
 5. Kapak adını yazın, tarihi seçin. Hazırlayan Ayarlar'dan değişir (varsayılan Murat KALAZ).
-6. `Kaydet`. Dosya adı kapak adı + `ELECTRICAL SCHEMATIC` olur (`LYM ELECTRICAL SCHEMATIC.pdf`). Onay bekleyen veya eksik terim varsa önce sorulur. `▾` menüsünden "Her dil ayrı PDF" seçilirse dil başına bir dosya tek zip içinde verilir; "Arşive ekle" açıksa çıktı ve kaynak PDF arşive yüklenir.
+6. `Kaydet`. Dosya adı kapak adı + `ELECTRICAL SCHEMATIC` olur (`LYM ELECTRICAL SCHEMATIC.pdf`). Onay bekleyen veya eksik terim varsa önce sorulur. `▾` menüsünden "Her dil ayrı PDF" seçilirse dil başına bir dosya tek zip içinde verilir; "Arşive ekle" açıksa çıktı kaynağıyla arşive eklenir. Arşive ekle açıkken bırakılan PDF de, kaydedilmese bile, ayarlarıyla (kapak adı, tarih, diller, tasarım) arşivde saklanır.
 
 ## Önizleme ve Eksik paneli
 
@@ -49,7 +49,13 @@ Birden çok PDF birlikte taranır ve kütüphaneyle çevrilir; üstte bütün PD
 
 ## Arşiv sekmesi
 
-Kaydedilen her PDF, kaynağıyla birlikte saklanır (dosya başına en çok 20 MB; aynı kaynak bir kez saklanır). Arşivden yeniden indirilebilir veya **Kaynağı aç** ile güncel kütüphaneyle yeniden üretilebilir. Arşiv PDF'leri her cihaza inmez, ilk açıldıklarında depodan iner.
+Bırakılan her PDF son çeviri ayarlarıyla (kapak adı, tarih, diller, tasarım, her dil ayrı mı), kaydedilen her çıktı kaynağıyla birlikte saklanır (dosya başına en çok 20 MB; aynı kaynak bir kez saklanır). Çıktısı kaydedilmemiş kaynaklar listede "Kaynak PDF, çıktısı kaydedilmedi" diye durur.
+
+- **Yeniden çevir**: kaynağı kayıtlı ayarlarla açar, güncel kütüphaneyle üretir ve Kaydet'teki gibi kaydeder (eksik terim varsa önce sorar; Arşive ekle açıksa yeni kayıt olarak arşive de eklenir). Eski çıktı yerinde kalır.
+- **Kaynağı aç**: kaynağı kayıtlı ayarlarla önizlemede açar (değiştirip sonra kaydetmek için).
+- **İndir**: kaydedilmiş çıktıyı indirir (birden çok dosya zip olarak). **Sil**: kaydı ve artık kullanılmayan kaynağını siler.
+
+Arşiv PDF'leri her cihaza inmez, ilk açıldıklarında depodan iner. Claude bir şemayı aynı kodla komut satırında çevirip arşive koyabilir (`araclar/cevir.mjs`, ELECTRICX'in CLAUDE.md'si: «Şema çevir koy»); docx-veri gönderilince kayıt burada görünür.
 
 ## Ayarlar sekmesi
 
@@ -74,11 +80,12 @@ Yazıları form nesnesi içinde olan PDF'ler (yazdırılarak veya dönüştürü
 | `index.html` | Sayfa iskeleti ve stiller |
 | `uygulama/arayuz/` | Arayüz modülleri: ortak parçalar, önizleme, terim düzenleyici, terimler, toplu, arşiv, galeri, ayarlar, ana akış |
 | `uygulama/yerel-yetenek.js` | Veritabanı, arşiv deposu ve kullanıcı kimliği |
+| `uygulama/arsiv-kayit.js` | Arşiv kayıt biçimi (kaynak + ayar, çıktı kaydı); Arşiv sekmesi ve komut satırı aracı ortak kullanır |
 | `uygulama/ceviri.js` | Etiket tarama, yerleştirme ve PDF'e yazma |
 | `uygulama/hafiza.js` | Kütüphane katmanları: programla gelen + eklenen terimler (onay, geçmiş, çok dil) |
 | `uygulama/ayarlar.js` | Ek diller, ön sayfa metinleri, tasarım seçimi |
 | `uygulama/bulut.js` | Yetenekler (veritabanı, dosya, kullanıcı) |
-| `uygulama/birlestir.js` | PDF birleştirme |
+| `uygulama/birlestir.js` | PDF birleştirme ve kaydedilecek dosyalar (tek PDF / her dil ayrı, dosya adı) |
 | `uygulama/zip.js`, `uygulama/tablo.js` | Zip yazıcı, CSV/Excel okuma |
 | `uygulama/sozluk.js` | Kütüphane: geçmiş şemalardan çıkarılan TR → EN, DE karşılıklar ve çevrilmeyen kodlar/markalar. Elle de düzenlenebilir: `"TR": ["EN", "DE"]` |
 | `uygulama/icerik.js` | Ön sayfaların varsayılan metinleri (TR, EN, DE), şirket, kablo tablosu |
@@ -88,6 +95,7 @@ Yazıları form nesnesi içinde olan PDF'ler (yazdırılarak veya dönüştürü
 | `uygulama/pdf-lib.min.js`, `fontkit.umd.min.js` | PDF yazma ve yazı tipi gömme |
 | `uygulama/xlsx.core.min.js` | SheetJS 0.18.5 (Apache 2.0), Excel okuma; yalnızca ilk Excel dosyasında yüklenir |
 | `uygulama/_uretim/` | Varlık üretimi ve claude.ai yayın hazırlığı betikleri (Python) |
+| `araclar/cevir.mjs` | Komut satırında çevir ve arşive koy (Node; uygulamanın kodunu yükler). Test: `test/sema-cevir.test.mjs` |
 | `ornekler/` | Örnek şema PDF'leri (müşteri şemaları; yalnız bilgisayarda, depoya girmez. Aynıları veri deposunda `ES/` altında) |
 
 ## claude.ai'deki eski uygulama

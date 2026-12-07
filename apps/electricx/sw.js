@@ -42,6 +42,7 @@ const CEKIRDEK = [
   'SEMA/uygulama/arayuz/temel.js',
   'SEMA/uygulama/arayuz/terimler.js',
   'SEMA/uygulama/arayuz/toplu.js',
+  'SEMA/uygulama/arsiv-kayit.js',
   'SEMA/uygulama/ayarlar.js',
   'SEMA/uygulama/birlestir.js',
   'SEMA/uygulama/bulut.js',

@@ -262,8 +262,42 @@
 
   const I_bolum = (dil) => window.ICERIK[dil].bolum;
 
+  // ---------------------------------------------------------------- kaydedilecek dosyalar
+  /** Kayıt adı: kapak adı + ELECTRICAL SCHEMATIC. Ek zaten yazılmışsa (TR/EN/DE biçimi) çift yazılmaz. */
+  function dosyaAdi(ad, yedek, ek) {
+    const a = Tasarim.adTemizle(ad || "") || Tasarim.adTemizle(yedek || "") || "Sema";
+    return `${a} ELECTRICAL SCHEMATIC${ek ? " " + ek : ""}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").replace(/\s+/g, " ").trim();
+  }
+
+  /**
+   * Kaydet'in ürettiği dosyalar: tek PDF ya da (ayri, birden çok dilde) her dil ayrı PDF. Komut satırı aracı da bunu kullanır.
+   * sec: { kaynak, diller, ad, yedekAd (kapak adı boşsa dosya adı), tarih, tasarim, ayri, hazir? (aynı ayarla üretilmiş olustur sonucu) }
+   * Dönüş: { dosyalar: [{ad, bayt}], diller, sayfa, ayri, sonuclar: olustur sonuçları }
+   */
+  async function ciktilar(sec) {
+    const diller = sirala(sec.diller);
+    const ayri = !!sec.ayri && diller.length > 1;
+    const ayar = (d) => ({ kaynak: sec.kaynak, diller: d, ad: sec.ad, tarih: sec.tarih, tasarim: sec.tasarim });
+    const dosyalar = [], sonuclar = [];
+    let sayfa = 0;
+    if (ayri) {
+      for (const d of diller) {
+        const y = await olustur(ayar([d]));
+        dosyalar.push({ ad: dosyaAdi(sec.ad, sec.yedekAd, `(${d})`) + ".pdf", bayt: y.bayt });
+        sonuclar.push(y);
+        sayfa += y.sayfa;
+      }
+    } else {
+      const y = sec.hazir || await olustur(ayar(diller));
+      dosyalar.push({ ad: dosyaAdi(sec.ad, sec.yedekAd) + ".pdf", bayt: y.bayt });
+      sonuclar.push(y);
+      sayfa = y.sayfa;
+    }
+    return { dosyalar, diller, sayfa, ayri, sonuclar };
+  }
+
   window.Motor = {
-    kaynakAc, olustur, TIPLER, KAYNAK_DIL, TEMEL_DILLER, EK_DILLER, sirala,
+    kaynakAc, olustur, ciktilar, dosyaAdi, TIPLER, KAYNAK_DIL, TEMEL_DILLER, EK_DILLER, sirala,
     get DILLER() { return tumDiller(); },
   };
 })();
