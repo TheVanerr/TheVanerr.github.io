@@ -69,6 +69,7 @@ Yeni projeler IEC 81346 referans tanıtımıyla açılır (Yeni Proje penceresin
 | Makinenin geneli | önek yok | `-SJ1` |
 
 - `n` sıradır: tanklar proses sırasıyla `=CM1`, `=CM2`… diye arada boşluk kalmadan numaralanır. Yalnız Yıkama ve Durulama tankı olan makinede Yıkama `=CM1`, Durulama `=CM2` olur; Ön Yıkama tankı eklenince numaralar kendiliğinden kayar. Tankın fiziksel yeri sırayı değiştirmez.
+- Pompa (PE01–04, termiği T01–04) görevinin tankına bağlanır. Pompanın katalog tankından çizimde başka parça yoksa tank sayısının standart düzenindeki yerine gider: tek tanklı makinede "1. Proses Tankı" kodlarıyla (R01, LS01, TC01) çizilen Yıkama pompası PE02 `=CM1-GP1` olur (LYM şablonları böyledir). Yazılan tanıtım koda çevrilirken çizimdeki kod önce gelir.
 - Makine tipi (depo tanklı / banyolu) modelden gelir (ULT, RTS banyolu), sağ panelden değiştirilebilir.
 - Çizimde saklanan ve Kod alanında duran yine ML kodudur: kod listesi, semboller, güvenlik kataloğu, makine kayıtları, BOMX ve DOCX denetimi ona bağlıdır. Kod alanına tanıtım da yazılabilir, ML koduna çevrilir; alanın altında çizimde yazılan tanıtım görünür.
 - Bileşen adındaki tank numarası da tanıtımdaki sırayla yazılır: `LS04` "2. Proses Tankı Alt Seviye Sensörü", `=CM1-BL1` olunca "1. Proses Tankı Alt Seviye Sensörü" olur. Kod listesindeki ad değişmez.

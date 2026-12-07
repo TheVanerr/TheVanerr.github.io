@@ -385,6 +385,10 @@
   const SIRA = { GL: [4, 5, 1, 2, 3, 6], HQ: [1, 2, 3, 4] };
   const BANYOLU_MODEL = /\b(ULT|RTS)\b/i;
   const TANK_KURALI = new Set(['pompa', 'tank', 'banyo', 'termik']);
+  /* Pompa ve termiği göreve göre numaralıdır (PE01 Ön yıkama, PE02 Yıkama, PE03 Ön durulama, PE04 Durulama); standart tank
+     düzenleri (karar 3.3): tank sayısı → tankların görevleri sırayla */
+  const POMPA_KURALI = new Set(['pompa', 'termik']);
+  const DUZEN = { 1: [2], 2: [2, 4], 3: [1, 2, 4], 4: [1, 2, 3, 4] };
   const buyuk = (k) => String(k == null ? '' : k).trim().toUpperCase();
   const kurali = (kod) => TABLO[buyuk(kod)] || null;
 
@@ -401,17 +405,35 @@
    */
   function sirala(kodlar, tanklar) {
     const tank = new Set((tanklar || []).filter((x) => Number.isFinite(x)));
+    const pompa = new Set();
     const yuva = { GL: new Set(), HQ: new Set() };
     for (const k of kodlar || []) {
       const r = kurali(k);
       if (!r) continue;
-      if (TANK_KURALI.has(r[0])) tank.add(r[1]);
+      if (POMPA_KURALI.has(r[0])) pompa.add(r[1]);
+      else if (TANK_KURALI.has(r[0])) tank.add(r[1]);
       else if (r[0] === 'sira') yuva[r[1]].add(r[2]);
     }
+    // Pompa görevinin tankına gider (karar 3.3, 7.1). Pompanın katalog tankından çizimde başka parça yoksa (ör. tek tanklı
+    // makinede "1. Proses Tankı" kodlarıyla Yıkama pompası PE02) tank sayısının standart düzeninde görevinin yerindeki tanka
+    // bağlanır. O tankın kendi pompası varsa ya da görev düzende yoksa pompa ayrı tank sayılır.
+    const gorevTanki = new Map();
+    if (tank.size) {
+      const sirali = [...tank].sort((a, b) => a - b);
+      const duzen = DUZEN[sirali.length] || [];
+      const dolu = new Set([...pompa].filter((p) => tank.has(p)));
+      for (const p of [...pompa].filter((x) => !tank.has(x)).sort((a, b) => a - b)) {
+        const hedef = sirali[duzen.indexOf(p)];
+        if (hedef === undefined || dolu.has(hedef)) continue;
+        gorevTanki.set(p, hedef);
+        dolu.add(hedef);
+      }
+    }
+    for (const p of pompa) if (!gorevTanki.has(p)) tank.add(p);
     const tankSira = new Map([...tank].sort((a, b) => a - b).map((k, i) => [k, i + 1]));
     const yuvaSira = {};
     for (const a of Object.keys(SIRA)) yuvaSira[a] = new Map(SIRA[a].filter((s) => yuva[a].has(s)).map((s, i) => [s, i + 1]));
-    return { tankSira, yuvaSira, tankSayisi: tankSira.size };
+    return { tankSira, yuvaSira, tankSayisi: tankSira.size, gorevTanki };
   }
 
   /** Katalog tank numarasının tanıtımı ("=CM1"): b = { tip, sira } */
@@ -419,6 +441,9 @@
     const n = b.sira.tankSira.get(tankNo) || tankNo;
     return `=${b.tip === 'banyo' ? 'HK' : 'CM'}${n}`;
   }
+
+  /** Pompanın (ve termiğinin) bağlandığı katalog tankı: görev eşlemesi varsa o, yoksa kendi numarası */
+  const pompaTanki = (no, b) => (b.sira.gorevTanki && b.sira.gorevTanki.get(no)) || no;
 
   /** Yıkama yerinin (kabin) tanıtımı: depo tanklı makinede =HK1, banyolu makinede banyolardan sonra */
   const yerTanitimi = (b) => `=HK${b.tip === 'banyo' ? b.sira.tankSayisi + 1 : 1}`;
@@ -428,9 +453,10 @@
     const r = kurali(kod);
     if (!r) return null;
     switch (r[0]) {
-      case 'pompa': case 'tank': return `${tankTanitimi(r[1], b)}${r[2]}`;
+      case 'pompa': return `${tankTanitimi(pompaTanki(r[1], b), b)}${r[2]}`;
+      case 'tank': return `${tankTanitimi(r[1], b)}${r[2]}`;
       case 'banyo': return `=HK${b.sira.tankSira.get(r[1]) || r[1]}${r[2]}`;
-      case 'termik': return `${tankTanitimi(r[1], b)}-FC1`;
+      case 'termik': return `${tankTanitimi(pompaTanki(r[1], b), b)}-FC1`;
       case 'yer': return `${yerTanitimi(b)}${r[1]}`;
       case 'sira': return `=${r[1]}${b.sira.yuvaSira[r[1]].get(r[2]) || r[2]}${r[3]}`;
       case 'sabit': return r[1];
@@ -454,7 +480,7 @@
     const kodlar = [...new Set((v.kodlar || []).map(buyuk).filter(Boolean))].sort();
     const tanklar = [...new Set(v.tanklar || [])].sort((a, b) => a - b);
     const imza = `${etkin.tip}|${kodlar.join(',')}|${tanklar.join(',')}`;
-    if (!onbellek || onbellek.imza !== imza) onbellek = { imza, b: { tip: etkin.tip, sira: sirala(kodlar, tanklar) } };
+    if (!onbellek || onbellek.imza !== imza) onbellek = { imza, kodlar, b: { tip: etkin.tip, sira: sirala(kodlar, tanklar) } };
     return onbellek.b;
   }
   /** Ekrana ve belgeye yazılacak kod: IEC projesinde tanıtım (kuralı yoksa ML kodu), değilse ML kodu */
@@ -495,14 +521,16 @@
     const b = metin ? baglam() : null;
     const r = b ? kurali(kod) : null;
     if (!r || !TANK_KURALI.has(r[0])) return metin;
-    return tankNumarasi(metin, r[1], b.sira.tankSira.get(r[1]));
+    const no = POMPA_KURALI.has(r[0]) ? pompaTanki(r[1], b) : r[1];
+    return tankNumarasi(metin, r[1], b.sira.tankSira.get(no));
   }
-  /** Yazılan tanıtım ("=CM1-BL1") → bu projede ona karşılık gelen ML kodu; yoksa null */
+  /** Yazılan tanıtım ("=CM1-BL1") → bu projede ona karşılık gelen ML kodu; yoksa null. Aynı tanıtıma düşen kodlardan
+      çizimde olan önce gelir (tek tanklı makinede =CM1-GP1 çizimdeki PE02'dir, PE01 değil). */
   function mlKodu(yazilan) {
     const b = baglam();
     const t = buyuk(yazilan).replace(/\s+/g, '');
     if (!b || !t.startsWith('=') && !t.startsWith('-')) return null;
-    for (const kod of Object.keys(TABLO)) if (tanitim(kod, b) === t) return kod;
+    for (const kod of [...onbellek.kodlar, ...Object.keys(TABLO)]) if (kurali(kod) && tanitim(kod, b) === t) return kod;
     return null;
   }
   /** Bu projede aynı tanıtıma düşen farklı ML kodları: [{ tanitim, kodlar }] */

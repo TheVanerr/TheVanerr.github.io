@@ -25,6 +25,28 @@ test('4 tank: katalog sırası korunur (Ön yıkama =CM1 … Durulama =CM4); tek
   assert.equal(I.tanitim('PE02', b('depo', ['PE02'], [2])), '=CM1-GP1', 'tek tanklı makinede boşluk yok');
 });
 
+test('pompa görevinin tankına gider: tankının başka parçası yoksa standart düzendeki yerine bağlanır', () => {
+  // Tek tanklı makine: "1. Proses Tankı" kodları + Yıkama pompası PE02 → hepsi =CM1, tek tank
+  const tek = b('depo', ['PE02', 'LS01', 'R01', 'TC01', 'GE01'], []);
+  assert.deepEqual(['PE02', 'LS01', 'R01', 'TC01'].map((k) => I.tanitim(k, tek)), ['=CM1-GP1', '=CM1-BL1', '=CM1-EB1', '=CM1-BT1']);
+  assert.equal(tek.sira.tankSayisi, 1);
+  assert.equal(I.tanitim('GE01', tek), '=HK1-MA1');
+  // Durulama tankı sıra koduyla (3. tank), pompası görev koduyla (PE04): ikisi de =CM2
+  const iki = b('depo', ['PE02', 'PE04', 'LS04', 'R06', 'LS07', 'R11', 'T04'], []);
+  assert.deepEqual(['PE02', 'LS04', 'PE04', 'LS07', 'R11', 'T04'].map((k) => I.tanitim(k, iki)), ['=CM1-GP1', '=CM1-BL1', '=CM2-GP1', '=CM2-BL1', '=CM2-EB1', '=CM2-FC1']);
+  assert.equal(iki.sira.tankSayisi, 2);
+  // Hedef tankın kendi pompası varsa ya da görev düzende yoksa ayrı tank (eski davranış)
+  const dolu = b('depo', ['PE01', 'PE02', 'R01'], []);
+  assert.deepEqual(['PE01', 'PE02'].map((k) => I.tanitim(k, dolu)), ['=CM1-GP1', '=CM2-GP1']);
+  assert.equal(I.tanitim('PE01', b('depo', ['PE01', 'LS04', 'LS10'], [2, 4])), '=CM1-GP1', 'Ön yıkama 2 tanklı düzende yok: yeni tank');
+  // Yazılan tanıtımın geri çevrilmesinde çizimdeki kod önce gelir
+  I.ayarla({ kodSistemi: 'iec81346', model: 'LYM 950' }, () => ({ kodlar: ['PE02', 'LS01', 'R01'], tanklar: [] }));
+  assert.equal(I.goster('PE02'), '=CM1-GP1');
+  assert.equal(I.mlKodu('=CM1-GP1'), 'PE02');
+  assert.equal(I.ad('R01', '1. Proses Tankı 1. Rezistans'), '1. Proses Tankı 1. Rezistans');
+  I.ayarla(null);
+});
+
 test('banyolu makine: tank kodları =HKn, ultrasonik set ve lift banyoda; kabin banyolardan sonra', () => {
   const x = b('banyo', ['TD01', 'TD02', 'R01', 'R06', 'PE01', 'PE02', 'SS03', 'PPS13'], []);
   assert.equal(I.tanitim('R06', x), '=HK2-EB1');
