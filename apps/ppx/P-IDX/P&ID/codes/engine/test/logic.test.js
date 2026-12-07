@@ -350,7 +350,7 @@ const byTag = (s, tag) => s.items.find((it) => it.tag === tag);
 test('su tankları tank kategorisinin en üstünde ve kataloğun tank numarasını taşır', () => {
   const vessels = Sym.list().filter((d) => d.cat === 'vessel').map((d) => d.id);
   assert.deepEqual(vessels.slice(0, 4), ['e.tankPreWash', 'e.tankWash', 'e.tankPreRinse', 'e.tankRinse']);
-  assert.deepEqual(Presets.codesFor(2), { pump: 'PE02', fill: 'V21', low: 'LS04', high: 'LS06', heaters: ['R06', 'R07', 'R08'] });
+  assert.deepEqual(Presets.codesFor(2), { pump: 'PE02', fill: 'V21', low: 'LS04', high: 'LS06', temp: 'TC02', heaters: ['R06', 'R07', 'R08'] });
   assert.equal(Presets.has('e.tankRinse'), true);
   assert.equal(Presets.has('e.tank'), false);
 });
@@ -359,7 +359,7 @@ test('ön yıkama tankı bırakılınca sensörler duvarda, rezistanslar tabanda
   const { s, tank, result } = presetScene();
   assert.equal(tank.note, 'ÖN YIKAMA TANKI');
   const tags = symbolsOf(s).map((it) => it.tag).filter(Boolean).sort();
-  assert.deepEqual(tags, ['LS01', 'LS03', 'PE01', 'R01', 'R02', 'R03', 'V20']);
+  assert.deepEqual(tags, ['LS01', 'LS03', 'PE01', 'R01', 'R02', 'R03', 'TC01', 'V20']);
   assert.ok(symbolsOf(s).some((it) => it.symbol === 'v.ball'));
   assert.ok(!symbolsOf(s).some((it) => it.symbol === 'l.outlet'), 'hücreye çıkışı olmamalı');
   assert.deepEqual(result.skippedTags, []);
@@ -367,6 +367,8 @@ test('ön yıkama tankı bırakılınca sensörler duvarda, rezistanslar tabanda
   // Seviye sensörleri sol duvarın dışında, üst seviye alt seviyenin üstünde
   for (const tag of ['LS01', 'LS03']) assert.ok(Model.boxOf(byTag(s, tag))[2] < box[0], tag);
   assert.ok(byTag(s, 'LS03').y < byTag(s, 'LS01').y);
+  // Sıcaklık sensörü sağ duvarın dışında
+  assert.ok(Model.boxOf(byTag(s, 'TC01'))[0] > box[2]);
   // Rezistanslar tabanda yan yana
   const heaters = ['R01', 'R02', 'R03'].map((tag) => byTag(s, tag));
   assert.ok(heaters.every((h) => h.y === heaters[0].y && h.y > tank.y && h.x > box[0] && h.x < box[2]));
@@ -400,7 +402,15 @@ test('hazır grubun açıklaması: alt seviye pompayı ve rezistansları kilitle
   assert.ok(!data.hints.some((h) => h.code === 'tank-mismatch'));
   // Aynı sinyal hattına bağlı rezistanslar birbirinin bağlantısı sayılmaz
   const links = (tag) => data.components.find((c) => c.tag === tag).links;
-  assert.deepEqual(links('R02'), ['LS01']);
+  assert.deepEqual(links('R02'), ['TC01', 'LS01']);
+  // Sıcaklık sensörü yalnız rezistansları durdurur, pompaya bağlanmaz
+  const overTemp = data.logic.find((r) => r.group === 'interlock' && r.route.startsWith('TC01'));
+  assert.ok(overTemp, 'sıcaklık kilitlemesi yok');
+  assert.match(overTemp.text, /ÖN YIKAMA TANKI sıcaklığı ayar değerine ulaştığında/);
+  for (const tag of ['R01', 'R02', 'R03']) assert.ok(overTemp.route.includes(tag), tag);
+  assert.ok(!overTemp.route.includes('PE01'), overTemp.route);
+  assert.ok(data.logic.some((r) => r.group === 'monitor' && r.route === 'TC01 → ÖN YIKAMA TANKI'));
+  assert.ok(data.safety.some((r) => r.fnKey === 'overTemp' && r.connected));
   assert.deepEqual(links('PE01'), ['Küresel Vana', 'LS01']);
 });
 
@@ -423,10 +433,21 @@ test('hazır gruptan parça silinince hatları da gider, boşta hat kalmaz ve a�
     assert.ok(!dangling(s));
     assert.match(interlockOf(drawing).route, /R01/);
   }
-  // Alt seviye silinince rezistansları birbirine bağlayan hat kalmaz
+  // Alt seviye ya da sıcaklık sensörü silinince rezistansları birbirine bağlayan hattı gider, öbürü kalır
+  for (const [gone, port, stays] of [['LS01', 'U', 'TC01'], ['TC01', 'D', 'LS01']]) {
+    const { drawing, s } = presetScene();
+    Model.removeItems(s, [byTag(s, gone).id]);
+    const heaterIds = new Set(['R01', 'R02', 'R03'].map((tag) => byTag(s, tag).id));
+    const atHeater = (it, p) => (heaterIds.has(it.from.node) && it.from.port === p) || (heaterIds.has(it.to.node) && it.to.port === p);
+    assert.ok(!s.items.some((it) => Model.isLine(it) && atHeater(it, port)), gone);
+    assert.ok(!dangling(s), gone);
+    const rule = run(drawing).logic.find((r) => r.group === 'interlock' && r.route.startsWith(stays));
+    for (const tag of ['R01', 'R02', 'R03']) assert.ok(rule && rule.route.includes(tag), `${gone}: ${tag}`);
+  }
+  // İkisi de silinince rezistanslara hat kalmaz
   {
     const { s } = presetScene();
-    Model.removeItems(s, [byTag(s, 'LS01').id]);
+    Model.removeItems(s, [byTag(s, 'LS01').id, byTag(s, 'TC01').id]);
     const heaterIds = new Set(['R01', 'R02', 'R03'].map((tag) => byTag(s, tag).id));
     assert.ok(!s.items.some((it) => Model.isLine(it) && (heaterIds.has(it.from.node) || heaterIds.has(it.to.node))));
     assert.ok(!s.items.some((it) => it.symbol === 'l.junction'));

@@ -1,6 +1,6 @@
 /* Hazır gruplar: su tankı bırakıldığında çevresindeki ekipman otomatik eklenir.
-   Tankın duvarında alt/üst seviye sensörü, tabanında 3 rezistans, altında (yerde) küresel vana ve pompa,
-   üstünde şebeke suyu dolum vanası.
+   Tankın sol duvarında alt/üst seviye sensörü, sağ duvarında sıcaklık sensörü (termokupl, rezistanslara bağlı),
+   tabanında 3 rezistans, altında (yerde) küresel vana ve pompa, üstünde şebeke suyu dolum vanası.
    Gerekmeyen parça silinebilir; bağlantı mantığı ve açıklamalar çizimden yeniden üretilir.
    Her su tankı çizimde bir kez bulunur. */
 
@@ -25,6 +25,7 @@
       fill: `V${19 + n}`,
       low: `LS${pad(3 * n - 2)}`,
       high: `LS${pad(3 * n)}`,
+      temp: `TC${pad(n)}`,
       heaters: Array.from({ length: HEATERS }, (_, i) => `R${pad(5 * n - 4 + i)}`)
     };
   }
@@ -139,6 +140,22 @@
       line(port(junction, 'C'), port(heater, 'U'), { kind: 'signal' });
     }
 
+    /* Sıcaklık sensörü (termokupl) sağ duvarda; hattı rezistansların altından geçip her birine alttan girer.
+       Alt seviye hattından ayrı tutulur: birleşirse sıcaklık pompayı da durduruyor sayılır. */
+    const temp = sym('i.temp', hw + 15, lowY, { tag: free(codes.temp), presetRole: 'temp' });
+    line(port(temp, 'L'), { node: tank.id, side: 'R', t: (lowY + hh) / tank.h }, { kind: 'signal' });
+    const tempBus = line(port(temp, 'D'), port(heaters[0], 'D'), { kind: 'signal' });
+    const tempBusY = heaterY + 3.5 + 3.5;
+    let tempRest = tempBus;
+    for (let i = HEATERS - 1; i > 0; i -= 1) {
+      const heater = heaters[i];
+      const junction = Model.splitLine(sheet, tempRest.id, heater.x, tank.y + tempBusY);
+      junction.auto = true;
+      created.push(junction);
+      tempRest = sheet.items.find((it) => Model.isLine(it) && it.from.node === junction.id);
+      line(port(junction, 'C'), port(heater, 'D'), { kind: 'signal' });
+    }
+
     // Çizimde hücre kapak switchi varsa kapak açıkken bu pompa da çalışmaz
     for (const lid of byRole(sheet, 'lid')) created.push(...interlock(sheet, lid, [pump]));
 
@@ -246,17 +263,18 @@
   const WATER_TANK_IDS = ['e.tankPreWash', 'e.tankWash', 'e.tankPreRinse', 'e.tankRinse'];
   /* Grubun tank/hücre merkezine göre kapladığı alan (mm), varsayılan ölçülerle */
   const FOOTPRINT = {
-    tank: { left: 80, right: 58, top: 68, bottom: 62 },
+    tank: { left: 80, right: 80, top: 68, bottom: 62 },
     cell: { left: 86, right: 58, top: 48, bottom: 66 }
   };
   const GAP = 16;
   const PARK = { w: 30, h: 26 };
 
-  /** Makinede bu tank var mı: seviye sensörü ya da rezistans kodu kayıtta geçiyorsa */
+  /** Makinede bu tank var mı: seviye sensörü, rezistans ya da sıcaklık sensörü kodu kayıtta geçiyorsa */
   function tankInMachine(n, codes) {
     const own = [];
     for (let k = 3 * n - 2; k <= 3 * n; k += 1) own.push(`LS${pad(k)}`);
     for (let k = 5 * n - 4; k <= 5 * n; k += 1) own.push(`R${pad(k)}`);
+    own.push(`TC${pad(n)}`);
     return own.some((c) => codes.has(c));
   }
 
@@ -324,7 +342,7 @@
       if (group.kind === 'cell') ['GE01', 'SW18', 'SS01'].forEach((c) => groupCodes.add(c));
       else {
         const c = codesFor(Sym.get(group.symbol).tankNo);
-        [c.pump, c.fill, c.low, c.high, ...c.heaters].forEach((x) => groupCodes.add(x));
+        [c.pump, c.fill, c.low, c.high, c.temp, ...c.heaters].forEach((x) => groupCodes.add(x));
       }
     }
     const order = (code) => {

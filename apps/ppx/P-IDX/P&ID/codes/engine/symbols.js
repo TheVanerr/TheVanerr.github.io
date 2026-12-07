@@ -475,8 +475,8 @@
   def('h.resistance', 'heat', ['Rezistans', 'Electric Heater', 'Heizwiderstand'], {
     body: R(-11, -3.5, 22, 7, `rx="1" ${WHITE}`) + P('M-9 0L-7.5 -2.2L-4.5 2.2L-1.5 -2.2L1.5 2.2L4.5 -2.2L7.5 2.2L9 0'),
     box: [-11, -3.5, 11, 3.5],
-    // U: tank tabanındaki rezistansa sinyal yukarıdan iner
-    ports: [...lr(11), { id: 'U', x: 0, y: -3.5, dir: 'U' }]
+    // U: tank tabanındaki rezistansa sinyal yukarıdan iner; D: sıcaklık sensörünün hattı alttan girer
+    ports: [...lr(11), { id: 'U', x: 0, y: -3.5, dir: 'U' }, { id: 'D', x: 0, y: 3.5, dir: 'D' }]
   });
   def('h.burner', 'heat', ['Brülör', 'Burner', 'Brenner'], {
     body: R(-7, -5, 14, 10, `rx="1" ${WHITE}`) +
