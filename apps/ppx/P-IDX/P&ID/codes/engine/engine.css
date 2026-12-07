@@ -398,6 +398,30 @@ textarea.field-input { resize: vertical; min-height: 64px; }
 .sym-tile.used span::after { content: ' ✓'; }
 
 /* Kodlar */
+/* Makine şablonları (sol panel, Makineler sekmesi) */
+.tpl-list { display: flex; flex-direction: column; gap: 4px; }
+.tpl-group, .tpl-machine { display: flex; justify-content: flex-start; align-items: baseline; gap: 6px; width: 100%; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; color: var(--text); padding: 7px 9px; cursor: pointer; font: inherit; }
+.tpl-group:hover, .tpl-machine:hover { background: var(--panel-3); }
+.tpl-group strong { font-size: 13px; }
+.tpl-group span { color: var(--muted); font-size: 11px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-group em { font-style: normal; color: var(--muted); font-size: 11px; }
+.tpl-caret { width: 10px; color: var(--muted); }
+.tpl-machine { flex-direction: column; gap: 2px; margin-left: 14px; width: calc(100% - 14px); border-left: 3px solid var(--line); }
+.tpl-machine.active { border-left-color: var(--dolfin); background: var(--dolfin-soft); }
+.tpl-machine strong { font-size: 12px; }
+.tpl-machine span { color: var(--muted); font-size: 11px; }
+.tpl-detail { margin-left: 14px; display: flex; flex-direction: column; gap: 6px; padding: 6px 2px 10px 6px; }
+.tpl-head { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.tpl-head span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--dolfin); }
+.tpl-std { margin: 0; padding-left: 16px; font-size: 11.5px; line-height: 1.45; }
+.tpl-opt { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; cursor: pointer; }
+.tpl-opt input { margin-top: 2px; }
+.tpl-opt span { display: flex; flex-direction: column; gap: 2px; }
+.tpl-opt small { color: var(--muted); font-size: 11px; }
+.tpl-detail .btn { align-self: flex-start; }
+.tpl-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tpl-note { font-size: 11.5px; line-height: 1.45; padding: 7px 9px; border-radius: 4px; border-left: 3px solid var(--dolfin); background: var(--dolfin-soft); }
+.tpl-note em { font-style: normal; font-weight: 600; }
 .machine-bar { display: flex; flex-direction: column; gap: 7px; background: var(--panel-2); border-left: 3px solid var(--dolfin); border-radius: 4px; padding: 8px 9px; flex-shrink: 0; }
 .mb-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .mb-text strong { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

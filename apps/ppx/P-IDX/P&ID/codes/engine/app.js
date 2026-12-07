@@ -684,6 +684,25 @@ const PidApp = (() => {
     toast(`Taslak (${res.size}): ${parts.join(', ') || 'eklenecek bir şey yok'}.${skipped}`);
   }
 
+  /**
+   * Hazır makine şablonunu çizer (sol paneldeki Makineler sekmesi).
+   * mode 'replace': açık sayfa (şablonla çizilmiş) yerinde yeniden çizilir, kodları korunur; 'new': yeni sayfaya;
+   * 'auto': açık ya da ilk sayfa boşsa oraya, değilse yeni sayfaya.
+   */
+  function applyTemplate(id, opts, mode) {
+    const editor = state.editor;
+    const res = PidTemplates.apply(editor.drawing, id, { opts, lang: editor.project.dil || 'tr', sheetIndex: editor.sheetIndex, mode });
+    editor.setSheet(res.sheetIndex);
+    editor.commit();
+    renderSheets();
+    editor.fit();
+    PidPanels.renderCodes();
+    PidPanels.markPlacing();
+    const { machine } = PidTemplates.find(id);
+    const skipped = res.skippedTags.length ? ` Çizimde zaten olduğu için kodsuz bırakıldı: ${res.skippedTags.join(', ')}.` : '';
+    toast(`${machine.name} ${res.replaced ? 'yeniden çizildi' : 'çizildi'} (${res.size}, ${res.sheetIndex + 1}. sayfa)${res.optional.length ? `, opsiyon: ${res.optional.join(', ')}` : ''}. Geri Al ile geri alınır.${skipped}`);
+  }
+
   /** Çizimdeki kodlardan etiket listesi: ML/MAKİNE ETİKETLEME.xlsx ile aynı düzen, belge dilinde */
   async function exportLabels() {
     await flushSave();
@@ -1127,6 +1146,7 @@ const PidApp = (() => {
       },
       onSheets() {
         renderSheets();
+        PidPanels.renderTemplates();
         PidReport.schedule();
       },
       onZoom(k) {
@@ -1337,6 +1357,7 @@ const PidApp = (() => {
     moveSelectionToSheet,
     logoUri: (rel) => state.logos[rel] || null,
     createDraft,
+    applyTemplate,
     setCoverDesign,
     exportSvg,
     projectForMachine,

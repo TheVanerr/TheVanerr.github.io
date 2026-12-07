@@ -96,6 +96,97 @@ const PidPanels = (() => {
     list.addEventListener('dragend', () => app.editor.cancelPlacing());
   }
 
+  /* ─── Makine şablonları ───────────────────────────────── */
+
+  const templateState = { open: new Set(), machine: null, opts: {}, sheetId: null };
+
+  /** Açık sayfa şablonla çizildiyse kaydı: { id, opsiyonlar } ve şablonun makinesi */
+  function sheetTemplate() {
+    const sheet = app && app.editor ? app.editor.sheet : null;
+    const rec = sheet && sheet.sablon;
+    const found = rec && PidTemplates.find(rec.id);
+    return found ? { sheet, rec, found } : { sheet, rec: null, found: null };
+  }
+
+  function renderTemplates() {
+    const list = $('templateList');
+    if (!list || typeof PidTemplates === 'undefined') return;
+    const { sheet, rec, found } = sheetTemplate();
+    // Sayfa değişince o sayfanın şablonu ve opsiyonları seçili gelir (her sayfa için bir kez)
+    if (sheet && sheet.id !== templateState.sheetId) {
+      templateState.sheetId = sheet.id;
+      if (found) {
+        templateState.machine = rec.id;
+        templateState.opts = {};
+        for (const id of rec.opsiyonlar || []) templateState.opts[id] = true;
+        templateState.open.add(found.group.id);
+      }
+    }
+    const html = [];
+    if (found) html.push(`<div class="tpl-note">Bu sayfa <strong>${esc(found.machine.name)}</strong> şablonuyla çizildi. Opsiyonları değiştirip <em>Bu sayfayı yeniden çiz</em> derseniz sayfa baştan çizilir (elle eklenenler silinir), kodlar aynı kalır.</div>`);
+    for (const group of PidTemplates.GROUPS) {
+      const open = templateState.open.has(group.id);
+      html.push(`<button type="button" class="tpl-group${open ? ' open' : ''}" data-group="${esc(group.id)}">
+        <span class="tpl-caret">${open ? '▾' : '▸'}</span><strong>${esc(group.name)}</strong><span>${esc(group.detail || '')}</span><em>${group.machines.length}</em></button>`);
+      if (!open) continue;
+      for (const m of group.machines) {
+        const active = templateState.machine === m.id;
+        html.push(`<button type="button" class="tpl-machine${active ? ' active' : ''}" data-machine="${esc(m.id)}"><strong>${esc(m.name)}</strong><span>${esc(m.summary || '')}</span></button>`);
+        if (!active) continue;
+        html.push(`<div class="tpl-detail">
+          <div class="tpl-head">Standart</div>
+          <ul class="tpl-std">${m.standard.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
+          ${m.options.length ? `<div class="tpl-head">Opsiyonlar <span>(kırmızı çizilir)</span></div>
+          ${m.options.map((op) => `<label class="tpl-opt" title="${esc(op.detail || '')}"><input type="checkbox" data-opt="${esc(op.id)}"${templateState.opts[op.id] ? ' checked' : ''}><span><strong>${esc(op.name)}</strong>${op.detail ? `<small>${esc(op.detail)}${op.tek ? ' Aynı türden yalnız biri seçilir.' : ''}</small>` : ''}</span></label>`).join('')}` : ''}
+          <div class="tpl-actions">${found
+            ? `<button type="button" class="btn btn-sm btn-primary" data-draw="replace" title="Bu sayfadaki her şey silinir ve şablon seçili opsiyonlarla yeniden çizilir; kodlar aynı kalır. Geri Al ile geri alınır.">Bu sayfayı yeniden çiz</button>
+            <button type="button" class="btn btn-sm" data-draw="new" title="Bu sayfaya dokunmadan yeni sayfaya çizer">Yeni sayfaya çiz</button>`
+            : `<button type="button" class="btn btn-sm btn-primary" data-draw="auto" title="Açık sayfa ya da ilk sayfa boşsa oraya, değilse yeni sayfaya çizer">Çiz (${esc(m.size || 'A3')})</button>`}</div>
+        </div>`);
+      }
+    }
+    list.innerHTML = html.join('') || '<div class="file-empty">Şablon yok</div>';
+  }
+
+  function bindTemplates() {
+    const list = $('templateList');
+    if (!list) return;
+    list.addEventListener('click', (e) => {
+      const group = e.target.closest('.tpl-group');
+      if (group) {
+        const id = group.dataset.group;
+        if (templateState.open.has(id)) templateState.open.delete(id);
+        else templateState.open.add(id);
+        renderTemplates();
+        return;
+      }
+      const machine = e.target.closest('.tpl-machine');
+      if (machine) {
+        const id = machine.dataset.machine;
+        if (templateState.machine !== id) templateState.opts = {};
+        templateState.machine = templateState.machine === id ? null : id;
+        renderTemplates();
+        return;
+      }
+      const draw = e.target.closest('[data-draw]');
+      if (draw && templateState.machine) {
+        app.applyTemplate(templateState.machine, Object.assign({}, templateState.opts), draw.dataset.draw);
+      }
+    });
+    list.addEventListener('change', (e) => {
+      const box = e.target.closest('input[data-opt]');
+      if (!box) return;
+      templateState.opts[box.dataset.opt] = box.checked;
+      // Aynı "tek" grubundaki opsiyonlardan yalnız biri seçili kalır (fan tipi / blower tipi gibi)
+      const found = templateState.machine && PidTemplates.find(templateState.machine);
+      const option = found && found.machine.options.find((op) => op.id === box.dataset.opt);
+      if (box.checked && option && option.tek) {
+        for (const op of found.machine.options) if (op.tek === option.tek && op.id !== option.id) templateState.opts[op.id] = false;
+        renderTemplates();
+      }
+    });
+  }
+
   /* ─── Kod listesi ─────────────────────────────────────── */
 
   function renderSeriesOptions() {
@@ -481,6 +572,8 @@ const PidPanels = (() => {
     }
     // ISA dairesi (ZSO, ZSC) ile önerilen silindir gövdeli sensör aynı şeydir; geçiş önerilmez
     const canSwap = suggestion && suggestion.symbol !== item.symbol && suggestion.symbol !== def.altOf && item.tag && entry;
+    // Kod listesinde karşılığı olmayan bileşene ad verilebilir (fırça pompası gibi); tank / hücre adı Ad alanındadır
+    const ownName = !entry && !def.container && def.tag !== 'none' && def.cat !== 'pipe' && def.cat !== 'shape';
 
     $('inspector').innerHTML = `
       <div class="insp-head">
@@ -497,6 +590,8 @@ const PidPanels = (() => {
       ${def.isInstrument ? inp('fFunc', 'ISA harfi', item.func || '', 'placeholder="LSL, ZSO, PT, TE…"') : ''}
       ${def.drainTypes ? sel('fDrainType', 'Tahliye türü', [['', 'Seçilmedi (yazı yok)'], ...PidSymbols.DRAIN_TYPES.map((t) => [t.id, t.name])], item.drainType || '') : ''}
       ${inp('fNote', def.container ? 'Ad' : def.tag === 'none' || def.cat === 'pipe' ? 'Etiket' : 'Not', item.note || '', def.drainTypes ? 'placeholder="Boşsa tahliye türü yazılır"' : '')}
+      ${ownName ? `${inp('fAd', `Bileşen adı (${(app.editor.project.dil || 'tr').toUpperCase()})`, PidSymbols.itemName(item, app.editor.project.dil || 'tr'), `placeholder="${esc(def.name.tr)}"`)}
+        <div class="field-help">Kod listesinde olmayan bileşen bu adla çizime ve listelere yazılır; her belge dilinde ayrı girilir.</div>` : ''}
       ${def.labelText ? `${sel('fLabelPos', 'Yazı konumu', PidSymbols.LABEL_POSITIONS.map((p) => [p.id, p.name]), item.labelPos || 'below')}
         <div class="field-help">Yazı belge dilinde çıkar (TR / EN / DE). Sürükleyerek de ince ayar yapılabilir.</div>` : ''}
       <div class="field"><label for="fSymbol">Sembol</label><select id="fSymbol" class="field-input">${symbolOptions()}</select></div>
@@ -549,6 +644,13 @@ const PidPanels = (() => {
     });
     onField('fFunc', 'change', (el) => app.editor.updateItem(item, { func: el.value.trim().toUpperCase() }));
     onField('fNote', 'change', (el) => app.editor.updateItem(item, { note: el.value }));
+    onField('fAd', 'change', (el) => {
+      const lang = app.editor.project.dil || 'tr';
+      const ad = typeof item.ad === 'object' && item.ad ? Object.assign({}, item.ad) : (item.ad ? { tr: item.ad } : {});
+      if (el.value.trim()) ad[lang] = el.value.trim();
+      else delete ad[lang];
+      app.editor.updateItem(item, { ad: Object.keys(ad).length ? ad : null });
+    });
     // Yeni yer seçilince elle sürüklenmiş konum sıfırlanır: yazı tam seçilen yere gelir
     onField('fDrainType', 'change', (el) => app.editor.updateItem(item, { drainType: el.value || null }));
     onField('fLabelPos', 'change', (el) => {
@@ -937,6 +1039,7 @@ const PidPanels = (() => {
       document.getElementById(`tab-${b.dataset.tab}`).classList.toggle('hidden', !active);
     });
     if (tab === 'files') renderFiles();
+    if (tab === 'templates') renderTemplates();
     if (tab === 'codes') renderCodes();
     if (tab === 'checks') renderChecks();
   }
@@ -964,6 +1067,7 @@ const PidPanels = (() => {
     bindSymbols();
     bindCodes();
     bindFiles();
+    bindTemplates();
     bindTabs();
     renderSymbols();
     renderLayers();
@@ -980,6 +1084,7 @@ const PidPanels = (() => {
     renderChecks,
     renderInspector,
     renderFiles,
+    renderTemplates,
     markPlacing,
     focusField,
     selectTab

@@ -460,6 +460,23 @@
     box: [-12, -5, 12, 7.5],
     ports: [{ id: 'U', x: 0, y: -5, dir: 'U' }, { id: 'L', x: -12, y: -1.25, dir: 'L' }, { id: 'R', x: 12, y: -1.25, dir: 'R' }]
   });
+  /* Elle yıkama: operatörün elinde tuttuğu uçlar. Besleme üstten (U) ya da yandan (L) girer.
+     Fırça suyu basınçsız akıtır (damlalar), tabanca sıvıyı ya da havayı püskürtür (koni). */
+  def('e.brush', 'equip', ['Yıkama Fırçası', 'Washing Brush', 'Waschbürste'], {
+    keywords: 'el fırça elde yıkama manual brush Handbürste',
+    body: R(-1.5, -8, 3, 7.5, `rx="0.6" ${WHITE}`) + R(-5.5, -0.5, 11, 3, `rx="0.6" ${WHITE}`) +
+      P('M-4.5 2.5V5M-2.7 2.5V5M-0.9 2.5V5M0.9 2.5V5M2.7 2.5V5M4.5 2.5V5', THIN) +
+      P('M-3.6 6.2V7.4M0 6.2V7.4M3.6 6.2V7.4', DASH),
+    box: [-5.5, -8, 5.5, 7.4],
+    ports: [{ id: 'U', x: 0, y: -8, dir: 'U' }, { id: 'L', x: -5.5, y: 1, dir: 'L' }]
+  });
+  def('e.gun', 'equip', ['Yıkama Tabancası', 'Spray Gun', 'Spritzpistole'], {
+    keywords: 'el tabanca yüksek basınç hava tabancası lance hand gun Handpistole',
+    body: R(-5, -4, 12.5, 3, `rx="0.6" ${WHITE}`) + P('M-4.6 -1L-6 6H-2.2L-1.4 -1', WHITE) + P('M0.4 -1Q1.4 1.6 -0.4 2.6') +
+      P('M7.5 -3.4H9.5V-1.6H7.5') + P('M9.5 -2.5L14 -5.5M9.5 -2.5L14.5 -2.5M9.5 -2.5L14 0.5', DASH),
+    box: [-6, -5.5, 14.5, 6],
+    ports: [{ id: 'D', x: -4.1, y: 6, dir: 'D' }, { id: 'L', x: -5, y: -2.5, dir: 'L' }]
+  });
   def('e.skimmer', 'equip', ['Yağ Sıyırıcı', 'Oil Skimmer', 'Ölabscheider'], {
     body: R(-8, -5, 16, 10, `rx="1" ${WHITE}`) + C(3, 0, 3) + P('M3 0L5.1 -2.1', THIN) + P('M-6 -2.5H-1M-6 0H-1M-6 2.5H-1', THIN),
     box: [-8, -5, 8, 5],
@@ -676,11 +693,17 @@
     return [{ x: 0, y: 0, t: func || tag, s: 3.1, b: true }];
   };
   const instrument = { texts: bubbleText, box: [-6.5, -6.5, 6.5, 6.5], ports: port4(6.5), tag: 'inside-symbol', isInstrument: true };
+  // Ortasından çizgi geçen (pano) balonunda kodsuz da olsa işlev harfi çizginin üstüne yazılır
+  const panelText = (it) => {
+    const texts = bubbleText(it);
+    if (texts.length === 1 && it.func) texts[0].y = -1.7;
+    return texts;
+  };
 
   def('i.field', 'inst', ['Saha Enstrümanı', 'Field Instrument', 'Feldinstrument'],
     Object.assign({ body: C(0, 0, 6.5, WHITE) }, instrument));
   def('i.panel', 'inst', ['Pano Enstrümanı', 'Panel Instrument', 'Schaltschrankinstrument'],
-    Object.assign({ body: C(0, 0, 6.5, WHITE) + P('M-6.5 0H6.5') }, instrument));
+    Object.assign({ body: C(0, 0, 6.5, WHITE) + P('M-6.5 0H6.5') }, instrument, { texts: panelText }));
   def('i.hmi', 'inst', ['HMI / Ekran', 'HMI / Shared Display', 'HMI / Anzeige'],
     Object.assign({ body: R(-6.5, -6.5, 13, 13, WHITE) + C(0, 0, 6.5) }, instrument));
   def('i.plc', 'inst', ['PLC Fonksiyonu', 'PLC Function', 'SPS-Funktion'],
@@ -824,6 +847,7 @@
   // B: basma başlığı olan pano düğmesi
   typed('i.button', ['Buton (Start / Stop / Reset)', 'Push Button', 'Taster'], 'HS', {
     body: PANEL + P('M0 -6.5V-8.2') + P('M-3 -8.2H3', 'stroke-width="0.9"'),
+    texts: panelText,
     box: [-6.5, -8.6, 6.5, 6.5],
     ports: [
       { id: 'L', x: -6.5, y: 0, dir: 'L' },
@@ -837,6 +861,44 @@
     body: C(0, 0, 5.5, WHITE) + P('M-3.9 -3.9L-5.6 -5.6M3.9 -3.9L5.6 -5.6M-3.9 3.9L-5.6 5.6M3.9 3.9L5.6 5.6M0 -5.5V-7.4M0 5.5V7.4M-5.5 0H-7.4M5.5 0H7.4', THIN),
     box: [-7.4, -7.4, 7.4, 7.4],
     ports: port4(7.4)
+  });
+
+  /* Operatör komutları: pano üstündeki seçici buton (1-0, 1-0-2), yerdeki ayak pedalı ve zaman saati.
+     Mantıkta sensör değil komuttur: bağlandıkları ekipmanı çalıştırır. Seçiciden çıkan hattın etiketi
+     ("1", "2") seçicinin konumudur; bağlantı mantığında "1 konumundayken … devrededir" diye yazılır. */
+  const knobPorts = (top) => [
+    { id: 'L', x: -6.5, y: 0, dir: 'L' },
+    { id: 'R', x: 6.5, y: 0, dir: 'R' },
+    { id: 'U', x: 0, y: top, dir: 'U' },
+    { id: 'D', x: 0, y: 6.5, dir: 'D' }
+  ];
+  typed('i.selector', ['Seçici Buton', 'Selector Switch', 'Wahlschalter'], 'HS', {
+    keywords: 'selektör seçici komütatör 1-0-2 1-0 anahtar mod',
+    body: PANEL + P('M0 -6.5V-7.4') + C(0, -9.2, 1.8, WHITE) + P('M0 -9.2L1.3 -10.5', THIN),
+    texts: panelText,
+    box: [-6.5, -11, 6.5, 6.5],
+    ports: knobPorts(-11),
+    logic: { role: 'sensor', kind: 'operator', purpose: 'selector' }
+  });
+  typed('i.pedal', ['Ayak Pedalı', 'Foot Switch', 'Fußschalter'], 'HS', Object.assign(
+    onStem(12.6, P('M0 6.5V8.4') + P('M-5 12.6H5', 'stroke-width="0.5"') + P('M-4.4 11.8L4 8.6', 'stroke-width="0.7"') + C(-4.4, 11.8, 0.6, SOLID)), {
+      keywords: 'pedal ayak foot',
+      logic: { role: 'sensor', kind: 'operator', purpose: 'pedal' }
+    }));
+  typed('i.timer', ['Zaman Saati', 'Time Switch', 'Zeitschaltuhr'], 'KS', {
+    keywords: 'zaman saati saat timer programlı haftalık gerçek zaman rtc',
+    body: PANEL + P('M0 -6.5V-7.2') + C(0, -9.8, 2.6, WHITE) + P('M0 -9.8V-11.6M0 -9.8H1.5', THIN),
+    texts: panelText,
+    box: [-6.5, -12.4, 6.5, 6.5],
+    ports: knobPorts(-12.4),
+    logic: { role: 'sensor', kind: 'timer', purpose: 'timer' }
+  });
+  // Pano içindeki zaman rölesi (ISA KY): operatöre açık değil, çizgisi kesik; bağlı ekipmanı ayarlanan süre çalıştırır
+  typed('i.timeRelay', ['Zaman Rölesi', 'Time Relay', 'Zeitrelais'], 'KY', {
+    keywords: 'zaman rölesi gecikme süre timer relay pano içi Zeitrelais',
+    body: C(0, 0, 6.5, WHITE) + P('M-6.5 0H6.5', 'stroke-dasharray="1.2 0.8"'),
+    texts: panelText,
+    logic: { role: 'sensor', kind: 'timer', sub: 'relay', purpose: 'timeRelay' }
   });
 
   /* ─── Elektrik ve koruma (IEC 60617) ──────────────────── */
@@ -977,6 +1039,7 @@
     ['ULTRASONİK TANK', 'ULTRASONIC TANK', 'ULTRASCHALLTANK'],
     ['TOPLAMA HAZNESİ', 'COLLECTION SUMP', 'SAMMELBEHÄLTER'],
     ['YIKAMA HÜCRESİ', 'WASHING CELL', 'WASCHZELLE'],
+    ['ELDE YIKAMA KABİNİ', 'MANUAL WASHING CABIN', 'HANDWASCHKABINE'],
     ['KURUTMA HÜCRESİ', 'DRYING CELL', 'TROCKENZELLE'],
     ['VAKUM HÜCRESİ', 'VACUUM CELL', 'VAKUUMZELLE'],
     ['TÜNEL HÜCRE', 'TUNNEL CELL', 'TUNNELZELLE'],
@@ -989,6 +1052,14 @@
   ];
   const LANG_INDEX = { tr: 0, en: 1, de: 2 };
   const PAGE_WORD = ['SAYFA', 'SHEET', 'BLATT'];
+
+  /** Kod listesinde karşılığı olmayan bileşenin adı (item.ad): {tr, en, de} ya da düz yazı. Belge dilinde döner. */
+  function itemName(item, lang) {
+    const ad = item && item.ad;
+    if (!ad) return '';
+    if (typeof ad === 'object') return String(ad[lang] || ad.tr || '').trim();
+    return String(localNote(ad, lang) || '').trim();
+  }
 
   /** "1. PROSES TANKI" → "1. PROCESS TANK"; tanınmayan yazı aynen döner */
   function localNote(text, lang) {
@@ -1205,6 +1276,7 @@
     suggest,
     normalize,
     localNote,
+    itemName,
     boxOf,
     resolveBody,
     resolveTexts,

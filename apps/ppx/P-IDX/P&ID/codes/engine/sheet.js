@@ -303,7 +303,9 @@
     const def = Sym.get(source.symbol);
     if (!def) return '';
     // Varsayılan adlar (PROSES TANKI, DRENAJ...) belge dilinde yazılır
-    const note = source.note ? Sym.localNote(source.note, ctx.lang) : source.note;
+    // Notu olmayan, kod listesinde karşılığı olmayan bileşenin adı (item.ad) not yerine yazılır
+    const ownName = !source.note && source.ad && (def.tag === 'below' || def.isInstrument) ? Sym.itemName(source, ctx.lang) : '';
+    const note = source.note ? Sym.localNote(source.note, ctx.lang) : ownName || source.note;
     const item = note === source.note ? source : Object.assign({}, source, { note });
     const k = item.scale && item.scale !== 1 && !def.resizable ? item.scale : 1;
     const transform = `translate(${n(item.x)} ${n(item.y)}) rotate(${item.rot || 0})${k !== 1 ? ` scale(${k})` : ''}${item.flip ? ' scale(-1 1)' : ''}`;
@@ -415,7 +417,8 @@
     const rows = legendRows(sheet, lang);
     const rowH = 4.7;
     const colW = 54;
-    const maxRows = 17;
+    // Sütundaki en çok satır; şablon kalabalık sayfada lejantı alçak tutmak için daha az verebilir
+    const maxRows = item.maxRows || 17;
     const headH = 6;
     const footH = 8.4;
     const columns = Math.max(1, Math.ceil(rows.length / maxRows));

@@ -4,6 +4,6 @@
   "private": true,
   "description": "P&IDX: tarayıcıda çalışan P&ID çizim programı. Başlatmak için index.html dosyasını açın.",
   "scripts": {
-    "test": "node --test \"P&ID/codes/engine/test/engine.test.js\" \"P&ID/codes/engine/test/host.test.js\" \"P&ID/codes/engine/test/logic.test.js\" \"P&ID/codes/engine/test/pdf.test.js\""
+    "test": "node --test \"P&ID/codes/engine/test/engine.test.js\" \"P&ID/codes/engine/test/host.test.js\" \"P&ID/codes/engine/test/logic.test.js\" \"P&ID/codes/engine/test/pdf.test.js\" \"P&ID/codes/engine/test/templates.test.js\""
   }
 }

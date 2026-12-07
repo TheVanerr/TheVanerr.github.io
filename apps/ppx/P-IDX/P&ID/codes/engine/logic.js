@@ -54,7 +54,11 @@
         open: (cond, list) => `${cond} ${list} açılır.`,
         close: (cond, list) => `${cond} ${list} kapanır.`,
         control: (s, list) => `${s} sinyali ${list} kontrolünde kullanılır.`,
-        feedback: (s, list) => `${s}, ${list} konumunu bildirir.`
+        feedback: (s, list) => `${s}, ${list} konumunu bildirir.`,
+        command: (s, list) => `${s} ile ${list} çalıştırılır.`,
+        select: (s, list, pos) => `${s} ${pos} konumundayken ${list} devrededir.`,
+        schedule: (s, list) => `${s} programına göre ${list} açılıp kapanır.`,
+        delay: (s, list) => `${s} ile ${list} panoda ayarlanan süre boyunca çalıştırılır.`
       },
       dryRun: {
         pump: 'pompanın kuru çalışması',
@@ -113,7 +117,7 @@
         display: (s, loc) => `${s} değeri ${loc} üzerinde gösterilir.`
       },
       flow: {
-        medium: { process: 'proses sıvısı', utility: 'su', duct: 'hava', air: 'basınçlı hava' },
+        medium: { process: 'proses sıvısı', utility: 'su', duct: 'hava', air: 'basınçlı hava', oil: 'yağ' },
         sentence: (drivers, opens, medium, src, dst) => {
           const parts = [];
           if (drivers) parts.push(`${drivers} çalışınca`);
@@ -186,7 +190,13 @@
         drainWater: 'Kullanılmış suyu sistemden tahliye eder.',
         drainSteam: 'Buharı ve buğuyu sistemden dışarı atar.',
         drainOil: 'Ayrılan yağı sistemden tahliye eder.',
-        offpage: 'Hattın başka sayfada devam ettiğini gösterir.'
+        offpage: 'Hattın başka sayfada devam ettiğini gösterir.',
+        brush: 'Suyu fırçadan basınçsız akıtır; parça elle fırçalanarak yıkanır.',
+        gun: 'Operatörün elle yönlendirdiği tabancayla sıvıyı veya havayı parçaya püskürtür.',
+        selector: 'Operatörün çalışma konumunu seçmesini sağlar.',
+        pedal: 'Operatör ayağıyla bastıkça seçili ekipmanı çalıştırır.',
+        timer: 'Ayarlanan programa göre bağlı ekipmanı açıp kapatır.',
+        timeRelay: 'Bağlı ekipmanı panoda ayarlanan süre boyunca çalıştırır.'
       }
     },
     en: {
@@ -232,7 +242,11 @@
         open: (cond, list) => `${cond}, ${list} will open.`,
         close: (cond, list) => `${cond}, ${list} will close.`,
         control: (s, list) => `The signal from ${s} is used to control ${list}.`,
-        feedback: (s, list) => `${s} reports the position of ${list}.`
+        feedback: (s, list) => `${s} reports the position of ${list}.`,
+        command: (s, list) => `${s} starts ${list}.`,
+        select: (s, list, pos) => `${s} in position ${pos} enables ${list}.`,
+        schedule: (s, list) => `${s} switches ${list} on and off according to its program.`,
+        delay: (s, list) => `${s} runs ${list} for the time set in the control panel.`
       },
       dryRun: {
         pump: 'the pump running dry',
@@ -291,7 +305,7 @@
         display: (s, loc) => `The value of ${s} is shown on ${loc}.`
       },
       flow: {
-        medium: { process: 'process liquid', utility: 'water', duct: 'air', air: 'compressed air' },
+        medium: { process: 'process liquid', utility: 'water', duct: 'air', air: 'compressed air', oil: 'oil' },
         sentence: (drivers, opens, medium, src, dst) => {
           const parts = [];
           if (drivers) parts.push(`${drivers} runs`);
@@ -364,7 +378,13 @@
         drainWater: 'Discharges the used water from the system.',
         drainSteam: 'Discharges steam and vapour from the system.',
         drainOil: 'Discharges the separated oil from the system.',
-        offpage: 'Shows that the line continues on another sheet.'
+        offpage: 'Shows that the line continues on another sheet.',
+        brush: 'Lets water flow unpressurised from the brush; the part is washed by hand brushing.',
+        gun: 'Sprays liquid or air onto the part with a gun guided by the operator.',
+        selector: 'Lets the operator select the operating position.',
+        pedal: 'Runs the selected equipment while the operator presses it with the foot.',
+        timer: 'Switches the connected equipment on and off according to the set program.',
+        timeRelay: 'Runs the connected equipment for the time set in the control panel.'
       }
     },
     de: {
@@ -410,7 +430,11 @@
         open: (cond, list, plural) => `${cond}, ${plural ? 'öffnen' : 'öffnet'} ${list}.`,
         close: (cond, list, plural) => `${cond}, ${plural ? 'schließen' : 'schließt'} ${list}.`,
         control: (s, list) => `Das Signal von ${s} dient zur Steuerung von ${list}.`,
-        feedback: (s, list) => `${s} meldet die Position von ${list}.`
+        feedback: (s, list) => `${s} meldet die Position von ${list}.`,
+        command: (s, list) => `${s} schaltet ${list} ein.`,
+        select: (s, list, pos) => `${s} in Stellung ${pos} gibt ${list} frei.`,
+        schedule: (s, list) => `${s} schaltet ${list} nach Programm ein und aus.`,
+        delay: (s, list) => `${s} lässt ${list} für die im Schaltschrank eingestellte Zeit laufen.`
       },
       dryRun: {
         pump: 'den Trockenlauf der Pumpe',
@@ -469,7 +493,7 @@
         display: (s, loc) => `Der Wert von ${s} wird auf ${loc} angezeigt.`
       },
       flow: {
-        medium: { process: 'Prozessflüssigkeit', utility: 'Wasser', duct: 'Luft', air: 'Druckluft' },
+        medium: { process: 'Prozessflüssigkeit', utility: 'Wasser', duct: 'Luft', air: 'Druckluft', oil: 'Öl' },
         sentence: (drivers, opens, medium, src, dst, plural) => {
           const parts = [];
           if (drivers) parts.push(`${drivers} ${plural ? 'laufen' : 'läuft'}`);
@@ -543,7 +567,13 @@
         drainWater: 'Leitet das gebrauchte Wasser aus dem System ab.',
         drainSteam: 'Leitet Dampf und Schwaden aus dem System ab.',
         drainOil: 'Leitet das abgeschiedene Öl aus dem System ab.',
-        offpage: 'Zeigt, dass die Leitung auf einem anderen Blatt weitergeht.'
+        offpage: 'Zeigt, dass die Leitung auf einem anderen Blatt weitergeht.',
+        brush: 'Lässt das Wasser drucklos aus der Bürste fließen; das Teil wird von Hand gebürstet.',
+        gun: 'Sprüht Flüssigkeit oder Luft mit einer vom Bediener geführten Pistole auf das Teil.',
+        selector: 'Ermöglicht dem Bediener die Wahl der Betriebsstellung.',
+        pedal: 'Schaltet die gewählte Ausrüstung ein, solange der Bediener mit dem Fuß drückt.',
+        timer: 'Schaltet die angeschlossene Ausrüstung nach dem eingestellten Programm ein und aus.',
+        timeRelay: 'Lässt die angeschlossene Ausrüstung für die im Schaltschrank eingestellte Zeit laufen.'
       }
     }
   };
@@ -555,6 +585,7 @@
     'v.gate': 'manualValve', 'v.ball': 'manualValve', 'v.butterfly': 'manualValve', 'v.globe': 'manualValve', 'v.threeway': 'manualValve',
     'v.check': 'check', 'v.safety': 'safetyValve', 'v.regulator': 'regulator',
     'e.filter': 'filter', 'e.strainer': 'strainer', 'p.dosatron': 'dosatron', 'e.nozzle': 'nozzle', 'e.spray': 'spray', 'e.airKnife': 'airKnife', 'e.hx': 'hx',
+    'e.brush': 'brush', 'e.gun': 'gun',
     'n.frl': 'frl', 'n.silencer': 'silencer',
     'l.reducer': 'fitting', 'l.flange': 'fitting', 'l.drain': 'terminalOut', 'l.vent': 'terminalOut',
     'l.inlet': 'terminalIn', 'l.outlet': 'terminalOut', 'l.offpage': 'offpage'
@@ -690,6 +721,8 @@
       case 'overload': return rule('stop', 'overload', 'overload');
       case 'electric': return rule('stop', 'electric', 'electric');
       case 'encoder': return rule('feedback');
+      case 'operator': case 'button': return rule('command');
+      case 'timer': return rule(sensor.sub === 'relay' ? 'delay' : 'schedule');
       default: return rule('control');
     }
   }
@@ -735,7 +768,8 @@
   /* Açıklamalar sekmesinde düzenlenebilen cümle kalıpları. {ad} yerine çizimden gelen değer yazılır. */
   const PATTERN_GROUPS = [
     { id: 'conditions', args: () => ['yer'] },
-    { id: 'effects', args: (key) => (key === 'control' || key === 'feedback' ? ['sensor', 'ekipman'] : ['kosul', 'ekipman']) },
+    { id: 'effects', args: (key) => (key === 'select' ? ['sensor', 'ekipman', 'konum']
+      : ['control', 'feedback', 'command', 'schedule', 'delay'].includes(key) ? ['sensor', 'ekipman'] : ['kosul', 'ekipman']) },
     { id: 'reasons', args: () => [] },
     { id: 'functions', args: () => [] },
     { id: 'monitor', args: () => ['sensor', 'yer'] },
@@ -819,7 +853,7 @@
         const katalogAdi = entry ? (lang === 'tr' ? entry.name : entry[lang] || entry.name) : '';
         const name = entry
           ? (iec ? iec.ad(tag, katalogAdi) : katalogAdi)
-          : (usesNote && (def.labelText ? def.labelText(item, lang) : Sym.localNote(item.note, lang))) || defName;
+          : (usesNote && (def.labelText ? def.labelText(item, lang) : Sym.localNote(item.note, lang))) || Sym.itemName(item, lang) || defName;
         const kutuKod = !tag && iec && def.container ? iec.kutu(item.symbol, def.tankNo) : '';
         const shown = tag ? (iec ? iec.goster(tag) : tag) : '';
         nodes.set(item.id, Object.assign({
@@ -968,13 +1002,17 @@
     /* Sensörün izlediği yer ve etkilediği ekipman */
     const usedSignal = new Set();
 
+    /** Seçiciden çıkan hattın etiketi seçicinin konumudur ("1", "2"); yalnız seçici ve pedal için okunur */
+    const label = (edge) => String(edge.entry.line.label || '').trim();
+
     function trace(sensor) {
       const targets = new Map();
       const locations = [];
       const taps = [];
       const displays = [];
       const visited = new Set([sensor.id]);
-      const stack = [{ node: sensor, via: [], afterLogic: false, direct: true }];
+      const stack = [{ node: sensor, via: [], afterLogic: false, direct: true, label: '' }];
+      const commands = sensor.kind === 'operator' || sensor.kind === 'timer';
       while (stack.length) {
         const cur = stack.pop();
         for (const edge of cur.node.adj) {
@@ -988,24 +1026,26 @@
             case 'junction': {
               const process = other.adj.filter((x) => !x.entry.signal && x.entry.line.kind !== 'mech');
               if (process.length && cur.direct) taps.push(process[0].entry);
-              stack.push({ node: other, via: cur.via, afterLogic: cur.afterLogic, direct: cur.direct });
+              stack.push({ node: other, via: cur.via, afterLogic: cur.afterLogic, direct: cur.direct, label: cur.label || label(edge) });
               break;
             }
             case 'logic':
-              stack.push({ node: other, via: cur.via.concat(other), afterLogic: true, direct: false });
+              // Seçicinin konumu (hattın etiketi) interlocktan geçince de kalır
+              stack.push({ node: other, via: cur.via.concat(other), afterLogic: true, direct: false, label: cur.label || label(edge) });
               break;
             case 'sensor':
-              stack.push({ node: other, via: cur.via, afterLogic: false, direct: false });
+              stack.push({ node: other, via: cur.via, afterLogic: false, direct: false, label: '' });
               break;
             case 'actuator':
-              targets.set(other.id, { node: other, via: cur.via });
+              targets.set(other.id, { node: other, via: cur.via, pos: cur.label || label(edge) });
               break;
             case 'container':
             case 'passive':
               if (cur.direct) locations.push(other);
               break;
             case 'display':
-              displays.push(other);
+              if (commands && other.kind === 'lamp') targets.set(other.id, { node: other, via: cur.via, pos: cur.label || label(edge) });
+              else displays.push(other);
               break;
             default:
               break;
@@ -1035,9 +1075,11 @@
       const tankPlace = place ? place.short : null;
       const groups = new Map();
 
-      for (const { node: target, via } of traced.targets) {
-        const r = ruleFor(sensor, target, purposeOfValve);
-        const key = `${r.effect}|${r.cond || ''}|${r.fn || ''}|${r.reason || ''}`;
+      for (const { node: target, via, pos } of traced.targets) {
+        let r = ruleFor(sensor, target, purposeOfValve);
+        if (r.effect === 'command' && pos && sensor.purpose === 'selector') r = Object.assign({}, r, { effect: 'select', pos });
+        // Standart sensörün opsiyon ekipmanı ayrı cümle olur: standart koruma opsiyon gibi işaretlenmez
+        const key = `${r.effect}|${r.cond || ''}|${r.fn || ''}|${r.reason || ''}|${r.pos || ''}|${!sensor.optional && target.optional ? 'o' : ''}`;
         if (!groups.has(key)) groups.set(key, Object.assign({}, r, { targets: [], via: [] }));
         const group = groups.get(key);
         group.targets.push(target);
@@ -1080,6 +1122,12 @@
         } else if (group.effect === 'feedback') {
           text = t.effects.feedback(sensor.label, list);
           type = 'feedback';
+        } else if (group.effect === 'command' || group.effect === 'schedule' || group.effect === 'delay') {
+          text = t.effects[group.effect](sensor.label, list);
+          type = 'control';
+        } else if (group.effect === 'select') {
+          text = t.effects.select(sensor.label, list, group.pos);
+          type = 'control';
         } else {
           const cond = t.conditions[group.cond](tankPlace);
           text = t.effects[group.effect](cond, list, plural);
@@ -1107,11 +1155,12 @@
           itemId: sensor.id
         });
         if (group.fn) {
-          if (!fnSentences.has(group.fn)) fnSentences.set(group.fn, { texts: [], targets: [], optional: false });
+          if (!fnSentences.has(group.fn)) fnSentences.set(group.fn, { texts: [], targets: [], optional: true });
           const bucket = fnSentences.get(group.fn);
           bucket.texts.push(text);
           bucket.targets.push(...group.targets);
-          bucket.optional = bucket.optional || optional;
+          // Güvenlik satırı ancak bütün parçaları opsiyonsa opsiyondur
+          bucket.optional = bucket.optional && optional;
         }
       }
 
@@ -1246,7 +1295,8 @@
       const manual = pick((n) => n.kind === 'manualValve');
       const heats = pick((n) => n.kind === 'heater' || n.kind === 'hx');
       const doses = pick((n) => n.kind === 'dosatron');
-      const medium = t.flow.medium[chain.kind] || t.flow.medium.process;
+      // Yağ tahliyesine giden hatta akan yağdır
+      const medium = dst.purpose === 'drainOil' ? t.flow.medium.oil : t.flow.medium[chain.kind] || t.flow.medium.process;
       const driverList = listJoin(drivers.map((n) => n.label), t);
       let text = t.flow.sentence(driverList, listJoin(opens, t), medium, src.short, dst.short, drivers.length > 1);
       if (filters.length) text += ` ${t.flow.filter(listJoin(filters, t))}`;
@@ -1397,7 +1447,8 @@
       const langDesc = node.entry && node.entry.desc ? node.entry.desc[lang] : '';
       const katalogMetni = langDesc || (lang === 'tr' && node.entry ? node.entry.description : '');
       // Açıklamada geçen tank adı da tanıtımdaki sırayla (ortak/iec81346.js > ad)
-      const purpose = (katalogMetni && typeof PpxIec !== 'undefined' ? PpxIec.ad(node.tag, katalogMetni) : katalogMetni) || t.purposes[node.purpose] || '';
+      const ozelGorev = node.item.gorev ? (typeof node.item.gorev === 'object' ? node.item.gorev[lang] || node.item.gorev.tr : node.item.gorev) : '';
+      const purpose = (katalogMetni && typeof PpxIec !== 'undefined' ? PpxIec.ad(node.tag, katalogMetni) : katalogMetni) || ozelGorev || t.purposes[node.purpose] || '';
       if (!componentMap.has(key)) {
         componentMap.set(key, {
           tag: node.tag,

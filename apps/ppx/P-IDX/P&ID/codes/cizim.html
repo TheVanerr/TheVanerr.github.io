@@ -225,12 +225,16 @@
     <aside class="left-panel">
       <nav class="panel-tabs" data-panel="left">
         <button type="button" class="panel-tab active" data-tab="symbols">Semboller</button>
+        <button type="button" class="panel-tab" data-tab="templates" title="Standart makinelerin hazır P&amp;ID şablonları">Makineler</button>
         <button type="button" class="panel-tab" data-tab="codes">Kodlar</button>
         <button type="button" class="panel-tab" data-tab="files">Dosyalar</button>
       </nav>
       <section class="panel-body" id="tab-symbols">
         <input type="search" id="symbolSearch" class="search" placeholder="Sembol ara…">
         <div id="symbolList" class="symbol-list"></div>
+      </section>
+      <section class="panel-body hidden" id="tab-templates">
+        <div id="templateList" class="tpl-list"></div>
       </section>
       <section class="panel-body hidden" id="tab-codes">
         <div id="machineBar" class="machine-bar hidden"></div>
@@ -308,6 +312,7 @@
   <script src="engine/revisions.js"></script>
   <script src="engine/revlog.js"></script>
   <script src="engine/presets.js"></script>
+  <script src="engine/templates.js"></script>
   <script src="engine/sheet.js"></script>
   <script src="engine/checks.js"></script>
   <script src="engine/logic.js"></script>
