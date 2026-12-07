@@ -481,8 +481,9 @@
       return `<tr><td><span class="chip">${esc(k)}</span></td><td>${T(p.ad)}</td><td class="num">${fmt(p.x - ox)}</td><td class="num">${fmt(p.y - oy)}</td>` +
         `<td class="num">${fmt(p.z - oz)}</td><td>${T(p.detay)}</td></tr>`;
     }).join('');
+    // değeri boş satır (ör. bilinmeyen boş ağırlık) paftada çıkmaz (LAYOUT-KURALLARI §6), detay kartlarındaki gibi
     const dimRows = [row(t3('Boy (L) × En (W) × Yükseklik (H)', 'Length (L) × Width (W) × Height (H)', 'Länge (L) × Breite (B) × Höhe (H)'), `<b>${fmt(L)} × ${fmt(W)} × ${fmt(H)} mm</b>`)]
-      .concat((G.olcu_satirlari || []).map((d) => row(T(d.ad), isObj(d.deger) ? T(d.deger) : esc(str(d.deger))))).join('');
+      .concat((G.olcu_satirlari || []).filter((d) => has(d.deger)).map((d) => row(T(d.ad), isObj(d.deger) ? T(d.deger) : esc(str(d.deger))))).join('');
     const notes = [].concat(E.notlar || [], G.notlar || []).filter(has).map((n) => `<li>${T(n)}</li>`).join('');
 
     const sec = (sid, title, body) => {

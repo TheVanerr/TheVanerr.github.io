@@ -132,6 +132,8 @@ Veri JSON'daki `geometri` bloğu görünüm koordinatlarında yazılır: `origin
   görünümde, zeminin altında; L ölçüsü bu durumda görünümün üstüne geçer). `geometri.on_yazi`: üst görünümdeki ön taraf
   yazısı (boşsa "OPERATÖR / YÜKLEME TARAFI"; konveyörlü makinede yükleme uçtadır). `diger.yag_ayirici`: "Hava · su ·
   egzoz · tahliye" tablosunda yağ ayırıcı satırı (bağlantı harfleri S1 emiş, S2 dönüş).
+- `geometri.olcu_satirlari`: "Ölçüler" tablosunun ana ölçülerden sonraki satırları (ör. toplam ölçü, boş ağırlık); değeri boş
+  satır paftada çıkmaz (Eksikler gösterir).
 - `geometri.arka_baslik`: arka görünüm başlığı (boşsa "Arka görünüm (servis tarafı)"). `makine.tam_ad` ve
   `makine.musteri` düz metin ya da üç dilli sözlük olabilir.
 - Uygulama görünümleri yeniden üretirken cfg'deki ek görünümleri (rear, detay_*) korur.
