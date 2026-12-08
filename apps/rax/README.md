@@ -4,7 +4,7 @@ Makine risk değerlendirme raporları (EN ISO 12100, EN ISO 13849-1/-2, EN 60204
 
 ## Açmak
 
-DOCX içinde **R&AX**'i açın (<https://thevanerr.github.io/docx/#rax>). Program `TheVanerr/docx` deposunda (`apps/rax/`); bilgisayardan açmak için `app\index.html` dosyasını Chrome / Edge ile açın.
+DOCX içinde **R&AX**'i açın (<https://thevanerr.github.io/docx/#rax>). Program `TheVanerr/TheVanerr.github.io` deposunda (`apps/rax/`; DOCX'in kod deposu); bilgisayardan açmak için `app\index.html` dosyasını Chrome / Edge ile açın.
 
 ## Veritabanı: ortak veri deposu `docx-veri`, `rax/` klasörü
 

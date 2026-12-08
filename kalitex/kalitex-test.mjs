@@ -1,6 +1,6 @@
 /* KaliteX uygulamalarının yayın öncesi denemesi (tarayıcısız): node kalitex/kalitex-test.mjs
-   Aynalar iş akışı (.github/workflows/aynalar.yml) her KaliteX aynasını göndermeden önce çalıştırır; yerelde de
-   göndermeden önce çalıştırılır. Denenenler: sw.js'teki önbellek sürümü sayfadaki sürümle aynı (her yayında ikisi
+   Yayın iş akışı (.github/workflows/yayin.yml) siteyi kurmadan önce çalıştırır; yerelde de göndermeden önce
+   çalıştırılır. Denenenler: sw.js'teki önbellek sürümü sayfadaki sürümle aynı (her yayında ikisi
    birlikte artırılır); sw.js'in önbelleğe aldığı ve manifest'teki yerel dosyalar var ve yayına giriyor (yoksa
    telefondaki uygulama güncellenemez); sayfa içi betikler ve sw.js sözdizimi hatasız; manifest.json geçerli;
    yayınlanan dosyalarda gizli Supabase anahtarı yok (sayfalardaki sb_publishable_ anahtarı herkese açıktır, RLS korur). */
@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { ayarlar, haricMi } from '../araclar/ayna.mjs';
+import { SITELER, yayindaMi } from '../araclar/siteler.mjs';
 
 const KOK = path.dirname(fileURLToPath(import.meta.url));
 const UYGULAMALAR = [
@@ -22,15 +22,15 @@ const UYGULAMALAR = [
 ];
 const METIN = /\.(html|js|mjs|json|webmanifest|css|yml|yaml|sql|md|py|txt|svg)$/i;
 
-/** Uygulamanın yayına (aynaya) giren dosyaları: klasördeki dosyalar − aynalar.json'daki "haric" */
+/** Uygulamanın yayına giren dosyaları: klasördeki dosyalar − siteler.mjs'teki "haric" − nokta / alt çizgiyle başlayanlar */
 function yayinDosyalari(klasor) {
-  const ayna = ayarlar().find((a) => a.kaynak === `kalitex/${klasor}`);
-  assert.ok(ayna, `aynalar.json'da kalitex/${klasor} yok`);
+  const site = SITELER.find((a) => a.kaynak === `kalitex/${klasor}`);
+  assert.ok(site, `araclar/siteler.mjs'te kalitex/${klasor} yok`);
   const kok = path.join(KOK, klasor);
   return fs.readdirSync(kok, { recursive: true, withFileTypes: true })
     .filter((d) => d.isFile())
     .map((d) => path.relative(kok, path.join(d.parentPath ?? d.path, d.name)).split(path.sep).join('/'))
-    .filter((y) => !haricMi(y, ayna.haric))
+    .filter((y) => yayindaMi(site, y))
     .sort();
 }
 

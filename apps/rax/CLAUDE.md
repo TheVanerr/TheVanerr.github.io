@@ -11,7 +11,7 @@ Dolfin (CNK Elektronik Makine San. A.Ş.) endüstriyel parça yıkama makineleri
 
 | Depo | İçerik | Yerel |
 |---|---|---|
-| `TheVanerr/docx` (herkese açık) | program: `apps/rax/` (uygulama `app/`, araçlar `app/araclar/`) — müşteri verisi eklenmez | DOCX deposunun kopyası |
+| `TheVanerr/TheVanerr.github.io` (herkese açık; eski adı `docx`) | program: `apps/rax/` (uygulama `app/`, araçlar `app/araclar/`) — müşteri verisi eklenmez | DOCX deposunun kopyası |
 | `TheVanerr/docx-veri` (gizli, ortak veri deposu) | **veritabanı**: `rax/projects/`, `rax/models/`, `rax/lvd/` (deponun öbür klasörleri başka uygulamaların; dokunma) | `docx`'in yanında `docx-veri` kopyası |
 
 Eski `TheVanerr/riskanalizix-veri` (veri) 30.11.2026'da geçmişiyle `docx-veri/rax/`'a taşındı ve arşivde (salt okunur); eski `TheVanerr/R-AX` kod deposu da kullanılmıyor. Uygulama eski depo ayarını kendiliğinden `docx-veri` + `klasor: rax`'a çevirir (`app/js/store.js` > `TASINMA`); DOCX kabuğunun ortak anahtarı (`docx_github`) varsa anahtar sormaz. Test: `node --test test/github.test.js`.

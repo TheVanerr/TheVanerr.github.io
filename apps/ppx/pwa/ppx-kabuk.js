@@ -1,7 +1,8 @@
 /* P&PX kabuğu. Sitede yalnız giriş ekranı ve bu dosya durur; program kodu sitede yoktur.
-   Erişim anahtarı girilince önce özel veri deposuna erişimi denetlenir, sonra program kendi deposunun ana dalından
-   (sitenin yayınlandığı depo, main) indirilir, bu cihazın tarayıcısında saklanır (Cache Storage) ve hizmet çalışanı
-   (sw.js) onu app/ altından sunar. Main'e her push yeni sürümdür; sonraki açılışta yalnız değişen dosyalar iner.
+   Erişim anahtarı girilince önce özel veri deposuna erişimi denetlenir, sonra program deposunun ana dalından indirilir
+   (giriş ekranında yazılı kaynak: sitenin deposundaki apps/ppx klasörü, main), bu cihazın tarayıcısında saklanır
+   (Cache Storage) ve hizmet çalışanı (sw.js) onu app/ altından sunar. Klasördeki her değişiklik yeni sürümdür; sonraki
+   açılışta yalnız değişen dosyalar iner, deponun başka yerine yapılan push programı yeniden indirtmez.
    Anahtar yoksa, geçersizse ya da veri deposuna erişimi kalmadıysa program cihazdan silinir: site boş bir giriş ekranıdır.
    Sayfa da hizmet çalışanı da bu dosyayı kullanır; Node testleri aynı kodu çalıştırır. */
 
@@ -210,6 +211,8 @@
       // Dal ve son commit'i (ağaç, tarih, ileti) tek yanıtta: yeni sürümde commit ayrıca sorulmaz
       branch: (name) => get(`/branches/${name}`),
       tree: (sha) => get(`/git/trees/${sha}?recursive=1`),
+      // Tek düzey: programın klasörüne inerken (bütün depo listelenmez)
+      dir: (sha) => get(`/git/trees/${sha}`),
       blob: async (sha) => base64ToBytes((await get(`/git/blobs/${sha}`)).content)
     };
   }
@@ -220,20 +223,42 @@
     return /^[\w.-]+\/[\w.-]+$/.test(clean) ? clean : null;
   }
 
-  /** Programın deposu: sayfada yazılıysa o ("kullanici/depo" ya da "kullanici/depo@dal"),
-      yazılı değilse GitHub Pages adresinden: kullanici.github.io/depo/ → kullanici/depo, ana dal main */
+  /** Programın deposu: sayfada yazılıysa o, yazılı değilse GitHub Pages adresinden: kullanici.github.io/depo/ → kullanici/depo.
+      Yazım: "kullanici/depo", "kullanici/depo@dal" ya da "kullanici/depo@dal:klasör" (program deponun o klasöründe).
+      Depo yazılmazsa (":klasör", "@dal:klasör") sitenin kendi deposu: kullanici.github.io → kullanici/kullanici.github.io;
+      böylece sitede depo sahibinin adı geçmez. Ana dal main. */
   function programSource(scope, declared) {
-    const text = String(declared || '').trim();
-    if (text) {
-      const [repoText, branch] = text.split('@');
-      const repo = normalizeRepo(repoText);
-      return repo ? { repo, branch: branch || DEFAULT_BRANCH } : null;
-    }
     const url = new URL(scope);
     const m = url.hostname.match(/^([^.]+)\.github\.io$/i);
+    const text = String(declared || '').trim().replace(/^https?:\/\/github\.com\//i, '');
+    if (text) {
+      const parts = text.match(/^([^@:]*)(?:@([^:]*))?(?::(.*))?$/);
+      if (!parts) return null;
+      const repo = parts[1] ? normalizeRepo(parts[1]) : m ? `${m[1]}/${m[1]}.github.io` : null;
+      if (!repo) return null;
+      const dir = String(parts[3] || '').replace(/^\/+|\/+$/g, '');
+      return Object.assign({ repo, branch: parts[2] || DEFAULT_BRANCH }, dir ? { path: dir } : {});
+    }
     if (!m) return null;
     const first = url.pathname.split('/').filter(Boolean)[0];
     return { repo: `${m[1]}/${first || `${m[1]}.github.io`}`, branch: DEFAULT_BRANCH };
+  }
+
+  /** Aynı program kaynağı mı (depo adı büyük-küçük harf ayırmaz) */
+  function sameSource(a, b) {
+    return !!a && !!b && String(a.repo).toLowerCase() === String(b.repo).toLowerCase()
+      && (a.branch || DEFAULT_BRANCH) === (b.branch || DEFAULT_BRANCH) && (a.path || '') === (b.path || '');
+  }
+
+  /** Klasörün ağacı: kökten tek düzey okunarak inilir */
+  async function folderTree(gh, rootSha, dir) {
+    let sha = rootSha;
+    for (const name of dir.split('/')) {
+      const entry = (await gh.dir(sha)).tree.find((e) => e.type === 'tree' && e.path === name);
+      if (!entry) throw new Error(`${gh.repo} deposunda ${dir} klasörü yok; P&PX programı orada değil.`);
+      sha = entry.sha;
+    }
+    return sha;
   }
 
   /* ─── Kabuk ─────────────────────────────────────────────── */
@@ -293,10 +318,11 @@
       saveSettings(repo ? { repo } : {});
     }
 
-    /** Yalnız değişen dosyalar indirilir; bitmeden eski program yerinde kalır, yarım indirme kullanılmaz */
-    async function install(gh, source, head, installed, onProgress) {
+    /** Yalnız değişen dosyalar indirilir; bitmeden eski program yerinde kalır, yarım indirme kullanılmaz.
+        root: programın ağacı (kaynak klasörlüyse o klasörün ağacı) */
+    async function install(gh, source, head, root, installed, onProgress) {
       const { sha, commit } = head;
-      const tree = await gh.tree(commit.tree.sha);
+      const tree = await gh.tree(root);
       if (tree.truncated) throw new Error('Program bir seferde okunamayacak kadar büyük');
       const files = tree.tree.filter((e) => e.type === 'blob' && isProgramFile(e.path));
       if (!files.some((f) => f.path === 'index.html')) throw new Error(`${gh.repo} deposunda index.html yok; bu depo P&PX programı değil.`);
@@ -345,6 +371,7 @@
       const state = {
         cache: name,
         sha,
+        tree: root,
         at: commit.committer && commit.committer.date,
         message: String(commit.message || '').split('\n')[0],
         files: Object.fromEntries(files.map((f) => [f.path, f.sha])),
@@ -405,17 +432,23 @@
       }
 
       let head;
+      let root;
       try {
         head = (await code.branch(program.branch)).commit;
+        root = program.path ? await folderTree(code, head.commit.tree.sha, program.path) : head.commit.tree.sha;
       } catch (e) {
         if (e.locked) return lock(e.message);
         if (e.notFound) return fallback(`Program deposuna (${program.repo}) erişilemiyor. Depo özelse erişim anahtarına bu depo da eklenmeli.`);
         return fallback(`${e.message} Bu cihazdaki program açılıyor.`, e.offline);
       }
 
-      if (installed && installed.sha === head.sha) return { state: 'ready', program: installed };
+      // Değişiklik yok: aynı kaynak ve aynı sürüm. Klasörlü kaynakta sürüm klasörün ağacıdır (deponun başka yerine
+      // gelen commit programı değiştirmez). Kaynak değiştiyse (eski P-PX deposu) yeniden kurulur; aynı dosyalar inmez.
+      const same = installed && sameSource(installed.source, program)
+        && (program.path ? installed.tree === root : installed.sha === head.sha);
+      if (same) return { state: 'ready', program: installed };
       try {
-        const fresh = await install(code, program, head, installed, onProgress);
+        const fresh = await install(code, program, head, root, installed, onProgress);
         return { state: 'ready', program: fresh, updated: !!installed };
       } catch (e) {
         if (e.locked) return lock(e.message);
@@ -492,6 +525,7 @@
     readState,
     normalizeRepo,
     programSource,
+    sameSource,
     isProgramFile,
     gitBlobSha,
     mimeOf,

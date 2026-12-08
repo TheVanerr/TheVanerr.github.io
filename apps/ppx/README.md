@@ -27,7 +27,7 @@ Program klasörü olmadan her bilgisayardan kullanmak için `https://thevanerr.g
 Sitede program yoktur, yalnız giriş ekranı vardır:
 
 - Siteyi açan, anahtar olmadan yalnız depo ve anahtar soran boş bir ekran görür. Program, kod listesi ve veriler sitede bulunmaz.
-- Anahtar girilince önce veri deposuna erişimi denetlenir, sonra program bu deponun `main` dalından tarayıcıya iner ve orada saklanır. Projeler, makine kayıtları, testler, araçlar ve belgeler inmez. İlk açılış birkaç saniye sürer.
+- Anahtar girilince önce veri deposuna erişimi denetlenir, sonra program kod deposunun (`TheVanerr/TheVanerr.github.io`) `main` dalındaki `apps/ppx` klasöründen tarayıcıya iner ve orada saklanır. Projeler, makine kayıtları, testler, araçlar ve belgeler inmez. İlk açılış birkaç saniye sürer.
 - Sonraki açılışlar ağı beklemez, program ve veri cihazdan açılır. Anahtar ve yeni sürüm her açılışta ve pencereye dönünce arka planda denetlenir. Yeni sürüm ana ekranda kendiliğinden açılır. Ana ekranda çalışan sürüm yazar (`Program sürümü: …`); **Güncellemeleri denetle** beklemeden bakar, denetim başarısız olursa nedeni orada görünür.
 - Anahtar geçersizleşirse (süresi doldu, silindi, veri deposu erişimi kaldırıldı) bu anlaşılınca program cihazdan silinir, giriş ekranına dönülür. Gönderilmemiş kayıtlar silinmez; yeni anahtarla girince gider.
 - Ana ekrandaki **Çıkış yap** önce depoyla eşitler, sonra bu cihazdaki programı, anahtarı ve veri kopyasını siler. Ortak bilgisayarda işiniz bitince kullanın.
@@ -37,13 +37,13 @@ Sitede program yoktur, yalnız giriş ekranı vardır:
 
 ### Yayınlama
 
-`main`'e her push yayındır: açık uygulamada yalnız değişen dosyalar arkada iner. Sayfa açıldığından beri hiçbir şeye tıklanmadıysa ya da yazılmadıysa sayfa kendiliğinden yenilenir; yani programın içindeyken de bir kez yenilemek yeni sürümü getirir. Çizime başlanmışsa sayfa yenilenmez, çizim yarıda kalmasın diye sağ altta **Programın yeni sürümü hazır · Yenile** görünür. Push'tan önce `npm test` çalıştırın.
+`main`'e her push yayındır: `apps/ppx` değiştiyse açık uygulamada yalnız değişen dosyalar arkada iner (deponun başka yerindeki değişiklik programı yeniden indirtmez). Sayfa açıldığından beri hiçbir şeye tıklanmadıysa ya da yazılmadıysa sayfa kendiliğinden yenilenir; yani programın içindeyken de bir kez yenilemek yeni sürümü getirir. Çizime başlanmışsa sayfa yenilenmez, çizim yarıda kalmasın diye sağ altta **Programın yeni sürümü hazır · Yenile** görünür. Push'tan önce `npm test` çalıştırın.
 
-Giriş ekranı (`pwa/` klasörü) `pwa/` değişince GitHub Actions ile yeniden yayınlanır (`.github/workflows/pages.yml`). Sitede yalnız bu klasör durur.
+Giriş ekranı (`pwa/` klasörü) sitenin `P-PX/` klasöründedir: deponun yayın iş akışı (kökteki `.github/workflows/yayin.yml`, liste `araclar/siteler.mjs`) her push'ta testlerden sonra yeniden yayınlar. Sitede P&PX'ten yalnız bu klasör durur. Tam yenilemede (Ctrl+Shift+R) program sayfası sitede bulunamaz; onu sitenin kökündeki `404.html` (`araclar/site-kok/`, `pwa/404.html` ile aynı kural) yeniden açar. Programın yeri giriş ekranındaki `ppx-program` bilgisindedir (`:apps/ppx`; biçim `kullanici/depo[@dal][:klasör]`, depo yazılmazsa sitenin kendi deposu). 08.12.2026'ya kadar giriş ekranı ve program ayrı `TheVanerr/P-PX` deposundaydı; o depodan kurulmuş cihazlar bir iki açılışta yeni yere kendiliğinden geçer (yeni giriş ekranı arkada iner; aynı program dosyaları yeniden inmez).
 
-İlk kurulum bir kez yapılır: deponun **Settings → Pages → Build and deployment → Source** ayarında **GitHub Actions** seçin. "Deploy from a branch" seçmeyin; o seçenek deponun tamamını siteye koyar. Yanlışlıkla seçilirse program sayfaları açılmaz, giriş ekranına yönlenir, ancak dosyalar sitede görünür olur.
+Deponun **Settings → Pages → Build and deployment → Source** ayarı **GitHub Actions**'tır. "Deploy from a branch" seçilmez; o seçenek deponun tamamını siteye koyar.
 
-Program deposu herkese açık olduğu için anahtarın ayrıca izni gerekmez. Depo yeniden özel yapılırsa GitHub Pages ücretli plan ister ve erişim anahtarına bu depo da eklenmelidir.
+Kod deposu herkese açık olduğu için anahtarın ayrıca izni gerekmez. Depo özel yapılırsa GitHub Pages ücretli plan ister ve erişim anahtarına bu depo da eklenmelidir.
 
 Gerçek tarayıcıda deneme (Edge ya da Chrome görünmez açılır, internete bir şey gitmez): `npm run test:tarayici`.
 

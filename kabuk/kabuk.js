@@ -44,9 +44,9 @@
 
   const tamAdres = (yol) => new URL(yol, location.href).href;
 
-  /* GitHub Pages'te (github.io) web adresi ayrı olan uygulama oradan açılır: P&PX'in web sürümü kendi sitesindedir
-     (giriş ekranı programı kendi deposunun kökünden indirir; program sayfası github.io'da doğrudan açılmaz, bkz.
-     apps/ppx/ortak/ppx-boot.js). Bilgisayarda (dosyadan) ve başka sunucularda depodaki kopya açılır. */
+  /* GitHub Pages'te (github.io) web adresi ayrı olan uygulama oradan açılır: P&PX'in web sürümü aynı sitede kendi
+     adresindedir (/P-PX/: giriş ekranı, programı bu deponun apps/ppx klasöründen indirir; program sayfası github.io'da
+     doğrudan açılmaz, bkz. apps/ppx/ortak/ppx-boot.js). Bilgisayarda (dosyadan) ve başka sunucularda depodaki kopya açılır. */
   const GITHUB_PAGES = /\.github\.io$/i.test(location.hostname);
   const adresi = (u) => (GITHUB_PAGES && u.web) || u.yol;
 

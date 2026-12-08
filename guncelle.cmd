@@ -1,8 +1,9 @@
 @echo off
-rem DOCX guncelle: kodu (bu klasor, KaliteX dahil) ve veriyi (yandaki docx-veri) GitHub'dan tek seferde ceker.
-rem docx-veri yoksa indirir. Yerel isler korunur: gonderilmemis commit'ler yeni gelenlerin ustune alinir, kaydedilmemis
-rem degisiklikler bekletilip geri konur, git'e eklenmemis dosyalara dokunulmaz. Cakisma olursa o klasor durur ve ne
-rem yapilacagi yazilir; hicbir sey silinmez. Pencere sonda bekler; beklemeden calistirmak icin: guncelle.cmd /bekleme
+rem DOCX guncelle: kodu (bu klasor: DOCX, KaliteX, PPX; GitHub'da TheVanerr.github.io) ve veriyi (yandaki docx-veri,
+rem KaliteX arsivi dahil) GitHub'dan tek seferde ceker. docx-veri yoksa indirir. Yerel isler korunur: gonderilmemis
+rem commit'ler yeni gelenlerin ustune alinir, kaydedilmemis degisiklikler bekletilip geri konur, git'e eklenmemis
+rem dosyalara dokunulmaz. Cakisma olursa o klasor durur ve ne yapilacagi yazilir; hicbir sey silinmez. Pencere sonda
+rem bekler; beklemeden calistirmak icin: guncelle.cmd /bekleme
 rem Not: parantezli bloklarin icinde degisken yazdirilmaz (klasor adindaki parantez blogu bozar).
 chcp 65001 >nul
 title DOCX guncelle
@@ -18,9 +19,17 @@ echo Git bulunamadi: https://git-scm.com/download/win adresinden kurup tekrar de
 goto son
 :git_var
 
-call :cek "%KOD%" "docx: kod ve KaliteX"
+rem Kod deposunun adi 08.12.2026'da docx'ten TheVanerr.github.io'ya degisti: eski adres GitHub'da yonlendirilir, yenisi yazilir
+set "ADRES="
+for /f "delims=" %%u in ('git -C "%KOD%" remote get-url origin 2^>nul') do set "ADRES=%%u"
+set "YENI="
+if defined ADRES if /i "%ADRES:~-9%"=="/docx.git" set "YENI=%ADRES:~0,-9%/TheVanerr.github.io.git"
+if defined ADRES if /i "%ADRES:~-5%"=="/docx" set "YENI=%ADRES:~0,-5%/TheVanerr.github.io.git"
+if defined YENI git -C "%KOD%" remote set-url origin "%YENI%"
+if defined YENI echo Kod deposunun adresi yenilendi: TheVanerr.github.io
+
+call :cek "%KOD%" "docx: kod (DOCX, KaliteX, PPX)"
 if exist "%UST%\docx-veri\.git" (call :cek "%UST%\docx-veri" "docx-veri: veri") else (call :indir)
-if exist "%UST%\kalitex-arsiv\.git" call :cek "%UST%\kalitex-arsiv" "kalitex-arsiv: KaliteX arsivi"
 
 where node >nul 2>nul
 if errorlevel 1 echo Not: Node.js yok; test modu ve araclar icin gerekir: https://nodejs.org
@@ -53,11 +62,11 @@ git -C "%~1" diff --name-only --diff-filter=U
 goto :eof
 
 :indir
-rem docx-veri'nin adresi docx'inkinden: .../docx.git yerine .../docx-veri.git
+rem docx-veri'nin adresi kod deposununkinden: .../TheVanerr.github.io.git yerine .../docx-veri.git
 set "ADRES="
 for /f "delims=" %%u in ('git -C "%KOD%" remote get-url origin 2^>nul') do set "ADRES=%%u"
 set "VERI=https://github.com/TheVanerr/docx-veri.git"
-if defined ADRES if /i "%ADRES:~-9%"=="/docx.git" set "VERI=%ADRES:~0,-9%/docx-veri.git"
+if defined ADRES if /i "%ADRES:~-24%"=="/TheVanerr.github.io.git" set "VERI=%ADRES:~0,-24%/docx-veri.git"
 echo.
 echo === docx-veri yok, indiriliyor: %UST%\docx-veri
 git clone "%VERI%" "%UST%\docx-veri"

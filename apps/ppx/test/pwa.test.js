@@ -388,6 +388,74 @@ test('kabuk: programın deposu GitHub Pages adresinden anlaşılır, sayfada yaz
   assert.deepEqual(PpxKabuk.programSource('https://ben.github.io/', ''), { repo: 'ben/ben.github.io', branch: 'main' });
   assert.deepEqual(PpxKabuk.programSource('http://localhost:8080/ppx/', 'ben/P-PX@deneme'), { repo: 'ben/P-PX', branch: 'deneme' });
   assert.equal(PpxKabuk.programSource('http://localhost:8080/ppx/', ''), null);
+  // Klasörlü kaynak; depo yazılmazsa sitenin kendi deposu (sitede depo sahibinin adı geçmez)
+  assert.deepEqual(PpxKabuk.programSource('https://ben.github.io/P-PX/', ':apps/ppx'), { repo: 'ben/ben.github.io', branch: 'main', path: 'apps/ppx' });
+  assert.deepEqual(PpxKabuk.programSource('https://ben.github.io/P-PX/', '@deneme:/apps/ppx/'), { repo: 'ben/ben.github.io', branch: 'deneme', path: 'apps/ppx' });
+  assert.deepEqual(PpxKabuk.programSource('http://localhost:8080/ppx/', 'https://github.com/ben/depo.git@main:apps/ppx'), { repo: 'ben/depo', branch: 'main', path: 'apps/ppx' });
+  assert.equal(PpxKabuk.programSource('http://localhost:8080/ppx/', ':apps/ppx'), null);
+  assert.ok(PpxKabuk.sameSource({ repo: 'Ben/Ben.github.io', branch: 'main', path: 'apps/ppx' }, { repo: 'ben/ben.github.io', path: 'apps/ppx' }));
+  assert.ok(!PpxKabuk.sameSource({ repo: 'ben/P-PX', branch: 'main' }, { repo: 'ben/ben.github.io', branch: 'main', path: 'apps/ppx' }));
+  assert.ok(!PpxKabuk.sameSource(undefined, PROGRAM));
+});
+
+test('kabuk: program sitenin deposundaki klasörden iner; eski kaynaktan kurulmuş cihaz geçer, depoya başka şey gelince inmez, klasör değişince yalnız değişen iner', async () => {
+  const s = setup();
+  // Eski kaynaktan (ayrı P-PX deposu) kurulmuş cihaz
+  await s.shell.login('ben/veri', s.data.token);
+  const site = createFakeGitHub({ owner: 'ben', name: 'ben.github.io', isPrivate: false });
+  const inFolder = (files, extra) => new Map([...[...files].map(([p, b]) => [`apps/ppx/${p}`, b]),
+    ...Object.entries(extra || {}).map(([p, t]) => [p, Buffer.from(t)])]);
+  site.publish('main', inFolder(repoFiles(), { 'README.md': '# site', 'apps/bomx/index.html': '<!-- bomx -->' }));
+  const program = PpxKabuk.programSource(SCOPE, ':apps/ppx');
+  const log = [];
+  const fetchFn = (u, i) => {
+    if (!u.includes('/repos/ben/ben.github.io')) return s.data.fetchFn(u, i);
+    log.push(u.replace(/^.*\/repos\/ben\/ben\.github\.io/, '').replace(/[0-9a-f]{40}/g, '#'));
+    return site.fetchFn(u, i);
+  };
+  const shell = PpxKabuk.createShell({ scope: SCOPE, program, caches: s.caches, storage: s.storage, fetchFn });
+
+  // Kaynak değişti: yeniden kurulur, içerik aynı olduğu için hiçbir dosya inmez
+  let res = await shell.start();
+  assert.equal(res.state, 'ready', res.error);
+  assert.equal(res.updated, true);
+  assert.equal(res.program.downloaded, 0);
+  assert.equal(site.stats.blobGets, 0);
+  assert.deepEqual(res.program.source, program);
+  assert.deepEqual(Object.keys(res.program.files).sort(), [...programFiles().keys()].sort());
+  assert.equal((await serve(s.caches, `${SCOPE}app/index.html`, 'navigate')).status, 200);
+
+  // Deponun başka yerine push: program değişmedi; denetim dal ve iki tek düzey ağaçtır, bütün depo listelenmez
+  site.publish('main', inFolder(repoFiles(), { 'README.md': '# site 2', 'apps/bomx/index.html': '<!-- bomx 2 -->' }));
+  log.length = 0;
+  res = await shell.start();
+  assert.equal(res.state, 'ready');
+  assert.equal(res.updated, undefined);
+  assert.deepEqual(log, ['/branches/main', '/git/trees/#', '/git/trees/#']);
+
+  // Klasörde değişiklik: yalnız değişen dosya iner
+  const files = new Map(repoFiles());
+  files.set('ortak/yeni.js', Buffer.from('// klasörden'));
+  site.publish('main', inFolder(files, { 'README.md': '# site 2' }));
+  const blobs = site.stats.blobGets;
+  res = await shell.start();
+  assert.equal(res.updated, true);
+  assert.equal(site.stats.blobGets - blobs, 1);
+  assert.equal(res.program.downloaded, 1);
+  assert.equal((await serve(s.caches, `${SCOPE}app/ortak/yeni.js`)).status, 200);
+
+  // Uygulama içi denetim kaynağı cihazdaki kayıttan bilir
+  const app = PpxKabuk.createShell({ scope: SCOPE, caches: s.caches, storage: s.storage, fetchFn });
+  res = await app.start();
+  assert.equal(res.state, 'ready');
+  assert.equal(res.updated, undefined);
+
+  // Klasör kalkarsa cihazdaki program açılır, silinmez
+  site.publish('main', new Map([['README.md', Buffer.from('# program yok')]]));
+  res = await shell.start();
+  assert.equal(res.state, 'ready');
+  assert.match(res.warning, /apps\/ppx klasörü yok/);
+  assert.equal((await serve(s.caches, `${SCOPE}app/ortak/yeni.js`)).status, 200);
 });
 
 /* ─── Site ──────────────────────────────────────────────── */
@@ -417,13 +485,22 @@ test('site: hizmet çalışanının sakladığı her dosya var; sitede program k
   }
 });
 
-test('site: GitHub Pages yalnız pwa/ klasörünü yayınlar, main\'e push edilince', () => {
-  const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/pages.yml'), 'utf8');
+test('site: ana sitede P-PX/ adresinde yalnız pwa/ klasörü yayınlanır, main\'e push edilince; program apps/ppx\'ten iner', () => {
+  // P&PX ana kod deposunun içindedir (apps/ppx); site deponun kökündeki yayın iş akışıyla çıkar
+  const siteler = fs.readFileSync(path.join(ROOT, '../../araclar/siteler.mjs'), 'utf8');
+  assert.match(siteler, /\{ yol: 'P-PX', kaynak: 'apps\/ppx\/pwa'/);
+  const workflow = fs.readFileSync(path.join(ROOT, '../../.github/workflows/yayin.yml'), 'utf8');
   assert.match(workflow, /branches: \[main\]/);
-  assert.match(workflow, /uses: actions\/upload-pages-artifact@v\d+\s+with:\s+path: pwa\s/);
   assert.match(workflow, /uses: actions\/deploy-pages@v\d+/);
   assert.match(workflow, /pages: write/);
-  assert.doesNotMatch(workflow, /path: \.\s*$/m, 'deponun tamamı yayınlanmamalı');
+  const shell = fs.readFileSync(path.join(ROOT, 'pwa/index.html'), 'utf8');
+  assert.match(shell, /<meta name="ppx-program" content=":apps\/ppx">/);
+  assert.ok(!fs.existsSync(path.join(ROOT, '.github/workflows/pages.yml')), 'eski P-PX deposunun yayın işi kalmamalı');
+  // GitHub Pages yalnız sitenin kökündeki 404.html'i kullanır: tam yenilemede program sayfası oradan yeniden açılır
+  // (pwa/404.html ile aynı kural; gerçek tarayıcıda: npm run test:tarayici)
+  const root404 = fs.readFileSync(path.join(ROOT, '../../araclar/site-kok/404.html'), 'utf8');
+  assert.match(root404, /indexOf\('\/app\/'\)/);
+  assert.match(root404, /location\.reload\(\)/);
 });
 
 /* ─── Programın web uygulaması davranışı ────────────────── */
@@ -595,7 +672,7 @@ test('web uygulaması: açılış ağı beklemez; geçersiz anahtarda giriş ekr
   const shell = fs.readFileSync(path.join(ROOT, 'pwa/index.html'), 'utf8');
   const kabuk = fs.readFileSync(path.join(ROOT, 'pwa/ppx-kabuk.js'), 'utf8');
   // Giriş ekranı: program ve anahtar varsa hemen açar, uygulama geri gönderdiyse önce denetler
-  assert.match(shell, /if \(!recheck && shell\.hasKey\(\) && installed && installed\.source\) \{\s*location\.replace\(shell\.appUrl \+ ileri\);/);
+  assert.match(shell, /if \(!recheck && shell\.hasKey\(\) && installed && PpxKabuk\.sameSource\(installed\.source, program\)\) \{\s*location\.replace\(shell\.appUrl \+ ileri\);/);
   const recheckKey = (src) => src.match(/const RECHECK_FLAG = '([^']+)'/)[1];
   assert.equal(recheckKey(boot), recheckKey(shell));
   assert.match(boot.slice(boot.indexOf('function toShell'), boot.indexOf('function toShell') + 500), /sessionStorage\.setItem\(RECHECK_FLAG, '1'\);\s*location\.replace\(shellUrl\);/);
@@ -651,7 +728,7 @@ test('eski kayıtlı cihazda değişiklik yoksa da kayıt tamamlanır; giriş ek
   assert.equal(res.updated, undefined);
   assert.ok((await app.installed()).source);
   const shell = fs.readFileSync(path.join(ROOT, 'pwa/index.html'), 'utf8');
-  assert.match(shell, /if \(!recheck && shell\.hasKey\(\) && installed && installed\.source\) \{\s*location\.replace\(shell\.appUrl \+ ileri\);/);
+  assert.match(shell, /if \(!recheck && shell\.hasKey\(\) && installed && PpxKabuk\.sameSource\(installed\.source, program\)\) \{\s*location\.replace\(shell\.appUrl \+ ileri\);/);
 });
 
 test('doğrudan bağlantı (DOCX Makine sayfası): giriş ekranı yalnız ac ve proje değerini taşır, program o projeyi açar', () => {

@@ -1,7 +1,8 @@
 /* Web uygulamasının gerçek tarayıcıda denenmesi: Edge ya da Chrome görünmez açılır, kabuk (pwa/) bu bilgisayardan
    GitHub Pages gibi sunulur, GitHub API'si sahte depoyla karşılanır (tarayıcının geliştirici bağlantısıyla).
    Hiçbir şey internete gitmez. npm test'e dahil değildir: npm run test:tarayici
-   İki sahte depo: özel veri deposu (ben/veri) ve herkese açık program deposu (ben/P-PX, bu depodaki dosyalar).
+   İki sahte depo: özel veri deposu (ben/veri) ve herkese açık kod deposu (ben/ben.github.io; program apps/ppx
+   klasöründe, bu klasördeki dosyalar). Olmayan adreste sitenin kökündeki 404.html (araclar/site-kok/) döner.
    Denenenler: anahtarsız site boş, giriş, iki program, müşteri verisi inmez, tam yenileme, çevrimdışı açılış,
    main'e push sonrası yeni sürüm, anahtar iptali, çıkış. */
 
@@ -19,8 +20,10 @@ const { createFakeGitHub } = require('./fake-github.js');
 const ROOT = path.join(__dirname, '..');
 const PWA = path.join(ROOT, 'pwa');
 const SITE = '/P-PX/';
-const PROGRAM_REPO = 'ben/P-PX';
-// Site GitHub Pages adıyla açılır (tarayıcı bu adı bu bilgisayara yönlendirir): program deposu adresten anlaşılır
+const PROGRAM_REPO = 'ben/ben.github.io';
+const PROGRAM_DIR = 'apps/ppx/';
+const SITE_404 = path.join(ROOT, '..', '..', 'araclar', 'site-kok', '404.html');
+// Site GitHub Pages adıyla açılır (tarayıcı bu adı bu bilgisayara yönlendirir): kod deposu adresten anlaşılır (ben.github.io)
 const HOST = 'ben.github.io';
 const BROWSERS = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -39,18 +42,20 @@ function check(ok, label, detail) {
   if (!ok) failures += 1;
 }
 
-/* ─── Sahte GitHub: veri özel depoda, program bu deponun main dalında ── */
+/* ─── Sahte GitHub: veri özel depoda, program kod deposunun main dalında apps/ppx klasöründe ── */
 
-/** Program deposunun main dalı: bu depodaki bütün izlenen dosyalar (müşteri verisi ve testler dahil) */
+/** Kod deposunun main dalı: bu klasördeki bütün izlenen dosyalar apps/ppx/ altında (müşteri verisi ve testler dahil) ve
+    programla ilgisi olmayan bir dosya (sitenin geri kalanı) */
 function repoFiles(marker) {
-  const files = new Map();
+  const files = new Map([['README.md', Buffer.from('# Kod deposu\n')]]);
   for (const p of execFileSync('git', ['ls-files', '-z'], { cwd: ROOT }).toString('utf8').split('\0').filter(Boolean)) {
-    if (fs.existsSync(path.join(ROOT, p))) files.set(p, fs.readFileSync(path.join(ROOT, p)));
+    if (fs.existsSync(path.join(ROOT, p))) files.set(PROGRAM_DIR + p, fs.readFileSync(path.join(ROOT, p)));
   }
   if (marker) {
-    files.set('index.html', Buffer.from(files.get('index.html').toString('utf8').replace('<h1>P&amp;PX</h1>', `<h1>P&amp;PX <span id="surum">${marker}</span></h1>`)));
+    const home = `${PROGRAM_DIR}index.html`;
+    files.set(home, Buffer.from(files.get(home).toString('utf8').replace('<h1>P&amp;PX</h1>', `<h1>P&amp;PX <span id="surum">${marker}</span></h1>`)));
     // P&ID sayfası da sürümü taşır: programın içindeyken gelen güncelleme denenir
-    const pid = 'P-IDX/P&ID/codes/cizim.html';
+    const pid = `${PROGRAM_DIR}P-IDX/P&ID/codes/cizim.html`;
     files.set(pid, Buffer.from(files.get(pid).toString('utf8').replace('</head>', `<meta name="ppx-test-surum" content="${marker}"></head>`)));
   }
   return files;
@@ -68,10 +73,13 @@ async function seedData(hub) {
       await db.write(rel, new Uint8Array(fs.readFileSync(file)));
     }
   }
+  // Örnek P&ID projesi (genel ad; gerçek projeler gizli veri deposunda, bu depoda yok): çizim ekranı bununla denenir
+  const meta = { seriNo: '0000001', musteri: 'ORNEK', model: 'MODEL' };
+  await db.write('P&ID/projects/0000001-ORNEK-MODEL/proje.json', new Uint8Array(Buffer.from(`${JSON.stringify(meta, null, 2)}\n`)));
   for (let i = 0; i < 5 && (await db.sync()).pending; i += 1);
 }
 
-/* ─── GitHub Pages gibi sunucu: /P-PX/ altında pwa/, olmayan adreste 404.html ── */
+/* ─── GitHub Pages gibi sunucu: /P-PX/ altında pwa/, olmayan adreste sitenin kökündeki 404.html ── */
 
 function startSite() {
   let online = true;
@@ -98,7 +106,7 @@ function startSite() {
     }
     if (url.pathname.startsWith(`${SITE}app/`)) stats.appMisses += 1;
     res.writeHead(404, Object.assign(headers, { 'Content-Type': TYPES.html }));
-    res.end(fs.readFileSync(path.join(PWA, '404.html')));
+    res.end(fs.readFileSync(SITE_404));
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
     server,
@@ -162,7 +170,7 @@ function cdp(wsUrl) {
 
 async function main() {
   const hub = createFakeGitHub({ owner: 'ben', name: 'veri', token: 'gizli-anahtar' });
-  const code = createFakeGitHub({ owner: 'ben', name: 'P-PX', token: 'gizli-anahtar', isPrivate: false });
+  const code = createFakeGitHub({ owner: 'ben', name: 'ben.github.io', token: 'gizli-anahtar', isPrivate: false });
   await seedData(hub);
   code.publish('main', repoFiles());
   const site = await startSite();

@@ -6,8 +6,9 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#14161b">
-  <!-- Programın deposu ("kullanici/depo" ya da "kullanici/depo@dal"). Boşsa GitHub Pages adresinden anlaşılır. -->
-  <meta name="ppx-program" content="">
+  <!-- Programın deposu: "kullanici/depo[@dal][:klasör]". Depo yazılmazsa sitenin kendi deposu (kullanici.github.io);
+       program ana kod deposunun apps/ppx klasöründe. Boşsa GitHub Pages adresinden anlaşılır. -->
+  <meta name="ppx-program" content=":apps/ppx">
   <title>P&amp;PX</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="simge.svg" type="image/svg+xml">
@@ -180,9 +181,10 @@
         // anahtar geçersizse program orada silinir ve buraya dönülür.
         const recheck = sessionStorage.getItem(RECHECK_FLAG);
         sessionStorage.removeItem(RECHECK_FLAG);
-        // Eski giriş ekranının kurduğu programın kaydında depo yazmaz: o cihazlar bir kez tam denetimden geçer, kayıt tamamlanır
+        // Eski giriş ekranının kurduğu programın kaydında depo yazmaz, ya da program başka kaynaktan (eski P-PX deposu)
+        // kurulmuştur: o cihazlar bir kez tam denetimden geçer, program bu sayfadaki kaynağa geçer, kayıt tamamlanır
         const installed = await shell.installed();
-        if (!recheck && shell.hasKey() && installed && installed.source) {
+        if (!recheck && shell.hasKey() && installed && PpxKabuk.sameSource(installed.source, program)) {
           location.replace(shell.appUrl + ileri);
           return;
         }

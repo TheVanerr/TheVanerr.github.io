@@ -25,3 +25,6 @@ kalitex-local-key.pem
 # OS
 Thumbs.db
 .DS_Store
+
+# Eski tek seferlik test ve ölçüm betikleri (yerel yollar ve gerçek veri içerir): yalnız bu bilgisayarda, depoya girmez
+_test/araclar/

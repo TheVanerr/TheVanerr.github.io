@@ -1,0 +1,27 @@
+// DolfinX çalışma alanı: kod (docx) ve veri (yandaki docx-veri) Cursor / VS Code'da tek pencerede.
+// Açılınca "Güncelle" görevi ikisini GitHub'dan çeker (guncelle.cmd). Kendiliğinden başlamazsa: Terminal > Run Task > Güncelle.
+{
+  "folders": [
+    { "name": "docx", "path": "." },
+    { "name": "docx-veri", "path": "../docx-veri" }
+  ],
+  "settings": {
+    "git.autofetch": true
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Güncelle",
+        "detail": "docx ve docx-veri'yi GitHub'dan çeker (guncelle.cmd)",
+        "type": "process",
+        "command": "cmd.exe",
+        "args": ["/d", "/c", ".\\guncelle.cmd", "/bekleme"],
+        "options": { "cwd": "${workspaceFolder:docx}" },
+        "runOptions": { "runOn": "folderOpen" },
+        "presentation": { "reveal": "always", "panel": "dedicated", "focus": false, "clear": true },
+        "problemMatcher": []
+      }
+    ]
+  }
+}
