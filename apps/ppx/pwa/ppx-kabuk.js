@@ -327,7 +327,9 @@
       const files = tree.tree.filter((e) => e.type === 'blob' && isProgramFile(e.path));
       if (!files.some((f) => f.path === 'index.html')) throw new Error(`${gh.repo} deposunda index.html yok; bu depo P&PX programı değil.`);
 
-      const name = `${PROGRAM_CACHE}${sha}`;
+      // Aynı commit başka kaynakla kurulu olabilir (kaynak değişti): yeni önbelleğin adı ayrılır, eski okunmadan silinmez
+      const base = `${PROGRAM_CACHE}${sha}`;
+      const name = installed && installed.cache === base ? `${base}-2` : base;
       await caches.delete(name);
       const cache = await caches.open(name);
       const old = installed ? await caches.open(installed.cache) : null;

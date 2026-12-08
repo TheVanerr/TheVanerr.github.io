@@ -458,6 +458,27 @@ test('kabuk: program sitenin deposundaki klasörden iner; eski kaynaktan kurulmu
   assert.equal((await serve(s.caches, `${SCOPE}app/ortak/yeni.js`)).status, 200);
 });
 
+test('kabuk: kaynak kaydı değişip commit aynı kalırsa da dosyalar yeniden inmez, eski önbellek okunmadan silinmez', async () => {
+  const s = setup();
+  await s.shell.login('ben/veri', s.data.token);
+  const before = await s.shell.installed();
+  // Cihazdaki kayıt başka kaynak yazıyor, sürüm (commit) bugünküyle aynı
+  const durum = await s.caches.open('ppx-kabuk-durum');
+  await durum.put(`${SCOPE}__durum`, new Response(JSON.stringify(Object.assign({}, before, { source: { repo: 'ben/eski', branch: 'main' } }))));
+  const blobs = s.code.stats.blobGets;
+  let res = await s.shell.start();
+  assert.equal(res.state, 'ready', res.error);
+  assert.equal(res.updated, true);
+  assert.equal(res.program.downloaded, 0);
+  assert.equal(s.code.stats.blobGets, blobs);
+  assert.deepEqual(res.program.source, PROGRAM);
+  assert.notEqual(res.program.cache, before.cache);
+  assert.deepEqual(await programCaches(s.caches), [res.program.cache]);
+  assert.equal((await serve(s.caches, `${SCOPE}app/index.html`, 'navigate')).status, 200);
+  res = await s.shell.start();
+  assert.equal(res.updated, undefined);
+});
+
 /* ─── Site ──────────────────────────────────────────────── */
 
 test('site: hizmet çalışanının sakladığı her dosya var; sitede program kodu, depo adı ve dış betik yok', () => {

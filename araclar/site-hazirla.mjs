@@ -147,14 +147,6 @@ for (const site of SITELER) {
 aktar('araclar/site-kok', OUT, '', (y) => ['index.html', '404.html'].includes(y));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
-// ── Geçiş: depo henüz TheVanerr.github.io adını almadıysa site https://thevanerr.github.io/<depo>/ adresindedir; DOCX
-// o adreste açılmaya devam etsin diye sitenin köküne de konur. Depo yeniden adlandırılınca bu blok silinir.
-const DEPO = process.env.GITHUB_REPOSITORY || '';
-if (DEPO && !/\.github\.io$/i.test(DEPO)) {
-  fs.cpSync(DOCX, OUT, { recursive: true });
-  console.log(`Geçiş: ${DEPO} henüz kullanıcı sitesi değil; DOCX sitenin köküne de kondu.`);
-}
-
 // ── Denetim: yayında veri ya da büyük dosya olmamalı ──
 const hepsi = [];
 (function gez(d) {
