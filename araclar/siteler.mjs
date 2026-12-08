@@ -5,7 +5,8 @@
    kaynak: depodaki klasör (yalnız git'te izlenen dosyalar). haric: yalnız depoda duran geliştirme dosyaları (klasör için
    sonda '/', dosya adı kalıbı için '*'). Nokta ya da alt çizgiyle başlayan dosya ve klasörler de yayına girmez (eski
    yayın depolarındaki GitHub Pages kuralı: .github, .gitignore, _test, _serve_https.py …).
-   Kullananlar: araclar/site-hazirla.mjs (site), kalitex/kalitex-test.mjs (yayın öncesi denetim). */
+   Kullananlar: araclar/site-hazirla.mjs (site), kalitex/kalitex-test.mjs (yayın öncesi denetim), araclar/test-sunucu.mjs
+   (test modu aynı adresleri karşılar). DOCX kabuğu KaliteX'in dördünü bu adreslerden açar (kabuk/kabuk.js > web). */
 
 export const SITELER = [
   { yol: 'KaliteX', kaynak: 'kalitex/kalite', haric: ['_test/', 'TEST MODU.cmd', 'kalite-kontrol-kriterleri.json', 'supabase-form-tasima.sql', 'supabase-guvenlik-denetim.sql'] },

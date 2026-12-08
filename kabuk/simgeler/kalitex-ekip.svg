@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- KaliteX Ekip: KaliteX ile aynı kırmızı zemin ve beyaz "D" — DOLFIN; altta beyaz "EKİP" şeridi -->
+  <rect width="512" height="512" rx="90" fill="#dc2626"/>
+  <text x="256" y="300" font-family="Arial Black, Arial, sans-serif" font-size="250" font-weight="900"
+        text-anchor="middle" fill="#ffffff" letter-spacing="-8">D</text>
+  <rect x="146" y="332" width="220" height="64" rx="32" fill="#ffffff"/>
+  <text x="256" y="380" font-family="Arial Black, Arial, sans-serif" font-size="46" font-weight="900"
+        text-anchor="middle" fill="#dc2626" letter-spacing="4">EKİP</text>
+</svg>

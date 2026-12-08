@@ -6,6 +6,9 @@
    - Program: depo kökü (docx) olduğu gibi sunulur; git'in yoksaydığı dosyalar (veri/, projects/ …) ve .git sunulmaz.
      Her HTML sayfasına ilk betik olarak koruma eklenir (araclar/test-koruma.js: salt okunur, canlı yenileme).
      Dosya değişince onu kullanan çerçeve kendiliğinden yenilenir, stil yerinde değişir. Service worker kapalıdır.
+     Sitenin ayrı adresleri (araclar/siteler.mjs) de yayındaki gibi karşılanır: /KaliteX/x → kalitex/kalite/x,
+     /kalitex-ekip/x → kalitex/ekip/x … (yayına girmeyen dosya bu adreslerden sunulmaz). DOCX kabuğu KaliteX'i depodaki
+     yolundan açar; Pano, Ekip ve Görev KaliteX'in kurallarını /KaliteX/kalite.html'den okur.
    - Veri: uygulamaların GitHub API isteği (api.github.com) koruma tarafından buraya, /__test/github/ altına yönlenir ve
      bilgisayardaki docx-veri kopyasının git nesnelerinden karşılanır. Varsayılan: GitHub'daki depo (main), açılışta ve
      uygulamalar sordukça en çok dakikada bir denetlenir; yeni nesneler docx-veri'ye değil geçici klasöre iner
@@ -25,6 +28,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { SITELER, yayindaMi } from './siteler.mjs';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KORUMA = path.join(KOK, 'araclar', 'test-koruma.js');
@@ -513,6 +517,22 @@ export function korumaEkle(html) {
   return etiket + html;
 }
 
+/** Sitenin ayrı adresi (araclar/siteler.mjs) depodaki yoluna: 'KaliteX/x' → 'kalitex/kalite/x'. Adres değilse null,
+    yayına girmeyen dosyaysa ''. Büyük-küçük harf yayındaki gibi önemlidir ('kalitex/…' depodaki yoldur, dokunulmaz). */
+export function siteYolu(goreli) {
+  const site = SITELER.find((x) => goreli === x.yol || goreli.startsWith(`${x.yol}/`));
+  if (!site) return null;
+  const ic = goreli.slice(site.yol.length + 1);
+  if (ic && !yayindaMi(site, ic)) return '';
+  return `${site.kaynak}/${ic}`;
+}
+
+/** Depodaki dosyanın sitedeki ayrı adresleri (canlı yenileme: o adresten okuyan sayfa da yenilenir) */
+export function siteAdresleri(yol) {
+  return SITELER.filter((x) => yol.startsWith(`${x.kaynak}/`) && yayindaMi(x, yol.slice(x.kaynak.length + 1)))
+    .map((x) => `${x.yol}/${yol.slice(x.kaynak.length + 1)}`);
+}
+
 /** Sayfa açılışı mı (çerçeve dahil); fetch ile okunan HTML'e (şablon) koruma eklenmez */
 function gezinmeMi(req) {
   const hedef = req.headers['sec-fetch-dest'];
@@ -644,6 +664,10 @@ export async function baslat(secenek = {}) {
   async function dosyaSun(req, res, url, yontem) {
     let goreli = path.posix.normalize(dec(url.pathname)).replace(/^\/+/, '');
     if (goreli.includes('\0') || goreli === '..' || goreli.startsWith('../')) return hata(res, 403, 'Geçersiz yol');
+    // Sitenin ayrı adresleri yayındaki gibi (/KaliteX/… → kalitex/kalite/…)
+    const sitede = siteYolu(goreli);
+    if (sitede === '') return hata(res, 404, 'Yayında yok (araclar/siteler.mjs).');
+    if (sitede) goreli = sitede;
     let tam = path.join(kok, goreli);
     if (tam !== kok && !tam.startsWith(kok + path.sep)) return hata(res, 403, 'Geçersiz yol');
     if (goreli && yasakMi(goreli)) return hata(res, 404, 'Test modunda sunulmaz (git yoksayıyor).');
@@ -737,7 +761,7 @@ export async function baslat(secenek = {}) {
     if (!degisen.length) return;
     if (degisen.some((y) => y === 'araclar/test-sunucu.mjs')) gunluk('! test-sunucu.mjs değişti: geçmesi için test modunu kapatıp yeniden açın');
     sayac += 1;
-    yayinla('degisti', { id: sayac, yollar: degisen, tamYenile: degisen.includes(korumaGoreli) });
+    yayinla('degisti', { id: sayac, yollar: [...degisen, ...degisen.flatMap(siteAdresleri)], tamYenile: degisen.includes(korumaGoreli) });
     gunluk(`↻ ${degisen.slice(0, 4).join(', ')}${degisen.length > 4 ? ` +${degisen.length - 4}` : ''}`);
   }
   let izleyici = null;

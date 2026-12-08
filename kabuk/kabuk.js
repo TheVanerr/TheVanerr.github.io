@@ -29,10 +29,20 @@
     { id: 'bomx', ad: 'BOMX', kisa: 'BOM', grup: 'Mühendislik', aciklama: 'Malzeme listesi: komponent kütüphanesi, projeler, revizyonlar.',
       yol: 'apps/bomx/index.html', simge: 'apps/bomx/assets/simge/simge-192.png' },
     { id: 'warrantyx', ad: 'WARRANTYX', kisa: 'Garanti', grup: 'Belge', aciklama: 'Garanti belgesi ve CE uygunluk beyanı.',
-      yol: 'apps/warrantyx/index.html', simge: 'apps/warrantyx/assets/simge/simge-192.png' }
+      yol: 'apps/warrantyx/index.html', simge: 'apps/warrantyx/assets/simge/simge-192.png' },
+    // KaliteX uygulamaları (kalitex/): kendi adreslerinde de açılırlar (telefonlara kurulu olanlar); burada aynı adresten,
+    // çerçevede açılırlar. Simgeler uygulamaların icon.svg'sinin kopyası (kalitex/kalitex-test.mjs aynı mı diye bakar).
+    { id: 'kalitex', ad: 'KaliteX', kisa: 'Kalite', grup: 'Kalite', aciklama: 'Kalite kontrol formları: makine makine kontrol, fotoğraf, rapor.',
+      yol: 'kalitex/kalite/kalite.html', web: '/KaliteX/kalite.html', simge: 'kabuk/simgeler/kalitex.svg' },
+    { id: 'kalitex-ekip', ad: 'KaliteX Ekip', kisa: 'Ekip', grup: 'Kalite', aciklama: 'Kalite kontrolde HAYIR çıkan maddeler, makineyi yapan kişinin sayfasında.',
+      yol: 'kalitex/ekip/index.html', web: '/kalitex-ekip/', simge: 'kabuk/simgeler/kalitex-ekip.svg' },
+    { id: 'kalitex-gorev', ad: 'KaliteX Görev', kisa: 'Görev', grup: 'Kalite', aciklama: 'Montaj ekibine görev verme.',
+      yol: 'kalitex/gorev/index.html', web: '/kalitex-gorev/', simge: 'kabuk/simgeler/kalitex-gorev.svg' },
+    { id: 'kalitex-pano', ad: 'KaliteX Pano', kisa: 'Pano', grup: 'Kalite', aciklama: 'Kalite izleme panosu (salt okunur).',
+      yol: 'kalitex/pano/index.html', web: '/kalitex-pano/', simge: 'kabuk/simgeler/kalitex-pano.svg' }
   ];
   const BUL = new Map(UYGULAMALAR.map((u) => [u.id, u]));
-  const GRUPLAR = ['Doküman', 'Mühendislik', 'Belge'];
+  const GRUPLAR = ['Doküman', 'Mühendislik', 'Belge', 'Kalite'];
   // Makine sayfası uygulama değildir (çerçevesi yok): çubuğun en üstünde, belgeleri seri numarasına göre gösterir
   const MAKINE = { id: 'makine', ad: 'Makineler', kisa: 'Makine', aciklama: 'Makine kartları: seri numarasına göre bütün belgeler (BOM, P&ID, pnömatik, risk analizi, pano, garanti…).',
     simge: 'kabuk/simgeler/makine.svg' };
@@ -46,7 +56,9 @@
 
   /* GitHub Pages'te (github.io) web adresi ayrı olan uygulama oradan açılır: P&PX'in web sürümü aynı sitede kendi
      adresindedir (/P-PX/: giriş ekranı, programı bu deponun apps/ppx klasöründen indirir; program sayfası github.io'da
-     doğrudan açılmaz, bkz. apps/ppx/ortak/ppx-boot.js). Bilgisayarda (dosyadan) ve başka sunucularda depodaki kopya açılır. */
+     doğrudan açılmaz, bkz. apps/ppx/ortak/ppx-boot.js). KaliteX uygulamaları da sitede kendi adreslerindedir
+     (araclar/siteler.mjs; kalitex/ docx/ altına kopyalanmaz). Bilgisayarda (dosyadan) ve başka sunucularda depodaki kopya
+     açılır (test modu sitenin adreslerini de karşılar: Pano / Ekip / Görev KaliteX'in kurallarını /KaliteX/'ten okur). */
   const GITHUB_PAGES = /\.github\.io$/i.test(location.hostname);
   const adresi = (u) => (GITHUB_PAGES && u.web) || u.yol;
 
@@ -121,7 +133,8 @@
       f.title = u.ad;
       f.src = bekleyenAdres.get(u.id) || adresi(u);
       bekleyenAdres.delete(u.id);
-      f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen');
+      // Aynı köken: kamera ve mikrofon zaten açık; açıkça yazıldı (KaliteX fotoğraf çeker, sesle yazdırır)
+      f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen; camera; microphone');
       $('sahne').appendChild(f);
       cerceveler.set(u.id, f);
     }

@@ -1,7 +1,7 @@
 # KaliteX
 
-Dolfin kalite kontrol uygulamaları. DOCX kabuğundan ayrı çalışır; DOCX'le aynı siteden, kendi adreslerinde açılır.
-Kaynak kodu burada durur.
+Dolfin kalite kontrol uygulamaları. DOCX'le aynı siteden, kendi adreslerinde açılır; DOCX'in içinde de, çubuğun
+**Kalite** grubunda açılır (https://thevanerr.github.io/docx/#kalitex). Kaynak kodu burada durur.
 
 | Klasör | Uygulama | Adres |
 |---|---|---|
@@ -11,7 +11,8 @@ Kaynak kodu burada durur.
 | `pano/` | KaliteX Pano: salt okunur kalite izleme panosu | https://thevanerr.github.io/kalitex-pano/ |
 
 Telefona kurmak: Chrome'da adresi aç → ⋮ → **Ana ekrana ekle** (iPhone'da Safari → Paylaş → Ana Ekrana Ekle). Her biri
-ayrı uygulama olarak açılır; DOCX'e geçmek gerekmez.
+ayrı uygulama olarak açılır; DOCX'e geçmek gerekmez. Bilgisayarda aynı adres Chrome / Edge'de açılır (adres çubuğundaki
+**Yükle** ile uygulama olarak da kurulur) ya da DOCX'te Kalite grubundan açılır.
 
 Veri Supabase'te (adres ve herkese açık "publishable" anahtar sayfalarda; erişimi veritabanındaki güvenlik kuralları
 belirler). Fotoğraflar Supabase ya da Google Drive'da; günlük arşiv ve Drive köprüsü gizli `docx-veri` deposunda

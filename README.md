@@ -20,8 +20,9 @@ açık uygulamalar yerinde kalır, aralarında geçince durum kaybolmaz.
 
 Her uygulama kendi klasöründe de tek başına çalışır (kendi README ve CLAUDE.md dosyası yanındadır).
 
-KaliteX kalite kontrol uygulamaları (KaliteX, Ekip, Görev, Pano) da bu depoda, `kalitex/` altında. DOCX kabuğuna
-girmezler; aynı siteden kendi adreslerinde açılırlar ve telefona ayrı uygulama olarak kurulurlar:
+KaliteX kalite kontrol uygulamaları (KaliteX, Ekip, Görev, Pano) da bu depoda, `kalitex/` altında. DOCX'te çubuğun
+**Kalite** grubunda açılırlar (`#kalitex`, `#kalitex-ekip`, `#kalitex-gorev`, `#kalitex-pano`); aynı siteden kendi
+adreslerinde de açılırlar ve telefona ya da bilgisayara ayrı uygulama olarak da kurulabilirler:
 https://thevanerr.github.io/KaliteX/, …/kalitex-ekip/, …/kalitex-gorev/, …/kalitex-pano/. Ayrıntı `kalitex/README.md`.
 
 ## Makine sayfası

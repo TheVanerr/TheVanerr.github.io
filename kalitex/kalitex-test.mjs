@@ -3,7 +3,9 @@
    çalıştırılır. Denenenler: sw.js'teki önbellek sürümü sayfadaki sürümle aynı (her yayında ikisi
    birlikte artırılır); sw.js'in önbelleğe aldığı ve manifest'teki yerel dosyalar var ve yayına giriyor (yoksa
    telefondaki uygulama güncellenemez); sayfa içi betikler ve sw.js sözdizimi hatasız; manifest.json geçerli;
-   yayınlanan dosyalarda gizli Supabase anahtarı yok (sayfalardaki sb_publishable_ anahtarı herkese açıktır, RLS korur). */
+   yayınlanan dosyalarda gizli Supabase anahtarı yok (sayfalardaki sb_publishable_ anahtarı herkese açıktır, RLS korur);
+   DOCX kabuğundaki girdiler (Kalite grubu) uygulamanın sitedeki adresini ve depodaki sayfasını gösteriyor, simgeleri
+   uygulamanın icon.svg'siyle aynı. */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -103,3 +105,24 @@ for (const u of UYGULAMALAR) {
     }
   });
 }
+
+// DOCX kabuğu KaliteX uygulamalarını da açar (Kalite grubu): yayında sitedeki adresinden (web), bilgisayarda depodaki
+// sayfasından (yol). Simge kabuğun kendi klasöründe (kalitex/ sitede docx/ altına girmez): uygulamanın simgesinin kopyası.
+test('DOCX kabuğundaki KaliteX girdileri', () => {
+  const DEPO = path.join(KOK, '..');
+  const kabuk = fs.readFileSync(path.join(DEPO, 'kabuk', 'kabuk.js'), 'utf8');
+  const m = /const UYGULAMALAR = (\[[\s\S]*?\n {2}\]);/.exec(kabuk);
+  assert.ok(m, 'kabuk/kabuk.js: UYGULAMALAR bulunamadı');
+  const liste = vm.runInNewContext(m[1]);
+  const satirlar = (s) => s.replace(/\r\n/g, '\n');
+  for (const u of UYGULAMALAR) {
+    const site = SITELER.find((a) => a.kaynak === `kalitex/${u.klasor}`);
+    const g = liste.find((x) => x.yol === `kalitex/${u.klasor}/${u.sayfa}`);
+    assert.ok(g, `kabuk/kabuk.js: kalitex/${u.klasor}/${u.sayfa} için girdi yok`);
+    assert.equal(g.grup, 'Kalite', `kabuk.js ${g.id}: grup`);
+    assert.equal(g.web, u.sayfa === 'index.html' ? `/${site.yol}/` : `/${site.yol}/${u.sayfa}`, `kabuk.js ${g.id}: web, sitedeki adres olmalı`);
+    assert.ok(fs.existsSync(path.join(DEPO, g.simge)), `kabuk.js ${g.id}: ${g.simge} yok`);
+    assert.equal(satirlar(fs.readFileSync(path.join(DEPO, g.simge), 'utf8')), satirlar(oku(u.klasor, 'icon.svg')),
+      `${g.simge}, kalitex/${u.klasor}/icon.svg'nin kopyası olmalı (simge değişince kopyayı da güncelle)`);
+  }
+});

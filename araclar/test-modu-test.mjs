@@ -3,7 +3,8 @@
    Denenenler: okuma uçları git'teki veriyle birebir; yazma istekleri 403; depoya yeni commit gelince dal başı ilerler;
    veri kopyasında (.git dahil) hiçbir dosya değişmez; koruma yalnız sayfa açılışına, ilk betik olarak eklenir;
    git'in yoksaydığı dosyalar, .git, kök dışı, başka Host ve başka site reddedilir; dosya değişince olay gelir
-   (aynı içerikle kaydedince ve yoksayılan dosyada gelmez); korumanın yardımcıları. */
+   (aynı içerikle kaydedince ve yoksayılan dosyada gelmez); sitenin ayrı adresleri (araclar/siteler.mjs: /KaliteX/ …)
+   yayındaki gibi karşılanır, yayına girmeyen dosya sunulmaz; korumanın yardımcıları. */
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -123,6 +124,11 @@ before(async () => {
   yaz(SITE, 'apps/ornek/stil.css', 'body { color: red; }\n');
   yaz(SITE, 'gizli/musteri.json', '{"gizli":true}\n');
   yaz(SITE, '.gitignore', 'gizli/\n');
+  // Sitenin ayrı adresleri (araclar/siteler.mjs): /KaliteX/… → kalitex/kalite/…
+  yaz(SITE, 'kalitex/kalite/index.html', '<!DOCTYPE html><html><head><title>kalite giriş</title></head><body></body></html>');
+  yaz(SITE, 'kalitex/kalite/kalite.html', '<!DOCTYPE html><html><head><title>kalite</title></head><body>kalite</body></html>');
+  yaz(SITE, 'kalitex/kalite/_test/sunucu.mjs', 'export {};\n');
+  yaz(SITE, 'kalitex/kalite/TEST MODU.cmd', '@echo off\r\n');
   git(SITE, 'init', '-q');
 
   veriIzi = iz(VERI);
@@ -325,6 +331,33 @@ test('dosya değişince olay gelir; aynı içerikle kaydedince ve yoksayılan do
     const o = await dinle.bekle('degisti', once);
     assert.deepEqual(o.veri.yollar, ['apps/ornek/a.js']);
     assert.equal(o.veri.tamYenile, false);
+  } finally {
+    dinle.kapat();
+  }
+});
+
+test('sitenin ayrı adresleri yayındaki gibi (/KaliteX/… → kalitex/kalite/…); yayına girmeyen sunulmaz', async () => {
+  const kalite = await fetch(`${B}/KaliteX/kalite.html`, { headers: { 'sec-fetch-dest': 'empty' } });
+  assert.equal(kalite.status, 200);
+  assert.equal(await kalite.text(), fs.readFileSync(path.join(SITE, 'kalitex/kalite/kalite.html'), 'utf8'), 'Pano / Ekip kuralları buradan okur');
+  const giris = await (await fetch(`${B}/KaliteX/`, { headers: { 'sec-fetch-dest': 'iframe' } })).text();
+  assert.match(giris, /<title>kalite giriş<\/title>/);
+  assert.ok(giris.includes('<script src="/__test/koruma.js"></script>'), 'adresinden açılan sayfa da korumalı');
+  const r = await fetch(`${B}/KaliteX`, { redirect: 'manual' });
+  assert.equal(r.status, 301);
+  assert.equal(r.headers.get('location'), '/KaliteX/');
+  assert.equal((await fetch(`${B}/KaliteX/_test/sunucu.mjs`)).status, 404, 'alt çizgiyle başlayan klasör yayında yok');
+  assert.equal((await fetch(`${B}/KaliteX/TEST%20MODU.cmd`)).status, 404, 'haric dosya yayında yok');
+  assert.equal((await fetch(`${B}/kalitex/kalite/kalite.html`)).status, 200, 'depodaki yol da açılır (DOCX kabuğu oradan açar)');
+
+  // Canlı yenileme: değişen dosyanın sitedeki adresi de bildirilir (o adresten okuyan Pano / Ekip de yenilenir)
+  const dinle = olayDinle();
+  try {
+    await dinle.bekle('merhaba');
+    const once = dinle.olaylar.length;
+    fs.writeFileSync(path.join(SITE, 'kalitex/kalite/kalite.html'), '<!DOCTYPE html><html><head><title>kalite 2</title></head></html>');
+    const o = await dinle.bekle('degisti', once);
+    assert.deepEqual(o.veri.yollar, ['kalitex/kalite/kalite.html', 'KaliteX/kalite.html']);
   } finally {
     dinle.kapat();
   }
