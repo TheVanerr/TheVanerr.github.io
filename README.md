@@ -20,6 +20,9 @@ açık uygulamalar yerinde kalır, aralarında geçince durum kaybolmaz.
 
 Her uygulama kendi klasöründe de tek başına çalışır (kendi README ve CLAUDE.md dosyası yanındadır).
 
+KaliteX kalite kontrol uygulamaları (KaliteX, Ekip, Görev, Pano) da bu depoda, `kalitex/` altında. DOCX'e girmezler,
+kendi adreslerinde yayınlanırlar (https://thevanerr.github.io/KaliteX/ …); ayrıntı `kalitex/README.md`.
+
 ## Makine sayfası
 
 Çubuğun en üstündeki **Makine** (`#makine`): her seri numarası için bir makine kartı. Karta tıklayınca o makinenin
@@ -106,6 +109,9 @@ uygulamaların kendi verisinden kendiliğinden oluşur. Makine = 7 haneli seri n
 | `kabuk/kilavuz-cekirdek.js`, `araclar/kilavuz.mjs` | Kılavuz verisi: DATA önerileri, kılavuz yazım paketi (test `araclar/kilavuz-test.js`) |
 | `araclar/yerel-veri.mjs` | Komut satırı araçlarının ortak okuyucusu (bilgisayardaki docx-veri, makine sayfasının kuralları) |
 | `test-modu.cmd`, `araclar/test-sunucu.mjs`, `araclar/test-koruma.js` | Test modu: kod canlı, veri yalnız okunur (aşağıda); testler `araclar/test-modu-test.mjs`, `araclar/test-modu-tarayici.mjs` |
+| `guncelle.cmd` | Bilgisayardaki kopyaları tek seferde günceller: docx (KaliteX dahil), yandaki `docx-veri` (yoksa indirir) ve `kalitex-arsiv`; yerel değişiklikler korunur, çakışma olursa durur ve söyler |
+| `kalitex/` | KaliteX kalite kontrol uygulamaları (`kalite/`, `ekip/`, `gorev/`, `pano/`); yayın öncesi denetim `kalitex/kalitex-test.mjs` |
+| `araclar/aynalar.json`, `araclar/ayna.mjs` | Yayın aynaları: `apps/ppx` ve `kalitex/*` kendi yayın depolarına kopyalanır (aşağıda); test `araclar/ayna-test.mjs` |
 
 ## DocumentX ve SoftwareX: yerel klasörle çalışan uygulamalar
 
@@ -144,8 +150,26 @@ açılır (Chrome / Edge). Kapatmak için açılan siyah pencereyi kapatın.
 `araclar/site-hazirla.mjs` ile hazırlanıp GitHub Pages'e çıkar. Yerelde denemek için: `node araclar/site-hazirla.mjs _site`.
 
 - Site deponun düzenindedir: kabuk `…/docx/`, uygulamalar `…/docx/apps/<uygulama>/`.
-- `apps/*/.github` klasörleri eski depolardan kaldı; GitHub yalnız kökteki iş akışını çalıştırır
-  (BOMX testi kendi `pages.yml` dosyasını okuduğu için silinmedi).
+- `apps/*/.github` ve `kalitex/*/.github` klasörleri eski depolardan kaldı; GitHub yalnız kökteki iş akışlarını çalıştırır
+  (BOMX testi kendi `pages.yml` dosyasını okuduğu için silinmedi; KaliteX'inki aynayla KaliteX deposuna gider, orada çalışır).
+- `kalitex/` DOCX sitesine girmez; yalnız oraya dokunan gönderim DOCX yayınını yenilemez.
+
+### Yayın aynaları
+
+Bazı uygulamalar eski adreslerinde yayınlanmaya devam eder; kaynakları burada, yayın depoları birer aynadır:
+`apps/ppx` → `TheVanerr/P-PX`, `kalitex/kalite` → `TheVanerr/KaliteX`, `kalitex/ekip` → `kalitex-ekip`,
+`kalitex/gorev` → `kalitex-gorev`, `kalitex/pano` → `kalitex-pano`. `main`'e gönderimde `.github/workflows/aynalar.yml`
+değişen klasörü testten geçirip kendi deposuna birebir kopyalar (`araclar/ayna.mjs`, ayar `araclar/aynalar.json`):
+adresler ve telefonlara / bilgisayarlara kurulu uygulamalar değişmez.
+
+- Aynalar elle değiştirilmez. Bir ayna docx dışından değiştirilmişse (eski klasörden gönderme, GitHub'da düzenleme) iş
+  onu ezmez, hata verir; değişiklik önce buraya taşınır. Bilerek ezmek için: Actions → Aynalar → Run workflow → zorla.
+- Her ayna kendi dağıtım anahtarıyla yazılır (deploy key; yalnız o depoya yazabilir). Özel anahtar bu depoda
+  Settings → Secrets and variables → Actions altında `AYNA_KALITEX`, `AYNA_KALITEX_EKIP`, `AYNA_KALITEX_GOREV`,
+  `AYNA_KALITEX_PANO`, `AYNA_P_PX` adıyla durur; tanımlı değilse o ayna uyarıyla atlanır.
+- Ne gideceğini önceden görmek (hiçbir yere yazmaz): `node araclar/ayna.mjs --kuru` (commit edilmemiş değişikliklerle
+  birlikte: `--calisma`).
+- `docx@<commit>` ile başlayan ayna commit'i, aynaya giren dosyaları en son değiştiren docx commit'ini gösterir.
 
 ## Depolar
 
@@ -156,7 +180,10 @@ açılır (Chrome / Edge). Kapatmak için açılan siyah pencereyi kapatın.
   kopyadan okur. Erişim: DOCX ana ekranındaki ortak anahtar (`docx_github`, `kabuk/anahtar.js`).
 - Eski veri depoları 30.11.2026'da geçmişleriyle `docx-veri`'ye taşındı ve arşivde (salt okunur): `DocumentX`, `SOFTWARES`,
   `riskanalizix-veri`, `bomx-veri`, `ppx-veri`, `electricx-veri`, `layoutx-veri`, `warrantyx-veri`.
-- `TheVanerr/P-PX` (herkese açık): P&PX'in web giriş ekranı ve programı buradan yayınlanır; `apps/ppx` değişince buraya da gönderilir (ağacı `apps/ppx`'in aynısıdır; yalnız değişen dosyalar kopyalanır).
+- `TheVanerr/P-PX` (herkese açık): P&PX'in web giriş ekranı ve programı buradan yayınlanır; `apps/ppx`'in yayın aynasıdır
+  (yukarıda; ağacı `apps/ppx`'in aynısı, docx'e gönderimde kendiliğinden güncellenir).
+- `TheVanerr/KaliteX`, `kalitex-ekip`, `kalitex-gorev`, `kalitex-pano` (herkese açık): KaliteX uygulamalarının yayın
+  aynaları (`kalitex/*`). `TheVanerr/kalitex-arsiv` (gizli): KaliteX formlarının günlük arşivi ve Drive köprüsü (ayrı depo).
 - `docx` ve `P-PX` 01.12.2026'da geçmişsiz yeniden başlatıldı: eski geçmişte müşteri verisi vardı. Eski geçmiş gizli `TheVanerr/docx-eski-gecmis` ve `TheVanerr/P-PX-eski-gecmis` depolarında. DOCX'ten önceki tek başına uygulama depoları (`BOMX`, `LAYOUTX`, `R-AX`, `WARRANTYX`) gizli, eski siteleri kapalı; uygulamalar DOCX sitesinden açılır.
 - `TheVanerr/docx-arsiv` (gizli): STEP, PLC yedeği gibi büyük dosyalar (Release olarak).
 

@@ -1,12 +1,15 @@
 # Tek yayın: main'e her gönderimde bütün uygulamaların testleri çalışır; hepsi geçerse site
 # GitHub Pages'e çıkar (https://thevanerr.github.io/docx/: kabuk, uygulamalar apps/<uygulama>/). Test geçmezse yayın olmaz,
 # açık sürüm değişmez. Bir kez: Settings → Pages → Build and deployment → Source: "GitHub Actions".
-# Not: apps/*/.github klasörleri eski depolardan kaldı; GitHub yalnız bu kök iş akışını çalıştırır.
+# Not: apps/*/.github ve kalitex/*/.github klasörleri eski depolardan kaldı; GitHub yalnız kökteki iş akışlarını çalıştırır.
+# kalitex/ DOCX sitesine girmez (kendi adreslerinde yayınlanır: aynalar.yml); yalnız oraya dokunan gönderim yayını yenilemez.
 name: Yayın
 
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'kalitex/**'
   workflow_dispatch:
 
 permissions:
@@ -41,6 +44,8 @@ jobs:
         run: node araclar/kilavuz-test.js
       - name: Kabuk (test modu)
         run: node araclar/test-modu-test.mjs
+      - name: Yayın aynaları (KaliteX, P-PX)
+        run: node araclar/ayna-test.mjs
       - name: BOMX
         working-directory: apps/bomx
         run: npm test

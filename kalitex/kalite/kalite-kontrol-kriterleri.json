@@ -1,0 +1,6884 @@
+{
+  "_okuma_rehberi": [
+    "Bu dosya KaliteX uygulamasının kalite kontrol kriterlerini (kontrol maddelerini) ve bu maddelerin nasıl kullanıldığını anlatır.",
+    "KaliteX, endüstriyel yıkama makineleri üreten bir firmanın, üretimden çıkan her makineye uyguladığı son kalite kontrolünü dijitale taşıyan bir web uygulamasıdır (tablet ve telefonda kullanılır).",
+    "Okuma sırası: \"kavramlar\" → \"alan_turleri\" ve \"sonuc_degerleri\" → \"kurallar\" → \"hata_sorumlulugu\" → \"gruplar\" → \"seriler\" / \"projeler\" → \"maddeler\".",
+    "\"maddeler\" dizisi, kontrol formunda görünen sırayla bütün maddeleri verir. Her maddede \"modeller\" alanı, maddenin hangi makine modellerinin formunda çıktığını gösterir: \"TÜMÜ\" = o serinin bütün modelleri, liste = yalnızca sayılan modeller.",
+    "Metinler Türkçedir; madde açıklamaları ERP'deki yazımıyla (büyük harf) aynen bırakılmıştır."
+  ],
+  "kaynak": {
+    "uygulama": "KaliteX",
+    "alan": "Endüstriyel yıkama makineleri — üretim sonu kalite kontrolü",
+    "veri_tarihi": "2026-12-07",
+    "veri_kaynagi": "Uygulamanın canlı madde havuzu (Kalite Havuzu + Proje Havuzu) ve koddaki kurallar"
+  },
+  "ozet": {
+    "toplam_madde": 363,
+    "en_az_bir_modelde_ya_da_projede_kullanilan": 330,
+    "havuzda_olup_hicbir_yere_atanmamis": 33,
+    "seri_sayisi": 8,
+    "model_sayisi": 54,
+    "aktif_model": 48,
+    "eski_model": 6,
+    "proje_sayisi": 4,
+    "grup_sayisi": 10,
+    "alan_turu_dagilimi": {
+      "T": 272,
+      "N": 87,
+      "TN": 4
+    }
+  },
+  "kavramlar": {
+    "madde": "Tek bir kontrol sorusu ya da ölçümü (kalite parametresi). Örnek: \"K1000 POMPA TESİSAT BAĞLANTISI KONTROLÜ\".",
+    "KOD": "Maddenin kimliği (K + 4 hane). Firmanın ERP sistemindeki kodla birebir aynıdır, bu yüzden keyfi değiştirilmez. İlk hane çoğunlukla grubu gösterir (K1xxx bağlantı, K2xxx sızıntı, K3xxx elektrik kutusu, K4xxx fonksiyon, K5xxx görsel, K6xxx etiket ve temizlik, K7xxx ambalaj, K8xxx PLC, K9xxx dokümantasyon ve bilgi).",
+    "yeni_kod_kurali": "Yeni madde grubunun sonuna eklenir; KOD = o gruptaki en büyük numara + 1 (ör. BAĞLANTI grubunda K1055 varsa yeni madde K1056). Uygulama bunu önerir, kullanıcı elle değiştirebilir.",
+    "grup": "Maddelerin formdaki bölümü (BAĞLANTI, SIZINTI VE KAÇAK, ELEKTRİK KUTUSU, ...). Form bu gruplara göre bölümlenir.",
+    "seri": "Makine ailesi (LYM, VDL, KBN, RTS, PYT, MST, ULT, KNV). Hata sorumluluğu kuralları seri bazındadır.",
+    "model": "Bir serinin belirli boyu/tipi (ör. LYM 1150, KBN 2B P 1850). Her modelin hangi maddeleri kontrol edeceği Kalite Havuzu'nda madde × model tablosunda \"X\" ile işaretlenir.",
+    "eski_model": "Artık üretilmeyen ama eski formları duran model kaydı. Silinmez; yeni formda seçilmez.",
+    "proje": "Standart model dışında, siparişe özel üretilen makine. Ayrı bir Proje Havuzu'nda kendi madde listesi tutulur.",
+    "form": "Bir makinenin kalite kontrol kaydı. Formun adı makinenin seri numarasıdır. Model (ya da proje) seçilince o modele atanmış maddeler satır satır gelir; kontrolcü her satıra sonucu girer.",
+    "havuz": "Bütün maddelerin ana listesi (Kalite Havuzu: madde × model; Proje Havuzu: madde × proje). Aynı serideki modeller çoğunlukla aynı maddeleri kullanır ama ufak farklar olabildiği için atama model bazında tutulur.",
+    "ERP_alanlari": "Havuzda her maddenin ERP alan bilgisi de durur: UZUNLUK (T ve N için 10, TN için 20), DESİMAL (N ölçümlerinde 4, tek istisna K4011), GRUP KODU (T maddelerinde \"!QEH\", N/TN maddelerinde boş; tek istisna K4011). Bunlar kontrol mantığını etkilemez, ERP'ye aktarım içindir."
+  },
+  "alan_turleri": {
+    "T": "Evet/Hayır sorusu. Cevap: EVET, HAYIR ya da KD. Uygunsuzluk yalnızca bu türde doğar.",
+    "N": "Sayısal ölçüm (akım, direnç, gerilim, basınç, süre...). Sayı klavyesiyle girilir; birim açıklamada yazılıdır (A, OHM, MOHM, mA, V, BAR, DK, KW). Makinede o eleman yoksa KD yazılır.",
+    "TN": "Serbest metin. Ör. K9011 kaynakçı adı, K9012 montajcı adı, K9013 kalite kontrolcü adı, K8034 PLC/HMI program versiyonu."
+  },
+  "sonuc_degerleri": {
+    "EVET": "Kontrol edildi, uygun.",
+    "HAYIR": "Kontrol edildi, uygun değil → uygunsuzluk (hata). Not ve fotoğraf eklenebilir.",
+    "KD": "Kapsam Dışı: bu makinede o parça/özellik yok, kontrol uygulanmaz. Hata sayılmaz, kontrol edilmiş de sayılmaz.",
+    "sayi": "N maddelerinde ölçülen değer metin olarak saklanır (ör. \"4.2\").",
+    "metin": "TN maddelerinde yazılan metin.",
+    "bos": "Henüz doldurulmamış madde. Form taslak halindeyken boş madde olabilir."
+  },
+  "kurallar": [
+    {
+      "ad": "Uygunsuzluk tanımı",
+      "aciklama": "T maddesinin son hali HAYIR ise uygunsuzluktur. Ayrıca bir maddeye önce HAYIR denip sonra EVET yapıldıysa (sorun yerinde düzeltildiyse) yine uygunsuzluk sayılır ve raporlarda \"giderildi\" diye gösterilir. Bunun için her EVET/HAYIR/KD seçimi formda seçim geçmişi olarak saklanır (ör. \"HAYIR / EVET\")."
+    },
+    {
+      "ad": "KD son hal kuralı",
+      "aciklama": "Önce HAYIR denip sonra KD yapılan madde hata sayılmaz; yanlış dokunma kabul edilir ve KD kalır."
+    },
+    {
+      "ad": "Sayısal ölçümler otomatik değerlendirilmez",
+      "aciklama": "N maddelerinde sabit min/max tolerans YOKTUR ve bilinçli olarak eklenmez: değerler makinenin müşteri opsiyonuna göre değişir (ör. standart dışı pompa seçilirse sınırlar farklıdır). Değer kaydedilir, uygunluğu kontrolcü değerlendirir. Bir N maddesi kendiliğinden uygunsuzluk üretmez."
+    },
+    {
+      "ad": "Akım ölçümü 3 faz",
+      "aciklama": "Açıklamasında AKIM geçen N maddelerinde (motor, ısıtıcı, ultrasonik ünite akımı ve makine toplam akımı; KAÇAK AKIM ve MKŞ AKIM AYARI hariç) her faz ayrı girilir ve \"4.2 / 4.3 / 4.1\" (L1 / L2 / L3) biçiminde saklanır. Tek fazlı eleman \"2.5 (1P)\" diye yazılır."
+    },
+    {
+      "ad": "Tekrarlayan hata uyarısı",
+      "aciklama": "Form doldurulurken, aynı modelin son 5 formunda en az 2 kez uygunsuzluk çıkmış maddenin yanında \"⚠ Son 5 makinede N kez HAYIR\" uyarısı gösterilir. N ve TN maddelerinde aynı modelin bir önceki değeri de gösterilir."
+    },
+    {
+      "ad": "Grup toplu cevap",
+      "aciklama": "Grup başlığındaki \"Tümü\" düğmeleriyle bir gruptaki boş maddelere tek seferde EVET, HAYIR (onay sorulur) ya da KD yazılabilir; dolu maddelere dokunulmaz. EVET/HAYIR yalnızca T maddelerine yazılır, KD boş ölçüm (N) kutularına da yazılır."
+    },
+    {
+      "ad": "Personel bilgisi",
+      "aciklama": "Her formda K9011 kaynakçı, K9012 montajcı, K9013 kalite kontrolcü adı yazılır. Kişi bilinmiyorsa (ör. eski stoktan çıkan makine) \"Bilinmiyor\" seçilir; o formun hataları kimseye yazılmaz."
+    },
+    {
+      "ad": "Form durumu",
+      "aciklama": "Form \"taslak\" ya da \"tamamlandı\" durumundadır. Formda ayrıca aksilikler ve revizeler notu, fotoğraflar ve kontrol süresi (başlangıç-bitiş) tutulur."
+    }
+  ],
+  "hata_sorumlulugu": {
+    "amac": "Her uygunsuzluk, hatanın çıktığı üretim aşamasının personeline yazılır; personel karnesi ve raporlar buna göre hesaplanır.",
+    "roller": {
+      "Kaynakçı": "Formdaki K9011 alanındaki kişi. Sac/kaynak işleri: makine saclarının çizik, eğrilik, bombe, sac uyumu ve işaretleri, keskin kenar/çapak, kaynak dikişi, kaynak sızıntıları, menteşe sızıntısı, sepet göbeği sızıntısı, tank su tutma testi, kaynak lekeleri.",
+      "Montajcı": "Formdaki K9012 alanındaki kişi. Kaynakçıya yazılmayan diğer bütün T maddeleri (\"kalan her şey montajla ilgili\")."
+    },
+    "kapsam": "Yalnızca T (Evet/Hayır) maddeleri. N ve TN maddeleri kişiye yazılmaz.",
+    "butun_serilerde_kaynakciya_yazilan_kodlar": [
+      "K5000",
+      "K5001",
+      "K5002",
+      "K5003",
+      "K5004",
+      "K5006",
+      "K5007",
+      "K5009",
+      "K5010",
+      "K5011",
+      "K5013",
+      "K2010",
+      "K2011",
+      "K2012",
+      "K2013",
+      "K2014",
+      "K2015",
+      "K2016",
+      "K2017",
+      "K2018",
+      "K2019",
+      "K2020",
+      "K2021",
+      "K2022",
+      "K2032",
+      "K2008",
+      "K2031",
+      "K1047",
+      "K6005",
+      "K6006",
+      "K6007",
+      "K6008"
+    ],
+    "seriye_ozel_ek_kaynakci_kodlari": {
+      "KBN": [
+        "K1009",
+        "K2023",
+        "K1000",
+        "K1002",
+        "K2001",
+        "K2000",
+        "K5005"
+      ],
+      "VDL": [
+        "K1009",
+        "K2023",
+        "K1000",
+        "K1002",
+        "K2001",
+        "K2000",
+        "K5005"
+      ],
+      "_aciklama": "KBN ve VDL serilerinde ayrıca buhar tahliye (egzoz) fanı silikonu/sızıntısı ve pompa tesisat hattı (cıvata, tesisat, sızıntı) kaynakçıya yazılır."
+    },
+    "seri_bazinda_degistirme": "Uygulamada Ayarlar → Hata sorumluluğu ekranından bir maddenin rolü seri bazında Kaynakçı / Montajcı / kimseye değil olarak değiştirilebilir. Bu dosyanın tarihinde böyle bir değişiklik yok; her maddedeki \"hata_sorumlusu\" alanı geçerli durumu gösterir.",
+    "proje_formlari": "Proje formlarında seri, proje adının ilk kelimesinden bulunur (ör. \"KNV 90 7500\" → KNV). Bulunamazsa yalnızca bütün seriler listesi uygulanır."
+  },
+  "bilincli_tercihler": [
+    "Sayısal ölçümlere sabit tolerans/limit konmaz (yukarıdaki kurala bakın).",
+    "Havuz yapısı (madde × model tablosu, model bazında atama, ayrı proje havuzu) bilinçli seçilmiştir; seri bazında tek liste ya da opsiyon paketi yapısına geçilmesi istenmedi.",
+    "Madde KOD'ları ERP ile eşleşmek zorundadır."
+  ],
+  "gruplar": [
+    {
+      "grup": "BAĞLANTI",
+      "madde_sayisi": 56,
+      "alan_turleri": {
+        "T": 56
+      },
+      "ornek_maddeler": [
+        "K1000 POMPA TESİSAT BAĞLANTISI KONTROLÜ",
+        "K1001 POMPA KABLO BAĞLANTISI KONTROLÜ",
+        "K1002 POMPA CİVATA BAĞLANTISI KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "SIZINTI VE KAÇAK",
+      "madde_sayisi": 40,
+      "alan_turleri": {
+        "T": 40
+      },
+      "ornek_maddeler": [
+        "K2000 GENEL BORU TESİSATI SIZINTI KONTROLÜ",
+        "K2001 POMPA TESİSATI SIZINTI KONTROLÜ",
+        "K2002 REDÜKTÖR BAĞLANTI FLANŞI SIZINTI KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "ELEKTRİK KUTUSU",
+      "madde_sayisi": 102,
+      "alan_turleri": {
+        "T": 18,
+        "N": 84
+      },
+      "ornek_maddeler": [
+        "K3000 PANO ÇİZİK KONTROLÜ",
+        "K3001 PANO EZİLME VE YAMUKLUK KONTROLÜ",
+        "K3002 PANO TOPRAKLAMA HATTI KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "FONKSİYON",
+      "madde_sayisi": 63,
+      "alan_turleri": {
+        "T": 60,
+        "N": 3
+      },
+      "ornek_maddeler": [
+        "K4000 START BUTONU KONTROLÜ",
+        "K4001 STOP BUTONU KONTROLÜ",
+        "K4002 ACİL STOP BUTONU KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "GÖRSEL",
+      "madde_sayisi": 14,
+      "alan_turleri": {
+        "T": 14
+      },
+      "ornek_maddeler": [
+        "K5000 MAKİNE SACLARI ÇİZİK KONTROLÜ",
+        "K5001 MAKİNE SACLARI EĞİRİLİK KONTROLÜ",
+        "K5002 MAKİNE SACLARI BOMBE OLUŞUMU KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "ETİKET VE TEMİZLİK",
+      "madde_sayisi": 20,
+      "alan_turleri": {
+        "T": 20
+      },
+      "ornek_maddeler": [
+        "K6000 DOLFİN ETİKETİ KONTROLÜ",
+        "K6001 MAKİNE KİMLİK ETİKETİ KONTROLÜ",
+        "K6002 İŞ GÜVENLİĞİ ETİKETİ KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "AMBALAJ",
+      "madde_sayisi": 10,
+      "alan_turleri": {
+        "T": 10
+      },
+      "ornek_maddeler": [
+        "K7000 MAKİNE YANI AMBALAJ KONTROLÜ",
+        "K7001 MAKİNE ÜSTÜ AMBALAJ KONTROLÜ",
+        "K7002 EK PARÇALAR AMBALAJ KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "PLC",
+      "madde_sayisi": 39,
+      "alan_turleri": {
+        "T": 38,
+        "TN": 1
+      },
+      "ornek_maddeler": [
+        "K8000 START TUŞU KONTROLÜ",
+        "K8001 STOP TUŞU KONTROLÜ",
+        "K8002 RESET BUTONU KONTROLÜ"
+      ]
+    },
+    {
+      "grup": "DÖKÜMANTASYON",
+      "madde_sayisi": 15,
+      "alan_turleri": {
+        "T": 15
+      },
+      "ornek_maddeler": [
+        "K9000 KALİTE KONTROL BELGESİ VAR MI?",
+        "K9001 ELEKTRİK DİYAGRAMI VAR MI?",
+        "K9002 P&ID DİYAGRAMI VAR MI ?"
+      ]
+    },
+    {
+      "grup": "BİLGİ",
+      "madde_sayisi": 4,
+      "alan_turleri": {
+        "TN": 3,
+        "T": 1
+      },
+      "ornek_maddeler": [
+        "K9011 MAKİNE KAYNAKÇISI",
+        "K9012 MAKİNE MONTAJCISI",
+        "K9013 MAKİNE KALİTE KONTROLCÜSÜ"
+      ]
+    }
+  ],
+  "seriler": [
+    {
+      "seri": "LYM",
+      "modeller": [
+        {
+          "id": "lym-950",
+          "ad": "LYM 950",
+          "madde_sayisi": 181
+        },
+        {
+          "id": "lym-1150",
+          "ad": "LYM 1150",
+          "madde_sayisi": 181
+        },
+        {
+          "id": "lym-1350",
+          "ad": "LYM 1350",
+          "madde_sayisi": 187
+        },
+        {
+          "id": "lym-1500",
+          "ad": "LYM 1500",
+          "madde_sayisi": 190
+        }
+      ]
+    },
+    {
+      "seri": "VDL",
+      "modeller": [
+        {
+          "id": "vdl-2500",
+          "ad": "VDL 2500",
+          "madde_sayisi": 186
+        },
+        {
+          "id": "vdl-3500",
+          "ad": "VDL 3500",
+          "madde_sayisi": 190
+        },
+        {
+          "id": "vdl-4250",
+          "ad": "VDL 4250",
+          "madde_sayisi": 190
+        },
+        {
+          "id": "vdl-5500",
+          "ad": "VDL 5500",
+          "madde_sayisi": 195
+        },
+        {
+          "id": "vdl-6500",
+          "ad": "VDL 6500",
+          "madde_sayisi": 197
+        }
+      ]
+    },
+    {
+      "seri": "KBN",
+      "modeller": [
+        {
+          "id": "kbn-1b-e-1350",
+          "ad": "KBN 1B E 1350",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-e-1500",
+          "ad": "KBN 1B E 1500",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-e-1650",
+          "ad": "KBN 1B E 1650",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-e-1850",
+          "ad": "KBN 1B E 1850",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-e-2050",
+          "ad": "KBN 1B E 2050",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-p-1350",
+          "ad": "KBN 1B P 1350",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-p-1500",
+          "ad": "KBN 1B P 1500",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-p-1650",
+          "ad": "KBN 1B P 1650",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-p-1850",
+          "ad": "KBN 1B P 1850",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-1b-p-2050",
+          "ad": "KBN 1B P 2050",
+          "madde_sayisi": 238
+        },
+        {
+          "id": "kbn-2b-e-1350",
+          "ad": "KBN 2B E 1350",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-e-1500",
+          "ad": "KBN 2B E 1500",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-e-1650",
+          "ad": "KBN 2B E 1650",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-e-1850",
+          "ad": "KBN 2B E 1850",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-e-2050",
+          "ad": "KBN 2B E 2050",
+          "madde_sayisi": 243
+        },
+        {
+          "id": "kbn-2b-p-1350",
+          "ad": "KBN 2B P 1350",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-p-1500",
+          "ad": "KBN 2B P 1500",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-p-1650",
+          "ad": "KBN 2B P 1650",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-p-1850",
+          "ad": "KBN 2B P 1850",
+          "madde_sayisi": 241
+        },
+        {
+          "id": "kbn-2b-p-2050",
+          "ad": "KBN 2B P 2050",
+          "madde_sayisi": 243
+        },
+        {
+          "id": "kbn-1b-1650",
+          "ad": "KBN 1B 1650",
+          "madde_sayisi": 238,
+          "eski": true
+        },
+        {
+          "id": "kbn-1b-1850",
+          "ad": "KBN 1B 1850",
+          "madde_sayisi": 238,
+          "eski": true
+        },
+        {
+          "id": "kbn-1b-2050",
+          "ad": "KBN 1B 2050",
+          "madde_sayisi": 238,
+          "eski": true
+        },
+        {
+          "id": "kbn-2b-1650",
+          "ad": "KBN 2B 1650",
+          "madde_sayisi": 241,
+          "eski": true
+        },
+        {
+          "id": "kbn-2b-1850",
+          "ad": "KBN 2B 1850",
+          "madde_sayisi": 241,
+          "eski": true
+        },
+        {
+          "id": "kbn-2b-2050",
+          "ad": "KBN 2B 2050",
+          "madde_sayisi": 243,
+          "eski": true
+        }
+      ]
+    },
+    {
+      "seri": "RTS",
+      "modeller": [
+        {
+          "id": "rts-346-2b",
+          "ad": "RTS 346 2B",
+          "madde_sayisi": 236
+        },
+        {
+          "id": "rts-346-4b",
+          "ad": "RTS 346 4B",
+          "madde_sayisi": 236
+        }
+      ]
+    },
+    {
+      "seri": "PYT",
+      "modeller": [
+        {
+          "id": "pyt-40",
+          "ad": "PYT 40",
+          "madde_sayisi": 133
+        },
+        {
+          "id": "pyt-90",
+          "ad": "PYT 90",
+          "madde_sayisi": 133
+        },
+        {
+          "id": "pyt-750",
+          "ad": "PYT 750",
+          "madde_sayisi": 134
+        },
+        {
+          "id": "pyt-800",
+          "ad": "PYT 800",
+          "madde_sayisi": 134
+        }
+      ]
+    },
+    {
+      "seri": "MST",
+      "modeller": [
+        {
+          "id": "mst-pro-02",
+          "ad": "MST PRO 02",
+          "madde_sayisi": 138
+        },
+        {
+          "id": "mst-eco-02",
+          "ad": "MST ECO 02",
+          "madde_sayisi": 141
+        },
+        {
+          "id": "mts-lvb-60",
+          "ad": "MTS LVB 60",
+          "madde_sayisi": 130
+        },
+        {
+          "id": "mst-lvb-100",
+          "ad": "MST LVB 100",
+          "madde_sayisi": 130
+        }
+      ]
+    },
+    {
+      "seri": "ULT",
+      "modeller": [
+        {
+          "id": "ult-m40",
+          "ad": "ULT M40",
+          "madde_sayisi": 135
+        },
+        {
+          "id": "ult-m60",
+          "ad": "ULT M60",
+          "madde_sayisi": 135
+        },
+        {
+          "id": "ult-m80",
+          "ad": "ULT M80",
+          "madde_sayisi": 135
+        },
+        {
+          "id": "ult-m100",
+          "ad": "ULT M100",
+          "madde_sayisi": 135
+        },
+        {
+          "id": "ult-m140",
+          "ad": "ULT M140",
+          "madde_sayisi": 135
+        },
+        {
+          "id": "ult-m400-1b-l",
+          "ad": "ULT M400 1B L",
+          "madde_sayisi": 185
+        }
+      ]
+    },
+    {
+      "seri": "KNV",
+      "modeller": [
+        {
+          "id": "knv-30-3000-2b",
+          "ad": "KNV 30 3000 2B",
+          "madde_sayisi": 189
+        },
+        {
+          "id": "knv-60-4250-1b",
+          "ad": "KNV 60 4250 1B",
+          "madde_sayisi": 189
+        },
+        {
+          "id": "knv-60-6000-2b",
+          "ad": "KNV 60 6000 2B",
+          "madde_sayisi": 189
+        }
+      ]
+    }
+  ],
+  "projeler": [
+    {
+      "id": "proje-knv-90-12000-ntsf",
+      "ad": "KNV 90 12000",
+      "durum": "active",
+      "madde_sayisi": 0
+    },
+    {
+      "id": "proje-knv-30-3000-e1dm",
+      "ad": "KNV 30 3000",
+      "durum": "active",
+      "madde_sayisi": 181
+    },
+    {
+      "id": "proje-knv-90-7500-i8yw",
+      "ad": "KNV 90 7500",
+      "durum": "active",
+      "madde_sayisi": 199
+    },
+    {
+      "id": "proje-ult-m200-3b-e227",
+      "ad": "ULT M200 3B",
+      "durum": "active",
+      "madde_sayisi": 249
+    }
+  ],
+  "maddeler": [
+    {
+      "kod": "K1000",
+      "aciklama": "POMPA TESİSAT BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": {
+        "varsayilan": "Montajcı",
+        "KBN": "Kaynakçı",
+        "VDL": "Kaynakçı"
+      },
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1001",
+      "aciklama": "POMPA KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1002",
+      "aciklama": "POMPA CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": {
+        "varsayilan": "Montajcı",
+        "KBN": "Kaynakçı",
+        "VDL": "Kaynakçı"
+      },
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1003",
+      "aciklama": "REDÜKTÖR KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1004",
+      "aciklama": "REDÜKTÖR CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1005",
+      "aciklama": "KURUTUCU FAN KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1006",
+      "aciklama": "KURUTUCU FAN CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1007",
+      "aciklama": "EGZOS FANI KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1008",
+      "aciklama": "EGZOS FANI CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1009",
+      "aciklama": "EGZOS FANI SİLİKON SIKILMA KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": {
+        "varsayilan": "Montajcı",
+        "KBN": "Kaynakçı",
+        "VDL": "Kaynakçı"
+      },
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1010",
+      "aciklama": "SEVİYE SENSÖRÜ KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1011",
+      "aciklama": "SEVİYE SENSÖRÜ FİZİKSEL BAĞLANTI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1012",
+      "aciklama": "TERMOKUPL CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1013",
+      "aciklama": "SWİTCHBOX KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1014",
+      "aciklama": "SWİTCHBOX CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1015",
+      "aciklama": "SWİTCHBOX TESİSAT BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1016",
+      "aciklama": "YAĞ SIYIRICI KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1017",
+      "aciklama": "YAĞ SIYIRICI CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1018",
+      "aciklama": "YAĞ SIYIRICI TESİSAT BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1019",
+      "aciklama": "VALF KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1020",
+      "aciklama": "VALF KUTU BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1021",
+      "aciklama": "AMORTİSÖR CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST ECO 02"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1022",
+      "aciklama": "AMORTİSÖR SAĞLAMLIK KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST ECO 02"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1023",
+      "aciklama": "GERDİRME CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "MST": [
+          "MST ECO 02"
+        ]
+      }
+    },
+    {
+      "kod": "K1024",
+      "aciklama": "REZİSTANS KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1025",
+      "aciklama": "REZİSTANS FİZİKSEL BAĞLANTI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1026",
+      "aciklama": "REZİSTANS SİLİKON SIKILMA KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1027",
+      "aciklama": "EL BARİYERİ KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1028",
+      "aciklama": "EL BARİYERİ CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1029",
+      "aciklama": "IŞIN BARİYERİ KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1030",
+      "aciklama": "IŞIN BARİYERİ CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1031",
+      "aciklama": "NOZZLE BAĞLANTISI YÖN KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1032",
+      "aciklama": "NOZZLE BAĞLANTISI BORULAMA SAĞLAMLIK KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1033",
+      "aciklama": "NOZZLE BAĞLANTISI TEFLON KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1034",
+      "aciklama": "İNTERLOCK KİLİT KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1035",
+      "aciklama": "İNTERLOCK KİLİT CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1036",
+      "aciklama": "ANA VALF KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1037",
+      "aciklama": "ANA VALF CİVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K1038",
+      "aciklama": "KAPAK SWITCHI KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      }
+    },
+    {
+      "kod": "K1039",
+      "aciklama": "KAPAK SWITCHI CIVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      }
+    },
+    {
+      "kod": "K1040",
+      "aciklama": "YÖN SWITCHI KABLO BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": [
+          "LYM 1350",
+          "LYM 1500"
+        ],
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1041",
+      "aciklama": "YÖN SWITCHI CIVATA BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": [
+          "LYM 1350",
+          "LYM 1500"
+        ],
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1042",
+      "aciklama": "ULTRASONİK ÜNİTE KABLO BAĞLANTISI",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1043",
+      "aciklama": "ULTRASONİK ÜNİTE CİVATA BAĞLANTISI",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1044",
+      "aciklama": "SEPET VE ARABA BİRLEŞTİRİLDİĞİNDE TAM OTURUYOR MU?",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": [
+          "LYM 1350",
+          "LYM 1500"
+        ],
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1045",
+      "aciklama": "SEPET VE ARABA BİRLEŞTİRİLDİĞİNDE SEPET ARABANIN ÜZERİNDE KAYIYOR MU?",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": [
+          "LYM 1350",
+          "LYM 1500"
+        ],
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1046",
+      "aciklama": "ARABA CİVATA BAĞLANTISI DOĞRU YAPILMIŞ MI?",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": [
+          "LYM 1350",
+          "LYM 1500"
+        ],
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1047",
+      "aciklama": "MAX LEVEL YAZAN SEVİYE BELİRTİCİ SAC KAYNATILMIŞ MI?",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ]
+      }
+    },
+    {
+      "kod": "K1048",
+      "aciklama": "TAMBUR NOZZLE BORUSU PARÇANIN BİRİKTİĞİ BÖLGEYE DÖNÜK MÜ?",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K1049",
+      "aciklama": "KAPAK / PANO KAPISI TOPRAKLAMA ÖRGÜSÜ KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1050",
+      "aciklama": "KABLOLAR SICAK VE HAREKETLİ PARÇALARDAN UZAK MI?",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1051",
+      "aciklama": "KABLO BAĞLARI VE KABLO KANALI KAPAKLARI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1052",
+      "aciklama": "PNÖMATİK HAT VE SİLİNDİR BAĞLANTISI KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K1053",
+      "aciklama": "TESVİYE AYAKLARI / TEKERLER VE KİLİTLERİ KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K1054",
+      "aciklama": "EMİŞ / TORBA FİLTRESİ DOĞRU OTURMA KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K1055",
+      "aciklama": "KONVEYÖR BANT / ZİNCİR HİZA VE GERGİNLİK KONTROLÜ",
+      "grup": "BAĞLANTI",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K2000",
+      "aciklama": "GENEL BORU TESİSATI SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": {
+        "varsayilan": "Montajcı",
+        "KBN": "Kaynakçı",
+        "VDL": "Kaynakçı"
+      },
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2001",
+      "aciklama": "POMPA TESİSATI SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": {
+        "varsayilan": "Montajcı",
+        "KBN": "Kaynakçı",
+        "VDL": "Kaynakçı"
+      },
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2002",
+      "aciklama": "REDÜKTÖR BAĞLANTI FLANŞI SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2003",
+      "aciklama": "YAĞ SIYIRICI KUTUSU SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2004",
+      "aciklama": "SEVİYE BEKÇİSİ BAĞLANTI BÖLGESİ SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2005",
+      "aciklama": "TERMOKUPL BAĞLANTI BÖLGESİ SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2006",
+      "aciklama": "REZİSTANS BAĞLANTI BÖLGESİ SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2007",
+      "aciklama": "SWITCHBOX BAĞLANTI BÖLGESİ SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K2008",
+      "aciklama": "MENTEŞELER SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ]
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2009",
+      "aciklama": "KAPAK KİLİDİ SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K2010",
+      "aciklama": "TANK İÇİ SAĞ ÜST KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2011",
+      "aciklama": "TANK İÇİ SAĞ ALT KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2012",
+      "aciklama": "TANK İÇİ SOL ÜST KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2013",
+      "aciklama": "TANK İÇİ SOL ALT KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2014",
+      "aciklama": "TANK SAĞ DIŞARDAN KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2015",
+      "aciklama": "TANK SOL DIŞARDAN KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2016",
+      "aciklama": "TANK SAĞ ALT İÇ KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2017",
+      "aciklama": "TANK SOL ALT İÇ KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2018",
+      "aciklama": "GÖVDE SAĞ KÜÇÜK BÖLÜM DIŞARDAN SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2019",
+      "aciklama": "GÖVDE SOL KÜÇÜK BÖLÜM DIŞARDAN SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2020",
+      "aciklama": "KAPAK SAĞ KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2021",
+      "aciklama": "KAPAK SOL KAYNAK SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2022",
+      "aciklama": "KAPAK ÜST KAYNAĞI SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2023",
+      "aciklama": "BUHAR TAHLİYESİ SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": {
+        "varsayilan": "Montajcı",
+        "KBN": "Kaynakçı",
+        "VDL": "Kaynakçı"
+      },
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K2024",
+      "aciklama": "TANK TAHLİYE VANALARI SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2025",
+      "aciklama": "BASINÇ POMPASI SIZDIRMA KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ]
+      }
+    },
+    {
+      "kod": "K2026",
+      "aciklama": "EMİŞ POMPASI BAĞLANTI SIZDIRMAZLIK KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K2027",
+      "aciklama": "ELDE YIKAMA POMPASI BAĞLANTI VE SIZDIRMAZLIK KONTR",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ]
+      }
+    },
+    {
+      "kod": "K2028",
+      "aciklama": "İZLEME CAMI FİTİL,KIRIK VE SU SIZDIRMAZLIĞI KONTRO",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ]
+      }
+    },
+    {
+      "kod": "K2029",
+      "aciklama": "SU HORTUM KELEPÇELERİ VE SIZDIRMA KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "MST": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K2030",
+      "aciklama": "ULTRASONİK ÜNİTE BAĞLANTI BÖLGELRİ SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2031",
+      "aciklama": "SEPET TAHRİK GÖBEĞİ SİLİKONDAN SU KAÇIRMA KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K2032",
+      "aciklama": "TANK SU TUTMA TESTİ (DOLU TANK 30 DK BEKLETME)",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2033",
+      "aciklama": "ÇALIŞMA SICAKLIĞINDA SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2034",
+      "aciklama": "POMPA MEKANİK SALMASTRA SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2035",
+      "aciklama": "TAŞMA (OVERFLOW) HATTI SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2036",
+      "aciklama": "KAPAK CONTASI OTURMA VE BUHAR KAÇAĞI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2037",
+      "aciklama": "YAĞ AYIRICI BAĞLANTILARI SIZINTI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2038",
+      "aciklama": "PNÖMATİK HAT HAVA KAÇAĞI KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K2039",
+      "aciklama": "ÇALIŞMA SONRASI PANO İÇİNE SU / BUHAR GİRİŞİ KONTROLÜ",
+      "grup": "SIZINTI VE KAÇAK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3000",
+      "aciklama": "PANO ÇİZİK KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3001",
+      "aciklama": "PANO EZİLME VE YAMUKLUK KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3002",
+      "aciklama": "PANO TOPRAKLAMA HATTI KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3003",
+      "aciklama": "KUTU KAPAĞININ PİMLERİNİN YÖN KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3004",
+      "aciklama": "PANO EKSİK MALZEME KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3005",
+      "aciklama": "PANO İÇİ TEMİZLİK KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3006",
+      "aciklama": "PANO FAZ SIRA RÖLESİ KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3007",
+      "aciklama": "PANO KONTAKTÖR AKIM DEĞERLERİ KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3008",
+      "aciklama": "PANO MKŞ AKIM DEĞERLERİ KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3009",
+      "aciklama": "PANO LAMBASI KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3010",
+      "aciklama": "PANO ANA KAÇAK AKIM SİGORTASI KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3011",
+      "aciklama": "PANO ISITICI KAÇAK AKIM SİGORTASI KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3012",
+      "aciklama": "PANO TMŞ KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3013",
+      "aciklama": "POMPA 1 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3014",
+      "aciklama": "POMPA 2 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": [
+          "LYM 1500"
+        ],
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3015",
+      "aciklama": "POMPA 3 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 3500",
+          "VDL 4250",
+          "VDL 5500",
+          "VDL 6500"
+        ],
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K3016",
+      "aciklama": "REDÜKTÖR1 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3017",
+      "aciklama": "REDÜKTÖR2 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3018",
+      "aciklama": "REDÜKTÖR3 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3019",
+      "aciklama": "YAĞ SIYIRICI1 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3020",
+      "aciklama": "YAĞ SIYIRICI2 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3021",
+      "aciklama": "YAĞ SIYIRICI3 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3022",
+      "aciklama": "KURUTMA FANI1 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3023",
+      "aciklama": "KURUTMA FANI2 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 5500",
+          "VDL 6500"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3024",
+      "aciklama": "KURUTMA FANI3 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3025",
+      "aciklama": "KURUTMA FANI4 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3026",
+      "aciklama": "EGZOS FANI1 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3027",
+      "aciklama": "EGZOS FANI2 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3028",
+      "aciklama": "EGZOS FANI3 MOTORU AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3029",
+      "aciklama": "ISITICI 1 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3030",
+      "aciklama": "ISITICI 2 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": [
+          "LYM 1500"
+        ],
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": [
+          "PYT 750",
+          "PYT 800"
+        ],
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3031",
+      "aciklama": "ISITICI 3 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 3500",
+          "VDL 4250",
+          "VDL 5500",
+          "VDL 6500"
+        ],
+        "KBN": [
+          "KBN 2B E 1350",
+          "KBN 2B E 1500",
+          "KBN 2B E 1650",
+          "KBN 2B E 1850",
+          "KBN 2B E 2050",
+          "KBN 2B P 1350",
+          "KBN 2B P 1500",
+          "KBN 2B P 1650",
+          "KBN 2B P 1850",
+          "KBN 2B P 2050",
+          "KBN 2B 1650 (eski)",
+          "KBN 2B 1850 (eski)",
+          "KBN 2B 2050 (eski)"
+        ],
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3032",
+      "aciklama": "ISITICI 4 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 3500",
+          "VDL 4250",
+          "VDL 5500",
+          "VDL 6500"
+        ],
+        "KBN": [
+          "KBN 2B E 1350",
+          "KBN 2B E 1500",
+          "KBN 2B E 1650",
+          "KBN 2B E 1850",
+          "KBN 2B E 2050",
+          "KBN 2B P 1350",
+          "KBN 2B P 1500",
+          "KBN 2B P 1650",
+          "KBN 2B P 1850",
+          "KBN 2B P 2050",
+          "KBN 2B 1650 (eski)",
+          "KBN 2B 1850 (eski)",
+          "KBN 2B 2050 (eski)"
+        ],
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3033",
+      "aciklama": "ISITICI 5 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 5500",
+          "VDL 6500"
+        ],
+        "KBN": [
+          "KBN 2B E 2050",
+          "KBN 2B P 2050",
+          "KBN 2B 2050 (eski)"
+        ]
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3034",
+      "aciklama": "ISITICI 6 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 5500",
+          "VDL 6500"
+        ],
+        "KBN": [
+          "KBN 2B E 2050",
+          "KBN 2B P 2050",
+          "KBN 2B 2050 (eski)"
+        ]
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3035",
+      "aciklama": "ISITICI 7 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 6500"
+        ]
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3036",
+      "aciklama": "ISITICI 8 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 6500"
+        ]
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3037",
+      "aciklama": "POMPA 1 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3038",
+      "aciklama": "POMPA 2 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": [
+          "LYM 1500"
+        ],
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3039",
+      "aciklama": "POMPA 3 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 3500",
+          "VDL 4250",
+          "VDL 5500",
+          "VDL 6500"
+        ],
+        "KBN": [
+          "KBN 2B E 1350",
+          "KBN 2B E 1500",
+          "KBN 2B E 1650",
+          "KBN 2B E 1850",
+          "KBN 2B E 2050",
+          "KBN 2B P 1350",
+          "KBN 2B P 1500",
+          "KBN 2B P 1650",
+          "KBN 2B P 1850",
+          "KBN 2B P 2050",
+          "KBN 2B 1650 (eski)",
+          "KBN 2B 1850 (eski)",
+          "KBN 2B 2050 (eski)"
+        ],
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K3040",
+      "aciklama": "REDÜKTÖR1 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3041",
+      "aciklama": "REDÜKTÖR2 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3042",
+      "aciklama": "REDÜKTÖR3 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3043",
+      "aciklama": "YAĞ SIYIRICI1 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3044",
+      "aciklama": "YAĞ SIYIRICI2 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3045",
+      "aciklama": "YAĞ SIYIRICI3 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3046",
+      "aciklama": "KURUTMA FANI1 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3047",
+      "aciklama": "KURUTMA FANI1 ISITICISI AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3048",
+      "aciklama": "KURUTMA FANI2 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 5500",
+          "VDL 6500"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3049",
+      "aciklama": "KURUTMA FANI2 ISITICISI AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "VDL": [
+          "VDL 5500",
+          "VDL 6500"
+        ],
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3050",
+      "aciklama": "KURUTMA FANI3 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3051",
+      "aciklama": "KURUTMA FANI3 ISITICISI AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3052",
+      "aciklama": "KURUTMA FANI4 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3053",
+      "aciklama": "KURUTMA FANI4 ISITICISI AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K3054",
+      "aciklama": "EGZOS FANI1 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3055",
+      "aciklama": "EGZOS FANI2 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3056",
+      "aciklama": "EGZOS FANI3 MKŞ AKIM AYARI",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3057",
+      "aciklama": "ELEKTRİK KUTUSU KLEMENSLERE KABLOLARIN TAM SOKULMASI KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3058",
+      "aciklama": "ULTRASONİK ÜNİTE KONTAKTÖR KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3059",
+      "aciklama": "ULTRASONİK ÜNİTE AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3060",
+      "aciklama": "ULTRASONİK ÜNİTE SİGORTA KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3061",
+      "aciklama": "MAKİNE TOPLAM GÜC KAÇ KW?",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3062",
+      "aciklama": "MAKİNE TOPLAM KAÇ A AKIM ÇEKİYOR?",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3063",
+      "aciklama": "ISITICI 9 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3064",
+      "aciklama": "ISITICI 10 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3065",
+      "aciklama": "ISITICI 11 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3066",
+      "aciklama": "ISITICI 12 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3067",
+      "aciklama": "ISITICI 13 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3068",
+      "aciklama": "ISITICI 14 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3069",
+      "aciklama": "ISITICI 15 AKIM DEĞERİ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K3070",
+      "aciklama": "TOPRAKLAMA SÜREKLİLİĞİ 1. ÖLÇÜM (OHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3071",
+      "aciklama": "TOPRAKLAMA SÜREKLİLİĞİ 2. ÖLÇÜM (OHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3072",
+      "aciklama": "TOPRAKLAMA SÜREKLİLİĞİ 3. ÖLÇÜM (OHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3073",
+      "aciklama": "TOPRAKLAMA SÜREKLİLİĞİ 4. ÖLÇÜM (OHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3074",
+      "aciklama": "TOPRAKLAMA SÜREKLİLİĞİ 5. ÖLÇÜM (OHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3075",
+      "aciklama": "İZOLASYON DİRENCİ L1-PE (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3076",
+      "aciklama": "İZOLASYON DİRENCİ L2-PE (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3077",
+      "aciklama": "İZOLASYON DİRENCİ L3-PE (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3078",
+      "aciklama": "İZOLASYON DİRENCİ N-PE (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3079",
+      "aciklama": "İZOLASYON DİRENCİ L1-L2 (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3080",
+      "aciklama": "İZOLASYON DİRENCİ L1-L3 (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3081",
+      "aciklama": "İZOLASYON DİRENCİ L2-L3 (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3082",
+      "aciklama": "İZOLASYON DİRENCİ L1-N (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3083",
+      "aciklama": "İZOLASYON DİRENCİ L2-N (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3084",
+      "aciklama": "İZOLASYON DİRENCİ L3-N (MOHM)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3085",
+      "aciklama": "FLASH TEST L1-PE KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3086",
+      "aciklama": "FLASH TEST L2-PE KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3087",
+      "aciklama": "FLASH TEST L3-PE KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3088",
+      "aciklama": "FLASH TEST N-PE KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3089",
+      "aciklama": "FLASH TEST L1-L2 KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3090",
+      "aciklama": "FLASH TEST L1-L3 KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3091",
+      "aciklama": "FLASH TEST L2-L3 KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3092",
+      "aciklama": "FLASH TEST L1-N KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3093",
+      "aciklama": "FLASH TEST L2-N KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3094",
+      "aciklama": "FLASH TEST L3-N KAÇAK AKIM (mA)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3095",
+      "aciklama": "ANA ŞALTER ASMA KİLİTLE KİLİTLENEBİLİYOR MU?",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3096",
+      "aciklama": "KABLO RAKORLARI SIKILIK VE SIZDIRMAZLIK KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3097",
+      "aciklama": "KLEMENS VİDALARI SIKMA (TORK) KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3098",
+      "aciklama": "KABLO / KLEMENS NUMARALARI ŞEMA UYUMU KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3099",
+      "aciklama": "BESLEME GERİLİMİ ÖLÇÜMÜ (V)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3100",
+      "aciklama": "24 V DC KUMANDA GERİLİMİ ÖLÇÜMÜ (V)",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "N",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K3101",
+      "aciklama": "PANO FANI / HAVALANDIRMA FİLTRESİ KONTROLÜ",
+      "grup": "ELEKTRİK KUTUSU",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4000",
+      "aciklama": "START BUTONU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4001",
+      "aciklama": "STOP BUTONU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4002",
+      "aciklama": "ACİL STOP BUTONU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4003",
+      "aciklama": "RESET BUTONU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4004",
+      "aciklama": "RESET BUTONU GEREKLİLİK KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4005",
+      "aciklama": "SEPET TEST BUTONU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4006",
+      "aciklama": "ISITICI BUTONU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4007",
+      "aciklama": "YAĞ SIYIRICI BUTONU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4008",
+      "aciklama": "KAPAK AÇ - KAPAK KAPAT BUTONLARI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4009",
+      "aciklama": "ZAMAN RÖLESİ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ]
+      }
+    },
+    {
+      "kod": "K4010",
+      "aciklama": "TERMOSTAT RÖLESİ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4011",
+      "aciklama": "TERMOSTAT RÖLESİ MAKSİMUM SICAKLIK SINIRLAMASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "N",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4012",
+      "aciklama": "TANK SICAKLIĞI NEGATİF DEĞER KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4013",
+      "aciklama": "POMPA ARIZA LAMBASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4014",
+      "aciklama": "REDÜKTÖR ARIZA LAMBASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4015",
+      "aciklama": "ISITICI ARIZA LAMBASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4016",
+      "aciklama": "YAĞ SIYIRICI ARIZA LAMBASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4017",
+      "aciklama": "EL BARİYERİ ÇALIŞMASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4018",
+      "aciklama": "IŞIN BARİYERİ ÇALIŞMASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4019",
+      "aciklama": "POMPA FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4020",
+      "aciklama": "REDÜKTÖR FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4021",
+      "aciklama": "EGZOS FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K4022",
+      "aciklama": "KURUTUCU FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4023",
+      "aciklama": "ISITICI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4024",
+      "aciklama": "YAĞ SIYIRICI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4025",
+      "aciklama": "SEVİYE SENSÖRÜ FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4026",
+      "aciklama": "OTOMATİK DOLUM FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4027",
+      "aciklama": "HÜCRE İÇİ AYDINLATMA LAMBASI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ]
+      }
+    },
+    {
+      "kod": "K4028",
+      "aciklama": "UYARI LAMBASI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "ULT": [
+          "ULT M40",
+          "ULT M60",
+          "ULT M80",
+          "ULT M100",
+          "ULT M140"
+        ]
+      }
+    },
+    {
+      "kod": "K4029",
+      "aciklama": "DRENAJ POMPASI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4030",
+      "aciklama": "YAĞ AYIRICI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K4031",
+      "aciklama": "POMPA GRUBU DÖNME YÖNÜ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4032",
+      "aciklama": "FAN GRUBU DÖNME YÖNÜ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4033",
+      "aciklama": "REDÜKTÖR GRUBU DÖNME YÖNÜ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4034",
+      "aciklama": "SEPET DÖNME YÖNÜ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K4035",
+      "aciklama": "TAMBUR DÖNME YÖNÜ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K4036",
+      "aciklama": "ANA ŞALTER FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4037",
+      "aciklama": "ANA KAÇAK AKIM SİGORTASI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4038",
+      "aciklama": "ISITICI KAÇAK AKIM SİGORTALARI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4039",
+      "aciklama": "KAPAK SWITCHI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000"
+      ]
+    },
+    {
+      "kod": "K4040",
+      "aciklama": "YÖN SWITCHI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": [
+          "LYM 1350",
+          "LYM 1500"
+        ],
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4041",
+      "aciklama": "TANKTAKİ SU SICAKLIĞI TERMOSTAT RÖLESİ DEĞER UYUMU KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4042",
+      "aciklama": "SWITCHBOX FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K4043",
+      "aciklama": "VALF FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "ULT": [
+          "ULT M400 1B L"
+        ],
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4044",
+      "aciklama": "SERVO MOTOR DÖNME YÖNÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000"
+      ]
+    },
+    {
+      "kod": "K4045",
+      "aciklama": "ÇALIŞTIRMA PEDALI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "MST": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4046",
+      "aciklama": "PEDAL SEVİYESİ AYARLAMA BUTONU FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "MST": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4047",
+      "aciklama": "POMPA ÇALIŞMA LAMBASI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ],
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4048",
+      "aciklama": "REDÜKTÖR ÇALIŞMA LAMBASI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4049",
+      "aciklama": "YAĞ SIYIRICI ÇALIŞMA LAMBASI FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "VDL": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      }
+    },
+    {
+      "kod": "K4050",
+      "aciklama": "ULTRASONİK ÜNİTE FONKSİYON KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4051",
+      "aciklama": "ULTRASONİK ÜNİTE GÜRÜLTÜ KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "RTS": "TÜMÜ",
+        "ULT": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4052",
+      "aciklama": "ÇALIŞIRKEN KAPAK AÇILINCA POMPA/SEPET DURUYOR MU?",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4053",
+      "aciklama": "SU SEVİYESİ DÜŞÜKKEN ISITICI ÇALIŞMIYOR MU?",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4054",
+      "aciklama": "SU SEVİYESİ DÜŞÜKKEN POMPA ÇALIŞMIYOR MU?",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4055",
+      "aciklama": "EMNİYET TERMOSTATI (AŞIRI SICAKLIK) KESME TESTİ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4056",
+      "aciklama": "ENERJİ GELİNCE MAKİNE KENDİLİĞİNDEN ÇALIŞMIYOR MU?",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4057",
+      "aciklama": "TAM ÇEVRİM (REÇETE) DENEME YIKAMASI KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4058",
+      "aciklama": "POMPA BASINCI (BAR)",
+      "grup": "FONKSİYON",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4059",
+      "aciklama": "ISINMA SÜRESİ - ORTAMDAN SET SICAKLIĞA (DK)",
+      "grup": "FONKSİYON",
+      "alan_turu": "N",
+      "atanmamis": true
+    },
+    {
+      "kod": "K4060",
+      "aciklama": "NOZZLE PÜSKÜRTME DESENİ VE TIKANIKLIK KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4061",
+      "aciklama": "ANORMAL SES / TİTREŞİM KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K4062",
+      "aciklama": "DENEME PARÇASI TEMİZLİK VE KURULUK KONTROLÜ",
+      "grup": "FONKSİYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5000",
+      "aciklama": "MAKİNE SACLARI ÇİZİK KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5001",
+      "aciklama": "MAKİNE SACLARI EĞİRİLİK KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5002",
+      "aciklama": "MAKİNE SACLARI BOMBE OLUŞUMU KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5003",
+      "aciklama": "MAKİNE DURUŞU EĞİRİLİK KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5004",
+      "aciklama": "MAKİNE YÜZEYİ SATİNELİ SAC UYUMU KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5005",
+      "aciklama": "TESİSAT HATTI İŞARET KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": {
+        "varsayilan": "Montajcı",
+        "KBN": "Kaynakçı",
+        "VDL": "Kaynakçı"
+      },
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5006",
+      "aciklama": "MAKİNE DIŞ SACLARI İŞARET KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5007",
+      "aciklama": "MAKİNE İÇ SACLARI İŞARET KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5008",
+      "aciklama": "EMİŞ FİLTRESİNİN ASİTTE BEKLETİLMESİ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5009",
+      "aciklama": "KESKİN KENAR VE ÇAPAK KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5010",
+      "aciklama": "KAYNAK DİKİŞİ GÖRSEL KALİTE KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5011",
+      "aciklama": "PASLANMAZ YÜZEYDE DEMİR BULAŞMASI / PAS KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5012",
+      "aciklama": "EKSİK VİDA, SOMUN VE KAPAK TAPASI KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K5013",
+      "aciklama": "MAKİNE DIŞ ÖLÇÜLERİ TEKNİK RESİM UYUMU KONTROLÜ",
+      "grup": "GÖRSEL",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6000",
+      "aciklama": "DOLFİN ETİKETİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6001",
+      "aciklama": "MAKİNE KİMLİK ETİKETİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6002",
+      "aciklama": "İŞ GÜVENLİĞİ ETİKETİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6003",
+      "aciklama": "YABANCI DİL ETİKET GRUBU KONTROLÜ (OPSİYONEL)",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6004",
+      "aciklama": "İNTERLOCK KİLİT ETİKETİ KONTROLÜ (OPSİYONEL)",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "MST": [
+          "MST PRO 02",
+          "MST ECO 02"
+        ]
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6005",
+      "aciklama": "HÜCRE İÇERİSİ KAYNAK LEKELERİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6006",
+      "aciklama": "TANK İÇERİSİ KAYNAK LEKELERİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6007",
+      "aciklama": "MAKİNE DIŞI KAYNAK LEKELERİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6008",
+      "aciklama": "KAPAK KAYNAK LEKELERİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Kaynakçı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6009",
+      "aciklama": "HÜCRE İÇERİSİ TEMİZLİK VE PARLATILMA KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6010",
+      "aciklama": "MAKİNE DIŞ YÜZEYİ TEMİZLİK VE PARLATILMA KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6011",
+      "aciklama": "TANK İÇİ TEMİZLİK VE PARLATILMA KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6012",
+      "aciklama": "DOĞRU TEMİZLİK MALZEMESİ KULLANIMI KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6013",
+      "aciklama": "ELEKTRİK TEHLİKESİ ETİKETİ PANO KAPAĞINDA MI?",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6014",
+      "aciklama": "SICAK YÜZEY UYARI ETİKETİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6015",
+      "aciklama": "TOPRAKLAMA (PE) SEMBOLÜ ETİKETİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6016",
+      "aciklama": "DÖNEN PARÇA / EL SIKIŞMA UYARI ETİKETİ KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6017",
+      "aciklama": "TİP ETİKETİ BİLGİLERİ MAKİNE İLE UYUMLU MU?",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6018",
+      "aciklama": "TANK VE HÜCREDE YABANCI MADDE KALDI MI?",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K6019",
+      "aciklama": "TEST SUYU TAHLİYESİ VE KURULAMA KONTROLÜ",
+      "grup": "ETİKET VE TEMİZLİK",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7000",
+      "aciklama": "MAKİNE YANI AMBALAJ KONTROLÜ",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7001",
+      "aciklama": "MAKİNE ÜSTÜ AMBALAJ KONTROLÜ",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7002",
+      "aciklama": "EK PARÇALAR AMBALAJ KONTROLÜ",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7003",
+      "aciklama": "AMBALAJ SARIMININ YETERLİLİĞİ KONTROLÜ",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": "TÜMÜ",
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7004",
+      "aciklama": "MAKİNE EK BİLEŞENİ AMBALAJ KONTROLÜ (YAĞ AYIRICI VB.)",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7005",
+      "aciklama": "HAREKETLİ PARÇALAR NAKLİYE İÇİN SABİTLENDİ Mİ?",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7006",
+      "aciklama": "NEM ALICI (SİLİKA JEL) KONULDU MU?",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K7007",
+      "aciklama": "KALDIRMA NOKTASI / YÖN İŞARETLERİ KONTROLÜ",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K7008",
+      "aciklama": "DOKÜMANLAR AMBALAJA KONULDU MU?",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "atanmamis": true
+    },
+    {
+      "kod": "K7009",
+      "aciklama": "PALET / KIZAK SAĞLAMLIK KONTROLÜ",
+      "grup": "AMBALAJ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8000",
+      "aciklama": "START TUŞU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8001",
+      "aciklama": "STOP TUŞU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8002",
+      "aciklama": "RESET BUTONU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8003",
+      "aciklama": "ACİL STOP BUTONU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8004",
+      "aciklama": "SEPET TEST TUŞU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500"
+      ]
+    },
+    {
+      "kod": "K8005",
+      "aciklama": "HAZIRLIK TUŞU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8006",
+      "aciklama": "KAPAK AÇ TUŞU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8007",
+      "aciklama": "KAPAK KAPAT TUŞU KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8008",
+      "aciklama": "MANUEL SAYFASI KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8009",
+      "aciklama": "MANUEL SAYFASI TÜM IOLARIN BULUNMA KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8010",
+      "aciklama": "MANUEL SAYFASI ÇALIŞAN IOLARIN EKRAN BİLGİSİ KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8011",
+      "aciklama": "MANUEL SAYFASI POMPA ÇALIŞMA VE BİLGİ EŞLEŞMESİ KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8012",
+      "aciklama": "MANUEL SAYFASI FAN GRUBU ÇALIŞMA VE BİLGİ EŞLEŞMESİ KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8013",
+      "aciklama": "MANUEL SAYFASI VALF GRUBU ÇALIŞMA VE BİLGİ EŞLEŞMESİ KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8014",
+      "aciklama": "REÇETE SAYFASI TÜM ZAMAN DEĞERLERİ GİRİLEBİLİRLİK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8015",
+      "aciklama": "REÇETE SAYFASI TÜM SICAKLIK DEĞERLERİ GİRİLEBİLİRLİK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8016",
+      "aciklama": "REÇETE SAYFASI TÜM VAKUM DEĞERLERİ GİRİLEBİLİRLİK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8017",
+      "aciklama": "REÇETE SAYFASI VAKUM DEĞERİ ARALIK SINIRLANDIRILMASI KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8018",
+      "aciklama": "REÇETE SAYFASI SICAKLIK DEĞERİ ARALIK SINIRLANDIRILMASI KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8019",
+      "aciklama": "REÇETE SAYFASI ONAY TUŞU ÇALIŞMASI KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8020",
+      "aciklama": "REÇETE SAYFASI VE ANA SAYFA BİLGİ EŞLEŞMESİ KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8021",
+      "aciklama": "ANA SAYFA SICAKLIK BİLGİLERİ DOĞRULUK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8022",
+      "aciklama": "ANA SAYFA ZAMAN BİLGİLERİ DOĞRULUK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8023",
+      "aciklama": "KURULUM SAYFASI GEÇİŞ SÜRESİ AYARLANABİLİRLİK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8024",
+      "aciklama": "KURULUM SAYFASI GEÇİŞ SÜRESİ İDEAL DEĞER KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8025",
+      "aciklama": "INVERTÖR FREKANS DEĞERLERİ AYARLANABİLİRLİK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8026",
+      "aciklama": "INVERTÖR FREKANS DEĞERLERİ SINIRLANDIRILMA KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8027",
+      "aciklama": "MKŞ - TERMİK ARIZALARI ALARM SAYFASINDA GÖRÜNÜRLÜK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8028",
+      "aciklama": "SİGORTA ATTI BİLGİSİ ALARM SAYFASINDA GÖRÜNÜRLÜK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8029",
+      "aciklama": "HAVA BİLGİSİ - SU BİLGİSİ KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8030",
+      "aciklama": "ALT SEVİYE - ÜST SEVİYE SENSÖR BİLGİSİ DOĞRULUK KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8031",
+      "aciklama": "PLC EKRANINDA TARİH VE SAAT AYARI YAPILDI MI?",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8032",
+      "aciklama": "PLC EKRANINDA TÜM INPUT VE OUTPUTLAR PLC ÜZERİNDEN KONTROL EDİLDİ Mİ?",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8033",
+      "aciklama": "SAFETY PLCDEKİ TÜM İNPUTLAR KONTROL EDİLDİ Mİ?",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "ULT": [
+          "ULT M400 1B L"
+        ]
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8034",
+      "aciklama": "PLC / HMI PROGRAM VERSİYONU",
+      "grup": "PLC",
+      "alan_turu": "TN",
+      "atanmamis": true
+    },
+    {
+      "kod": "K8035",
+      "aciklama": "ALARM GEÇMİŞİ VE SAYAÇLAR SIFIRLANDI MI?",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8036",
+      "aciklama": "HMI DİL SEÇENEĞİ (MÜŞTERİ DİLİ) KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8037",
+      "aciklama": "HMI ŞİFRE / YETKİ SEVİYELERİ KONTROLÜ",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K8038",
+      "aciklama": "PLC PROGRAM YEDEĞİ ALINDI MI?",
+      "grup": "PLC",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9000",
+      "aciklama": "KALİTE KONTROL BELGESİ VAR MI?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9001",
+      "aciklama": "ELEKTRİK DİYAGRAMI VAR MI?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9002",
+      "aciklama": "P&ID DİYAGRAMI VAR MI ?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9003",
+      "aciklama": "KULLANIM KULAVUZU VAR MI?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9004",
+      "aciklama": "GARANTİ BELGESİ VAR MI?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9005",
+      "aciklama": "FOTOĞRAFLAR MAKİNENİN 4 YÖNDEN GÖRÜNÜŞÜ",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9006",
+      "aciklama": "FOTOĞRAFLAR ŞARTNAMEDEKİ OPSİYONLARIN GÖRÜNÜŞÜ",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9007",
+      "aciklama": "FOTOĞRAFLAR ETİKET GÖRÜNTÜLERİ",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9008",
+      "aciklama": "FOTOĞRAFLAR YIKAMA HÜCRE İÇERİSİ",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9009",
+      "aciklama": "FOTOĞRAFLAR POMPALAR",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9010",
+      "aciklama": "FOTOĞRAFLAR ELEKTRİK PANOSU",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9015",
+      "aciklama": "CE UYGUNLUK BEYANI VAR MI?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9016",
+      "aciklama": "ELEKTRİKSEL GÜVENLİK TEST RAPORU EKLENDİ Mİ?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9017",
+      "aciklama": "YEDEK PARÇA LİSTESİ VAR MI?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9018",
+      "aciklama": "BAKIM TALİMATI VAR MI?",
+      "grup": "DÖKÜMANTASYON",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "projeler": [
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9011",
+      "aciklama": "MAKİNE KAYNAKÇISI",
+      "grup": "BİLGİ",
+      "alan_turu": "TN",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9012",
+      "aciklama": "MAKİNE MONTAJCISI",
+      "grup": "BİLGİ",
+      "alan_turu": "TN",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9013",
+      "aciklama": "MAKİNE KALİTE KONTROLCÜSÜ",
+      "grup": "BİLGİ",
+      "alan_turu": "TN",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    },
+    {
+      "kod": "K9014",
+      "aciklama": "MAKİNE OPSİYON LİSTESİNDEKİ YAPILAN TÜM SEÇİMLER MAKİNEDE VAR MI?",
+      "grup": "BİLGİ",
+      "alan_turu": "T",
+      "hata_sorumlusu": "Montajcı",
+      "modeller": {
+        "LYM": "TÜMÜ",
+        "VDL": "TÜMÜ",
+        "KBN": "TÜMÜ",
+        "RTS": "TÜMÜ",
+        "PYT": "TÜMÜ",
+        "MST": [
+          "MTS LVB 60",
+          "MST LVB 100"
+        ],
+        "ULT": "TÜMÜ",
+        "KNV": "TÜMÜ"
+      },
+      "projeler": [
+        "KNV 30 3000",
+        "KNV 90 7500",
+        "ULT M200 3B"
+      ]
+    }
+  ]
+}

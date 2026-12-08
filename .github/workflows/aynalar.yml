@@ -1,0 +1,65 @@
+# Yayın aynaları: docx'teki kalitex/<uygulama> ve apps/ppx klasörleri eski depolarına birebir kopyalanır
+# (ayar araclar/aynalar.json, araç araclar/ayna.mjs). https://thevanerr.github.io/KaliteX/ … adresleri ve telefonlara
+# kurulu uygulamalar değişmez. Aynalar elle düzenlenmez: değişiklik docx'te yapılır, buradan gider.
+# Her ayna kendi dağıtım anahtarıyla gönderilir (deploy key: yalnız o depoya yazabilir). Özel anahtar docx'te
+# Settings → Secrets and variables → Actions altında aynalar.json'daki "anahtar" adıyla durur; yoksa o ayna uyarıyla atlanır.
+# Koruma: aynaya docx dışından içerik değişikliği gelmişse ayna yazılmaz, iş hata verir (ayrıntı ayna.mjs başında).
+# O değişiklik bilerek ezilecekse: Actions → Aynalar → Run workflow → "zorla".
+name: Aynalar
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kalitex/**'
+      - 'apps/ppx/**'
+      - 'araclar/ayna*'
+      - '.github/workflows/aynalar.yml'
+  workflow_dispatch:
+    inputs:
+      zorla:
+        description: 'Aynadaki docx dışı değişikliği ez (yalnız koruma uyarısı görüldüyse ve o değişiklik istenmiyorsa)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aynalar
+  cancel-in-progress: false
+
+jobs:
+  ayna:
+    name: ${{ matrix.ad }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ad: kalitex, anahtar: AYNA_KALITEX }
+          - { ad: kalitex-ekip, anahtar: AYNA_KALITEX_EKIP }
+          - { ad: kalitex-gorev, anahtar: AYNA_KALITEX_GOREV }
+          - { ad: kalitex-pano, anahtar: AYNA_KALITEX_PANO }
+          - { ad: p-px, anahtar: AYNA_P_PX }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # aynanın commit mesajına, aynaya giren dosyaları en son değiştiren docx commit'i yazılır
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ayna aracı testi
+        run: node araclar/ayna-test.mjs
+      - name: KaliteX yayın öncesi denetim
+        if: startsWith(matrix.ad, 'kalitex')
+        run: node kalitex/kalitex-test.mjs
+      - name: P&PX testleri
+        if: matrix.ad == 'p-px'
+        working-directory: apps/ppx
+        run: npm test
+      - name: Gönder
+        env:
+          AYNA_ANAHTARI: ${{ secrets[matrix.anahtar] }}
+          AYNA_ZORLA: ${{ inputs.zorla }}
+        run: node araclar/ayna.mjs --gonder --ad ${{ matrix.ad }}
