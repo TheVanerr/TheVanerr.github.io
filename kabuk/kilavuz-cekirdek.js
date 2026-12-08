@@ -68,10 +68,11 @@
     { id: 'kumanda', ad: 'Kumanda devresi gerilimi', layout: ['elektrik', 'kumanda'], bul: (sk) => /^kumanda (devresi )?gerilimi$/.test(sk) },
     { id: 'hava-hazirlama', ad: 'Basınçlı hava hazırlama', layout: ['pnomatik', 'hazirlik'], bul: (sk) => /hava hazirlama|sartlandirici/.test(sk) },
     { id: 'ust-koruma', ad: 'Besleme hattı koruması (müşteri tarafı)', layout: ['elektrik', 'ust_koruma'],
-      bul: (sk) => /musteri tarafi (hat )?(koruma|sigorta)|hat korumasi|besleme (hatti )?(korumasi|sigortasi)|on koruma/.test(sk) },
+      // "ön koruma" kelime başından ("korozyon koruma" değil)
+      bul: (sk) => /musteri tarafi (hat )?(koruma|sigorta)|\bhat korumasi|besleme (hatti )?(korumasi|sigortasi)|\bon koruma/.test(sk) },
     // Layout'taki öneri müşteri tarafının kaçak akım korumasıdır (pano içindeki kaçak akım röleleri değil)
     { id: 'kacak-akim', ad: 'Besleme tarafı kaçak akım koruması', layout: ['elektrik', 'rcd'],
-      bul: (sk) => /kacak akim/.test(sk) && /musteri|besleme|on koruma|\bhat\b|tesisat/.test(sk) && !/pano ici|kodu/.test(sk) },
+      bul: (sk) => /kacak akim/.test(sk) && /musteri|besleme|\bon koruma|\bhat\b|tesisat/.test(sk) && !/pano ici|kodu/.test(sk) },
     { id: 'kablo', ad: 'Besleme kablosu', layout: ['elektrik', 'kablo_oneri'], yedek: ['elektrik', 'kablo'],
       bul: (sk) => /^besleme kablosu( kesiti| onerisi| tipi)?$|^(besleme )?kablo kesiti/.test(sk) },
     { id: 'topraklama', ad: 'Şebeke / topraklama sistemi', layout: ['elektrik', 'topraklama'],
@@ -155,8 +156,26 @@
       const x = alan.tam ? Math.round(n) : n;
       return { sayi: { min: x, max: x }, yol };
     }
-    const metin = ceviriDegeri(v);
+    const metin = yerTutucuDoldur(ceviriDegeri(v), layout);
     return metin ? { metin, yol } : null;
+  }
+
+  /** Layout standart metinlerindeki yer tutucular LAYOUTX'teki gibi doldurulur: {A} ana şalter, {kesit} kablo kesiti,
+   *  {V} gerilim. Değeri olmayan ya da tanınmayan yer tutucu kalırsa metin önerilmez (DATA'ya "{A}" yazılmaz). */
+  function yerTutucuDoldur(metin, layout) {
+    if (!metin) return null;
+    const el = (layout && layout.elektrik) || {};
+    const degerler = { A: el.ana_salter_a, kesit: (el.kablo || {}).kesit_mm2, V: el.gerilim_v };
+    const out = {};
+    for (const [dil, s] of Object.entries(metin)) {
+      const t = String(s || '').replace(/\{(A|kesit|V)\}/g, (m, k) => {
+        const n = C.sayi(String(degerler[k] == null ? '' : degerler[k]));
+        return n > 0 ? sayiYaz(n, dil === 'en' ? 'en' : 'tr') : m;
+      });
+      if (/\{[A-Za-z_]+\}/.test(t)) return null;
+      out[dil] = t;
+    }
+    return out;
   }
 
   /* ─── Kaynak değer (sahibine göre) ──────────────────────── */

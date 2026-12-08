@@ -21,8 +21,11 @@ const LAYOUT = {
   elektrik: {
     besleme: { tr: '3~ 400 V AC + N + PE, 50 Hz', en: '3-phase 400 V AC + N + PE, 50 Hz', de: '3~ 400 V AC + N + PE, 50 Hz' },
     kumanda: { tr: '24 V DC / 220 V AC kontaktör bobinleri', en: '24 V DC / 220 V AC contactor coils', de: '24 V DC / 220 V AC Schützspulen' },
-    ust_koruma: { tr: 'Müşteri panosunda 40 A gG sigorta', en: '40 A gG fuses in the customer board', de: '40 A gG Sicherungen kundenseitig' },
-    kablo_oneri: { tr: '5 × 10 mm² Cu', en: '5 × 10 mm² Cu', de: '5 × 10 mm² Cu' },
+    // LAYOUTX standart metinleri: {A} ana şalter, {kesit} kablo kesiti, {V} gerilim
+    ana_salter_a: 40,
+    kablo: { kesit_mm2: 10 },
+    ust_koruma: { tr: 'Müşteri panosunda {A} A gG sigorta', en: '{A} A gG fuses in the customer board', de: '{A} A gG Sicherungen kundenseitig' },
+    kablo_oneri: { tr: '5 × {kesit} mm² Cu', en: '5 × {kesit} mm² Cu', de: '5 × {kesit} mm² Cu' },
     yukler: [{ ref: 'M1', ad: { tr: 'Yıkama pompası', en: 'Washing pump', de: 'Waschpumpe' }, kw: '3', koruma: 'termik', sayfa: '4' }]
   },
   pnomatik: { basinc: { tr: '~6 bar, kuru hava', en: '~6 bar, dry air', de: '~6 bar, trockene Luft' }, hazirlik: { tr: 'Filtre-regülatör → ana valf', en: 'Filter regulator → main valve', de: 'Filterregler → Hauptventil' } },
@@ -158,8 +161,10 @@ test('metin değeri üç dilde layout\'tan; çeviri satırı eksikse kendiliğin
   assert.deepStrictEqual(s.oneri, { tr: 'ön 1000 mm, arka 800 mm, sol 600 mm, sağ 600 mm', en: 'front 1000 mm, rear 800 mm, left 600 mm, right 600 mm', de: 'vorne 1000 mm, hinten 800 mm, links 600 mm, rechts 600 mm' });
   const kablo = bul('Besleme kablosu kesiti');
   assert.ok(K.yazilabilir(kablo), 'kablo önerisi üç dilde');
+  assert.strictEqual(kablo.oneri.tr, '5 × 10 mm² Cu', 'layout yer tutucusu ({kesit}) değeriyle');
   const sigorta = bul('Önerilen besleme sigortası / devre kesici');
   assert.strictEqual(sigorta.durum, 'doldur');
+  assert.strictEqual(sigorta.oneri.tr, 'Müşteri panosunda 40 A gG sigorta', '{A} ana şalter akımıyla');
   assert.ok(sigorta.ceviriEksik && !K.yazilabilir(sigorta), 'DE satırı yok: elle');
   const hava = bul('Basınçlı hava hazırlama grubu');
   assert.ok(hava.ceviriEksik && !K.yazilabilir(hava), 'çok dilli DATA, çeviri satırı yok');
@@ -184,6 +189,10 @@ test('yanlış anahtara yazılmaz: kabin / gövde ölçüsü, frekans invertör�
   assert.ok(!inv || inv.alan !== 'frekans', 'frekans invertörü besleme frekansı değildir');
   const rcd = bul('Pano içi kaçak akım koruması');
   assert.ok(!rcd || rcd.alan !== 'kacak-akim', 'pano içindeki röleler müşteri tarafı önerisi değildir');
+  // "korozyon koruma" içindeki "on koruma" ön koruma değildir; "Ön koruma sigortası" ise müşteri tarafı korumasıdır
+  const alanOf = (anahtar) => (K.ALANLAR.find((a) => a.bul(anahtar.toLowerCase().replace(/ö/g, 'o').replace(/ı/g, 'i'), 'TASIMA', null)) || {}).id;
+  assert.strictEqual(alanOf('Nem koruma / korozyon koruma'), undefined, 'taşıma ambalajı besleme koruması değildir');
+  assert.strictEqual(alanOf('Ön koruma sigortası'), 'ust-koruma');
   assert.ok(satirlar.every((r) => r.durum !== 'doldur' || r.oneri), 'her doldurma önerisinin değeri var');
 });
 
