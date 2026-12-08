@@ -278,8 +278,9 @@
         continue;
       }
       if (konu === 'olcu') {
+        // Birden çok üçlü (ör. kapak kapalı · kapak açık) hepsi adaydır; ilki gösterilir ve düzeltmede kullanılır
         const b = boyutlar(ham, ['mm', 'cm', 'm'].includes(birim) ? birim : null);
-        if (b.length) ekle('olcu', { boyutlar: [b[0]] });
+        if (b.length) ekle('olcu', { boyutlar: b });
         continue;
       }
       const temel = KONU_BIRIMI[konu];

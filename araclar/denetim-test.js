@@ -68,6 +68,7 @@ test('etiket + değer → olgular (konunun birimindeki sayılar)', () => {
   const o = (e, v, b) => C.etiketOlgulari(e, v, { belge: 'x' }, b).map((x) => [x.konu, x.degerler ? x.degerler.map((y) => y.min) : x.boyutlar || x.metin]);
   assert.deepStrictEqual(o('Toplam güç / Akım', '11 kW / 25 A'), [['guc', [11]], ['akim-anma', [25]]]);
   assert.deepStrictEqual(o('Dış ölçüler · ağırlık', '2300 × 2000 × 2520 mm · ≈ 1200 kg boş, dolu ≈ 1800 kg'), [['agirlik', [1200]], ['olcu', [[2300, 2000, 2520]]]]);
+  assert.deepStrictEqual(o('Dış ölçüler (U × G × Y)', '1400 × 950 × 1250 mm (kapak kapalı) · 1400 × 1300 × 1650 mm (kapak 45° açık)'), [['olcu', [[1400, 950, 1250], [1400, 1300, 1650]]]]);
   assert.deepStrictEqual(o('Besleme gerilimi ve frekansı', '380 V, 50 Hz, 3 faz'), [['gerilim', [380]], ['frekans', [50]], ['faz', [3]]]);
   assert.deepStrictEqual(o('Faz sayısı', '3'), [['faz', [3]]]);
   assert.deepStrictEqual(o('Besleme gerilimi (V)', '380'), [['gerilim', [380]]]);
@@ -149,6 +150,9 @@ test('ölçüler: eksen sırası önemsiz; biri farklıysa fark, çoğu farklıy
   assert.strictEqual(b[0].seviye, 'fark');
   b = C.karsilastir([o('a', 'olcu', { boyutlar: [[2300, 2000, 2520]] }), o('b', 'olcu', { boyutlar: [[2000, 1950, 2213]] })]);
   assert.strictEqual(b[0].seviye, 'celiski');
+  // Belgede kapak kapalı ve açık ölçüler birlikte: öbür belge hangisini veriyorsa onunla eşleşir
+  b = C.karsilastir([o('a', 'olcu', { boyutlar: [[1400, 950, 1250], [1400, 1300, 1650]] }), o('b', 'olcu', { boyutlar: [[1400.2, 1300.1, 1650.4]] })]);
+  assert.strictEqual(b.length, 0);
 });
 
 test('model, müşteri, seri; belge içi yazım farkı', () => {
