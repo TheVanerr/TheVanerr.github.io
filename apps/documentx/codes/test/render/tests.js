@@ -115,6 +115,10 @@ async function testParser() {
   check('iç içe numaralı liste → 3 blok', ols.length === 3, ols.length);
   check('alt liste md-depth-1, 2 madde', ols[1] && ols[1].classList.contains('md-depth-1') && ols[1].children.length === 2);
   check('üst liste alt listeden sonra 3 ile devam eder', ols[2] && ols[2].start === 3, ols[2] && ols[2].start);
+  const grup = blocksOf(['1. Kapağı açın.', '2. Kapağı kapatın.', '', '**Enerji verme**', '', '3. Ana şalteri açın.', '4. RESET butonuna basın.'].join('\n'))
+    .filter(b => b.tagName === 'OL');
+  check('kalın satırla ayrılan grup kaynaktaki numarayla (3) devam eder', grup.length === 2 && grup[0].start === 1 && grup[1].start === 3,
+    grup.map(o => o.start).join(','));
   const uls = blocks.filter(b => b.tagName === 'UL' && !b.querySelector('.li-signal'));
   check('iç içe madde işaretli liste → 3 blok', uls.length === 3, uls.length);
 

@@ -110,6 +110,8 @@ function listBlocksFromItems(items, src) {
   const blocks = [];
   const stack = [items[0].indent];
   const counters = [];
+  // Kalın satırla ayrılan adım grupları kaynakta kesintisiz numaralanır ("**Enerji verme**" → "7. …"): liste kaynaktaki ilk numarayla başlar
+  if (items[0].ordered && items[0].num > 1) counters[0] = items[0].num - 1;
   let group = null;
 
   const flush = () => {
@@ -334,7 +336,7 @@ function mdToBlocks(md, src) {
       while (i < lines.length) {
         const m = lines[i].match(LIST_LINE_RX);
         if (!m) break;
-        items.push({ indent: indentWidth(m[1]), ordered: /\d/.test(m[2]), text: m[3], line: i + 1 });
+        items.push({ indent: indentWidth(m[1]), ordered: /\d/.test(m[2]), num: parseInt(m[2], 10), text: m[3], line: i + 1 });
         i++;
       }
       listBlocksFromItems(items, src).forEach(b => blocks.push(b));
