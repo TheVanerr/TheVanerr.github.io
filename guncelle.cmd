@@ -2,7 +2,8 @@
 rem DOCX guncelle: kodu (bu klasor: DOCX, KaliteX, PPX; GitHub'da TheVanerr.github.io) ve veriyi (yandaki docx-veri,
 rem KaliteX arsivi dahil) GitHub'dan tek seferde ceker. docx-veri yoksa indirir. Yerel isler korunur: gonderilmemis
 rem commit'ler yeni gelenlerin ustune alinir, kaydedilmemis degisiklikler bekletilip geri konur, git'e eklenmemis
-rem dosyalara dokunulmaz. Cakisma olursa o klasor durur ve ne yapilacagi yazilir; hicbir sey silinmez. Pencere sonda
+rem dosyalara dokunulmaz. Cakisma olursa o klasor durur ve ne yapilacagi yazilir; hicbir sey silinmez. docx-veri'deki
+rem STEP ve buyuk CAD dosyalari Git LFS'le iner (git-lfs Git for Windows'la gelir; yoksa durur). Pencere sonda
 rem bekler; beklemeden calistirmak icin: guncelle.cmd /bekleme
 rem Not: parantezli bloklarin icinde degisken yazdirilmaz (klasor adindaki parantez blogu bozar).
 chcp 65001 >nul
@@ -18,6 +19,13 @@ set "SORUN=1"
 echo Git bulunamadi: https://git-scm.com/download/win adresinden kurup tekrar deneyin.
 goto son
 :git_var
+git lfs version >nul 2>nul
+if not errorlevel 1 goto lfs_var
+set "SORUN=1"
+echo Git LFS bulunamadi; docx-veri'deki STEP ve buyuk CAD dosyalari onunla iner.
+echo Git'i https://git-scm.com/download/win adresinden yeniden kurun (kurulumda Git LFS secili kalsin), sonra tekrar deneyin.
+goto son
+:lfs_var
 
 rem Kod deposunun adi 08.12.2026'da docx'ten TheVanerr.github.io'ya degisti: eski adres GitHub'da yonlendirilir, yenisi yazilir
 set "ADRES="
@@ -29,7 +37,7 @@ if defined YENI git -C "%KOD%" remote set-url origin "%YENI%"
 if defined YENI echo Kod deposunun adresi yenilendi: TheVanerr.github.io
 
 call :cek "%KOD%" "docx: kod (DOCX, KaliteX, PPX)"
-if exist "%UST%\docx-veri\.git" (call :cek "%UST%\docx-veri" "docx-veri: veri") else (call :indir)
+if exist "%UST%\docx-veri\.git" (call :cek "%UST%\docx-veri" "docx-veri: veri" lfs) else (call :indir)
 
 where node >nul 2>nul
 if errorlevel 1 echo Not: Node.js yok; test modu ve araclar icin gerekir: https://nodejs.org
@@ -48,6 +56,7 @@ git -C "%~1" pull --rebase --autostash
 if errorlevel 1 goto cek_hata
 rem bekletilen degisiklik geri konurken cakistiysa git hata vermez: cakisan dosya var mi?
 for /f "delims=" %%f in ('git -C "%~1" diff --name-only --diff-filter=U 2^>nul') do goto cek_cakisma
+if /i "%~3"=="lfs" call :lfs "%~1" "%~2"
 goto :eof
 :cek_hata
 set "SORUN=1"
@@ -70,7 +79,23 @@ if defined ADRES if /i "%ADRES:~-24%"=="/TheVanerr.github.io.git" set "VERI=%ADR
 echo.
 echo === docx-veri yok, indiriliyor: %UST%\docx-veri
 git clone "%VERI%" "%UST%\docx-veri"
-if not errorlevel 1 goto :eof
+if errorlevel 1 goto indir_hata
+call :lfs "%UST%\docx-veri" "docx-veri: veri"
+goto :eof
+:indir_hata
 set "SORUN=1"
 echo docx-veri indirilemedi. Gizli depodur: GitHub hesabiyla giris istenirse girin, sonra tekrar deneyin.
+goto :eof
+
+:lfs
+rem Git LFS: gonderirken buyuk dosyalari da yukleyen kanca kurulur (yalniz bu depoda). git pull bu dosyalari zaten
+rem indirir; git lfs pull eksik kalani tamamlar (ornegin git-lfs'siz cekilmis eski kopyada kalan isaretci dosyalar).
+git -C "%~1" lfs install --local >nul
+if errorlevel 1 goto lfs_hata
+git -C "%~1" lfs pull
+if errorlevel 1 goto lfs_hata
+goto :eof
+:lfs_hata
+set "SORUN=1"
+echo %~2: Git LFS dosyalari (STEP ve buyuk CAD) indirilemedi; yukaridaki mesaja bakin. Internet baglantisini ve GitHub girisini kontrol edip tekrar deneyin.
 goto :eof
