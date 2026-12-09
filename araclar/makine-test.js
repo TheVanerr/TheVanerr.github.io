@@ -63,6 +63,7 @@ test('yol kuralları: her uygulamanın belgesi ve açılış adresi', () => {
   assert.strictEqual(pano.tur, 'pano');
   assert.deepStrictEqual(pano.ac, { hash: '#kutu/p/1234567-ORNEK-KBN%202B%201650' });
   assert.strictEqual(e('electricx', 'ETIKET/projeler/Yedekler/1234567__20260101-120000.json'), null, 'yedekler belge değildir');
+  assert.deepStrictEqual(e('electricx', 'ETIKET/projeler/1234567-ORNEK-KBN_2B.panoetiket.json').ac, { hash: '#etiket/p/1234567-ORNEK-KBN_2B.panoetiket' });
   const sema = e('electricx', 'SEMA/projeler/1234567-ORNEK-KBN 2B 1650/kaynak/1234567-ORNEK-KBN 2B 1650 ELECTRICAL SCHEMATIC.pdf');
   assert.strictEqual(sema.tur, 'sema');
   assert.strictEqual(sema.ad, '1234567-ORNEK-KBN 2B 1650');

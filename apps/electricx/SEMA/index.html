@@ -213,7 +213,28 @@
   .liste-satir .ad { font-weight: 600; overflow-wrap: anywhere; }
   .liste-satir small { display: block; color: var(--soluk); font-size: 12px; font-weight: 400; }
   .liste-satir .islem { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
-  .liste-satir.secili { box-shadow: inset 3px 0 0 var(--kirmizi); }
+  /* Proje kartları: elektrik kutularındaki gibi (ortak/tema.css > .project-card) */
+  .proje-kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; align-content: start; padding: 4px 2px 10px; }
+  .proje-kart { position: relative; display: flex; flex-direction: column; background: #fff; color: #1a1a2e; border-radius: 4px; padding: 18px 18px 14px 34px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.35); transition: transform .12s, box-shadow .12s; }
+  .proje-kart::before { content: ""; position: absolute; left: 12px; top: 12px; bottom: 12px; width: 8px; background: var(--kirmizi); }
+  .proje-kart.kaynaksiz::before { background: var(--uyari); }
+  .proje-kart:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+  .proje-kart.secili { outline: 3px solid var(--kirmizi-acik); outline-offset: 2px; }
+  .pk-no { color: var(--kirmizi); font-size: 21px; font-weight: 700; letter-spacing: .02em; overflow-wrap: anywhere; }
+  .pk-model { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .pk-firma { color: #5b6270; font-size: 13px; margin-top: 1px; min-height: 1.35em; }
+  .pk-cipler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .pk-cip { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #eef0f4; color: #5b6270; }
+  .pk-cip.dil { background: #1a1a2e; color: #fff; font-weight: 600; }
+  .pk-cip.uyari { background: #fff3d6; color: #8a5a00; font-weight: 600; }
+  .pk-meta { margin-top: 10px; font-size: 11.5px; color: #7a8190; min-height: 1.35em; }
+  .pk-islem { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 10px; border-top: 1px solid #e6e8ee; }
+  .pk-meta + .pk-islem { margin-top: 12px; }
+  .pk-islem .dugme { background: #f3f4f7; border-color: #d9dce3; color: #1a1a2e; }
+  .pk-islem .dugme:hover { background: #e6e8ee; }
+  .pk-islem .dugme.tehlike { color: #b00000; background: none; border-color: transparent; }
+  .pk-islem .dugme.tehlike:hover { background: #fde8e8; }
+  .proje-kartlar .bos-satir { grid-column: 1 / -1; }
   .son-projeler { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.14); }
   .son-projeler h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--masa-soluk); text-transform: uppercase; letter-spacing: .04em; }
   .son-projeler .son-liste { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }

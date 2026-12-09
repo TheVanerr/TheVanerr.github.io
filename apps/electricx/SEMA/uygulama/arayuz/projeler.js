@@ -10,7 +10,7 @@
   const ozet = el("div", { class: "ozetler" });
   const ara = el("input", { type: "search", placeholder: "Seri, firma, model veya dosya adı ara", autocomplete: "off", "aria-label": "Projelerde ara" });
   ara.addEventListener("input", () => { a.ara = ara.value; yaz(); });
-  const liste = el("div", { class: "liste" });
+  const liste = el("div", { class: "proje-kartlar" });
   const bilgi = el("p", { class: "not" });
   kok.append(
     el("div", { class: "panel-ust" }, el("h2", { metin: "Projeler" }), ozet),
@@ -169,46 +169,62 @@
   const aranan = (p) => [p.klasor, p.seri, p.firma, p.model, p.kaynak && p.kaynak.ad, p.ayar && p.ayar.ad, ...(p.ciktilar || []).map((c) => c.ad)].filter(Boolean).join(" ");
   const sonTarih = (p) => p.uretim || p.guncelleme || p.olusturma || "";
 
+  /** Kart: elektrik kutularındaki gibi (seri, model, firma, çipler); karta tıklayınca proje açılır */
+  function kart(p, adlar) {
+    const ay = p.ayar || {};
+    const ciktilar = p.ciktilar || [];
+    const ciktiBoyut = ciktilar.reduce((s, c) => s + (c.boyut || 0), 0);
+    const dilYok = !(ay.diller && ay.diller.length);
+    const dur = (f) => (e) => { e.stopPropagation(); f(p); };
+    const cipler = [];
+    for (const d of ay.diller || []) cipler.push(el("span", { class: "pk-cip dil", metin: d }));
+    if (ciktilar.length) cipler.push(el("span", { class: "pk-cip", metin: `${ciktilar.length} çıktı${p.sayfa ? ` · ${p.sayfa} sayfa` : ""} · ${U.boyutYaz(ciktiBoyut)}` }));
+    else cipler.push(el("span", { class: "pk-cip uyari", metin: "Çıktı kaydedilmedi" }));
+    if (!p.kaynak) cipler.push(el("span", { class: "pk-cip uyari", metin: "Kaynak PDF yok" }));
+    if (p.surum) cipler.push(el("span", { class: "pk-cip", metin: `${p.surum} önceki sürüm` }));
+    const ac_ = () => (p.kaynak ? ac(p) : dosyalarPenceresi(p));
+    const k = el("article", {
+      class: "proje-kart" + (p.klasor === hal.proje ? " secili" : "") + (p.kaynak ? "" : " kaynaksiz"),
+      tabindex: "0", role: "button", "aria-label": `${p.klasor} projesini aç`,
+      title: p.kaynak ? `Aç: ${p.kaynak.ad}` : "Kaynak PDF yok: dosyaları gösterir",
+      onclick: ac_, onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === k) { e.preventDefault(); ac_(); } },
+    },
+      el("div", { class: "pk-no", metin: p.seri || p.klasor }),
+      el("div", { class: "pk-model", metin: p.seri ? p.model || p.klasor : "Seri no yok" }),
+      el("div", { class: "pk-firma", metin: p.firma || " " }),
+      el("div", { class: "pk-cipler" }, cipler),
+      el("div", { class: "pk-meta", metin: [sonTarih(p) ? `Son kayıt ${U.tarihYaz(sonTarih(p))}` : "", p.kim ? adlar[p.kim] || p.kim : ""].filter(Boolean).join(" · ") }),
+      el("div", { class: "pk-islem" },
+        el("button", { class: "dugme kucuk", type: "button", disabled: !p.kaynak || dilYok, metin: "Yeniden çevir", onclick: dur(yenidenCevir),
+          title: dilYok ? "Dil seçilmemiş: projeyi açıp dil seçin" : "Kayıtlı ayarlarla güncel kütüphaneyle yeniden çevirir ve kaydeder" }),
+        el("button", { class: "dugme kucuk", type: "button", disabled: !ciktilar.length, metin: "İndir", onclick: dur(indir) }),
+        el("button", { class: "dugme kucuk", type: "button", metin: "Dosyalar", onclick: dur(dosyalarPenceresi) }),
+        el("button", { class: "dugme kucuk sade tehlike", type: "button", metin: "Sil", onclick: dur(sil) })));
+    return k;
+  }
+
   let yazNo = 0;
   async function yaz() {
     sonlariYaz();
     if (hal.sekme !== "projeler") return;
     const no = ++yazNo;
     ozet.textContent = "";
-    liste.textContent = "";
     if (!etkin()) {
+      liste.textContent = "";
       liste.hidden = true;
       bilgi.textContent = "Projeler ELECTRICX veritabanında saklanır; bu sürümde kullanılamaz.";
       return;
     }
     liste.hidden = false;
-    bilgi.textContent = "Her makinenin şeması kendi klasöründe (SEMA/projeler/<seri>-<FİRMA>-<MODEL>/): kaynak PDF, son çeviri ayarı (kapak adı, tarih, diller, tasarım), Kaydet ile üretilen çıktılar ve önceki sürümleri. Aç kaynağı kayıtlı ayarlarla önizlemede açar; Yeniden çevir güncel kütüphaneyle üretip kaydeder.";
+    bilgi.textContent = "Her makinenin şeması kendi klasöründe (SEMA/projeler/<seri>-<FİRMA>-<MODEL>/): kaynak PDF, son çeviri ayarı, kaydedilen çıktılar ve önceki sürümleri. Karta tıklayınca kaynak kayıtlı ayarlarla açılır; Yeniden çevir güncel kütüphaneyle üretip kaydeder.";
     const q = Hafiza.anahtar(a.ara || "");
     const gorunen = a.liste.filter((p) => !q || Hafiza.anahtar(aranan(p)).includes(q));
     ozet.append(el("span", {}, el("b", { metin: a.liste.length }), " proje"));
-    if (!a.hazir) { liste.appendChild(el("div", { class: "bos-satir", metin: "Projeler yükleniyor…" })); return; }
-    if (!gorunen.length) { liste.appendChild(el("div", { class: "bos-satir", metin: a.liste.length ? "Eşleşen proje yok." : "Henüz proje yok. Bıraktığınız her şema PDF'i kendi projesine saklanır." })); return; }
+    if (!a.hazir) { liste.replaceChildren(el("div", { class: "bos-satir", metin: "Projeler yükleniyor…" })); return; }
+    if (!gorunen.length) { liste.replaceChildren(el("div", { class: "bos-satir", metin: a.liste.length ? "Eşleşen proje yok." : "Henüz proje yok. Bıraktığınız her şema PDF'i kendi projesine saklanır." })); return; }
     const adlar = await Bulut.adlar([...new Set(gorunen.map((p) => p.kim).filter(Boolean))]);
     if (no !== yazNo) return; // bu arada daha yeni bir çizim başladı
-    for (const p of gorunen) {
-      const ay = p.ayar || {};
-      const ciktiBoyut = (p.ciktilar || []).reduce((s, c) => s + (c.boyut || 0), 0);
-      const dilYok = !(ay.diller && ay.diller.length);
-      liste.appendChild(el("div", { class: "liste-satir" + (p.klasor === hal.proje ? " secili" : "") },
-        el("div", { class: "ad" }, p.klasor,
-          el("small", { metin: p.kaynak ? `Kaynak: ${p.kaynak.ad}` : "Kaynak PDF yok: yalnız teslim edilen çıktılar" })),
-        el("div", { style: { fontSize: "13px" } }, sonTarih(p) ? U.tarihYaz(sonTarih(p)) : "",
-          el("small", { metin: [p.kim ? adlar[p.kim] || "" : "", (ay.diller || []).join(", "), ay.ayri ? "her dil ayrı" : ""].filter(Boolean).join(" · ") })),
-        el("div", { style: { fontSize: "13px", color: "var(--soluk)" },
-          metin: (p.ciktilar || []).length ? `${p.ciktilar.length} çıktı${p.sayfa ? ` · ${p.sayfa} sayfa` : ""} · ${U.boyutYaz(ciktiBoyut)}` : "Çıktı kaydedilmedi" }),
-        el("div", { class: "islem" },
-          el("button", { class: "dugme kucuk", type: "button", disabled: !p.kaynak, metin: "Aç", onclick: () => ac(p), title: "Kaynağı kayıtlı ayarlarıyla önizlemede açar" }),
-          el("button", { class: "dugme kucuk", type: "button", disabled: !p.kaynak || dilYok, metin: "Yeniden çevir", onclick: () => yenidenCevir(p),
-            title: dilYok ? "Dil seçilmemiş: Aç ile açıp dil seçin" : "Kayıtlı ayarlarla güncel kütüphaneyle yeniden çevirir ve kaydeder" }),
-          el("button", { class: "dugme kucuk", type: "button", disabled: !(p.ciktilar || []).length, metin: "İndir", onclick: () => indir(p) }),
-          el("button", { class: "dugme kucuk", type: "button", metin: "Dosyalar", onclick: () => dosyalarPenceresi(p) }),
-          el("button", { class: "dugme kucuk sade tehlike", type: "button", metin: "Sil", onclick: () => sil(p) }))));
-    }
+    liste.replaceChildren(...gorunen.map((p) => kart(p, adlar)));
   }
 
   /** Önizlemenin boş ekranında son projeler: tıklanınca açılır */

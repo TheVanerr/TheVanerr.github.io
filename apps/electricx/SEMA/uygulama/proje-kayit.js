@@ -127,17 +127,19 @@
     });
   }
 
-  /** Bütün projeler, son değişen önce. */
+  /** Bütün projeler, son değişen önce. Her kayıtta surum: önceki sürüm sayısı. */
   async function listele(depo) {
-    const klasorler = new Set();
+    const klasorler = new Map();
     for (const r of await depo.list("")) {
-      const i = r.path.indexOf("/");
-      if (i > 0) klasorler.add(r.path.slice(0, i));
+      const parca = r.path.split("/");
+      if (parca.length < 2) continue;
+      if (!klasorler.has(parca[0])) klasorler.set(parca[0], new Set());
+      if (parca[1] === "surumler" && parca.length >= 4) klasorler.get(parca[0]).add(parca[2]);
     }
     const hepsi = [];
-    for (const k of klasorler) {
+    for (const [k, surumler] of klasorler) {
       const p = await oku(depo, k);
-      if (p) hepsi.push(p);
+      if (p) hepsi.push(Object.assign(p, { surum: surumler.size }));
     }
     return hepsi.sort((a, b) => String(b.guncelleme || b.olusturma || "").localeCompare(String(a.guncelleme || a.olusturma || "")) || a.klasor.localeCompare(b.klasor));
   }

@@ -63,8 +63,9 @@
     // Pano: proje klasöründeki herhangi bir dosya (proje.json olmayabilir)
     { uygulama: 'electricx', tur: 'pano', desen: /^KUTU\/projeler\/([^/]+)\/.+$/,
       ac: (ad) => ({ hash: `#kutu/p/${enc(ad)}` }) },
+    // Pano etiketi: #p/<ad> projeyi açar (ad .panoetiket ekiyle de olur)
     { uygulama: 'electricx', tur: 'etiket', desen: /^ETIKET\/projeler\/([^/]+)\.json$/,
-      ac: () => ({ hash: '#etiket' }) },
+      ac: (ad) => ({ hash: `#etiket/p/${enc(ad)}` }) },
     // Şema Çeviri projesi: klasördeki herhangi bir dosya (kaynak, çıktılar, sürümler; proje.json olmayabilir)
     { uygulama: 'electricx', tur: 'sema', desen: /^SEMA\/projeler\/([^/]+)\/.+$/,
       ac: (ad) => ({ hash: `#sema/p/${enc(ad)}` }) },

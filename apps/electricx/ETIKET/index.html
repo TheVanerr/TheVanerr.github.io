@@ -216,11 +216,38 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 @media(max-width:1300px){#app.std #cursor{display:none}}
 #toast{position:fixed;left:50%;bottom:58px;transform:translateX(-50%);background:var(--panel3);color:var(--ink);border-left:3px solid #3fb56f;border-radius:5px;padding:8px 14px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .15s;max-width:70vw;z-index:9}
 #toast.on{opacity:1}#toast.err{border-left-color:var(--accent-d)}
+/* proje kartlari: elektrik kutularindaki gibi (ortak/tema.css > .project-card); etiketin kucuk cizimiyle */
+#home{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;background:var(--bg);min-width:0}
+#home[hidden]{display:none}
+.home-bar{display:flex;align-items:center;gap:10px;padding:0 16px;height:52px;flex:none;background:var(--panel);border-bottom:2px solid var(--accent)}
+.home-bar h1{margin:0 8px 0 0;font-size:15px;font-weight:700;white-space:nowrap}
+.home-bar .say{color:var(--muted);font-size:12px;white-space:nowrap}
+.home-bar input{width:280px;height:30px;border:1px solid var(--line2);border-radius:var(--r);background:var(--panel2);padding:0 9px}
+#homeGrid{flex:1;min-height:0;overflow:auto;padding:24px 32px 32px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:22px;align-content:start}
+.pcard{position:relative;display:flex;flex-direction:column;background:#fff;color:#1a1a2e;border:0;border-radius:4px;padding:14px 16px 14px 30px;text-align:left;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:transform .12s,box-shadow .12s}
+.pcard::before{content:"";position:absolute;left:10px;top:12px;bottom:12px;width:8px;background:var(--accent)}
+.pcard:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.pcard:focus-visible{outline:2px solid var(--accent-d);outline-offset:2px}
+.pcard.now{outline:3px solid var(--accent-d);outline-offset:2px}
+.pcard.yerel::before{background:var(--warn)}
+.pc-thumb{height:132px;margin-bottom:12px;background:#eef0f4;border-radius:3px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pc-thumb img{max-width:calc(100% - 16px);max-height:calc(100% - 16px);display:block}
+.pc-thumb span{color:#7a8190;font-size:12px}
+.pc-name{color:var(--accent);font-size:19px;font-weight:700;letter-spacing:.01em;overflow-wrap:anywhere}
+.pc-sub{color:#5b6270;font-size:13px;margin-top:2px}
+.pc-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pc-chip{font-size:11px;padding:2px 8px;border-radius:10px;background:#eef0f4;color:#5b6270}
+.pc-chip.dil{background:#1a1a2e;color:#fff;font-weight:600}
+.pc-chip.acik{background:#fde8e8;color:#b00000;font-weight:700}
+.pc-chip.uyari{background:#fff3d6;color:#8a5a00;font-weight:600}
+.pc-meta{margin-top:10px;font-size:11.5px;color:#7a8190}
+.home-empty{color:var(--muted);padding:20px 0;grid-column:1/-1}
 </style>
 </head>
 <body>
 
 <header id="top">
+  <button class="btn" id="bHome" title="Bütün pano etiketi projeleri">‹ Projeler</button>
   <div class="brand"><i></i>Pano Etiketi</div>
   <input id="pname" aria-label="Proje adı" title="Proje adı. Dosya adını değiştirmek için Farklı kaydet'i kullan.">
   <span id="dirty" title="Kaydedilmemiş değişiklik var"></span>
@@ -300,6 +327,18 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <aside id="props"></aside>
 </main>
 
+<section id="home" hidden aria-label="Pano etiketi projeleri">
+  <div class="home-bar">
+    <div class="brand"><i></i></div>
+    <h1>Pano Etiketi Projeleri</h1>
+    <span class="say" id="homeSay"></span>
+    <input type="search" id="homeAra" placeholder="Proje ara…" aria-label="Proje ara" autocomplete="off">
+    <span class="spacer"></span>
+    <button class="btn" id="homeOpen" title="Bu bilgisayardaki klasörden, dosyadan ya da yedeklerden aç">Başka yerden aç…</button>
+    <button class="btn primary" id="homeNew">+ Yeni proje</button>
+  </div>
+  <div id="homeGrid"></div>
+</section>
 <footer id="foot"><div id="tabs"></div><div id="docInfo"></div></footer>
 <div id="toast" role="status"></div>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -3045,6 +3084,7 @@ function loadProject(parsed,newDoc){
   doc=newDoc||emptyDoc();
   syncAll();fit();
   resetHist();syncDoc();
+  hideHome();
 }
 /* iki proje arasindaki fark: acilan dosya ekranda ayni gorunuyorsa kullaniciya soylenir */
 function contentDiff(a,b){
@@ -3505,6 +3545,112 @@ async function doExport(){
   }catch(e){console.error(e);toast('Dışa aktarılamadı: '+e.message,true)}
 }
 
+/* ---------- proje kartlari ----------
+   Elektrik kutularindaki gibi: veritabanindaki her proje bir kart, ustunde etiketlerinin kucuk cizimi. Karta tiklayinca acilir;
+   ust cubuktaki "Projeler" geri getirir. Adres #p/<ad> o projeyi acar (DOCX makine sayfasi). */
+const homeMemo=new Map();
+let homeRows=[],homeSeq=0;
+const homeOpen=()=>!$('#home').hidden;
+/* projenin butun etiketleri yan yana (cizim P.fixed'e bakar: o projeninkiyle cizilir) */
+function homeThumb(pr){
+  const keep=P;
+  try{P=pr;return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgDoc(sheetPage(pr.labels.map(l=>({label:l,lang:null})),{cut:true,dims:false})))}
+  catch(e){return''}
+  finally{P=keep}
+}
+function homeInfo(text){
+  const pr=parseProject(text).project;
+  const sizes=[...new Set(pr.labels.map(l=>labelName(l)))];
+  const langs=[...new Set(pr.labels.flatMap(langsOf))].map(k=>String(k).toUpperCase());
+  const items=pr.labels.reduce((n,l)=>n+(l.items||[]).length,0);
+  return{count:pr.labels.length,sizes,langs,items,thumb:homeThumb(pr)};
+}
+function homeCard(r,i){
+  const ch=[];
+  if(r.now)ch.push(`<span class="pc-chip acik">${r.dirty?'Açık · kaydedilmedi':'Açık'}</span>`);
+  if(r.yerel)ch.push(`<span class="pc-chip uyari">${esc(r.yerel)}</span>`);
+  if(r.info){
+    for(const k of r.info.langs)ch.push(`<span class="pc-chip dil">${esc(k)}</span>`);
+    ch.push(`<span class="pc-chip">${r.info.items} öğe</span>`);
+  }
+  const sub=r.info?`${r.info.count} etiket · ${r.info.sizes.slice(0,4).join(', ')}${r.info.sizes.length>4?' …':''} mm`:esc(r.err||'');
+  return`<button type="button" class="pcard${r.now?' now':''}${r.yerel?' yerel':''}" data-home="${i}" title="${esc(r.n?fileBase(r.n):r.name)}">
+    <div class="pc-thumb">${r.info&&r.info.thumb?`<img alt="" src="${r.info.thumb}">`:`<span>${r.err?'Açılamıyor':'Önizleme yok'}</span>`}</div>
+    <div class="pc-name">${esc(r.name)}</div>
+    <div class="pc-sub">${sub}</div>
+    <div class="pc-chips">${ch.join('')}</div>
+    <div class="pc-meta">${r.mod?`Son kayıt ${esc(fmtDate(r.mod).slice(0,-3))}`:''}</div>
+  </button>`;
+}
+function homeDraw(){
+  const q=$('#homeAra').value.trim().toLocaleLowerCase('tr');
+  const vis=homeRows.map((r,i)=>[r,i]).filter(([r])=>!q||r.name.toLocaleLowerCase('tr').includes(q));
+  const dbCount=homeRows.filter(r=>r.n).length;
+  $('#homeSay').textContent=dbCount?`${dbCount} proje`:'';
+  $('#homeGrid').innerHTML=vis.length?vis.map(([r,i])=>homeCard(r,i)).join('')
+    :`<p class="home-empty">${homeRows.length?'Eşleşen proje yok.':'Veritabanında henüz proje yok. "+ Yeni proje" ile başla; kaydederken Veritabanı\'nı seç.'}</p>`;
+}
+async function homeFill(){
+  const seq=++homeSeq;
+  const dirty=hist[hi]!==savedJson;
+  let rows=[];
+  try{
+    for(const x of await ghList()){
+      const key=`${x.name}|${x.sha}`;
+      let m=homeMemo.get(key);
+      if(!m){
+        m={};
+        try{m.info=homeInfo((await ghGet(x.name)).text)}catch(e){m.err=e.message}
+        homeMemo.set(key,m);
+      }
+      rows.push({n:x.name,name:displayName(x.name),mod:x.at||0,info:m.info,err:m.err,now:!!doc.gh&&doc.file===x.name,dirty:!!doc.gh&&doc.file===x.name&&dirty});
+    }
+  }catch(e){rows=[];toast('Projeler okunamadı: '+e.message,true)}
+  if(seq!==homeSeq)return;
+  rows.sort((a,b)=>b.mod-a.mod||a.name.localeCompare(b.name,'tr'));
+  /* veritabaninda olmayan acik proje (yeni ya da bu bilgisayarda): kaybolmasin diye en basta */
+  if(!(doc.gh&&doc.file)&&P&&(dirty||doc.file)){
+    let info=null;try{info=homeInfo(JSON.stringify(Object.assign({},P,{active:A})))}catch(e){}
+    rows.unshift({name:P.name||'Adsız proje',now:true,dirty,yerel:doc.file?'Bu bilgisayarda':'Kaydedilmedi',info,mod:0});
+  }
+  homeRows=rows;
+  if(homeOpen())homeDraw();
+}
+function showHome(){
+  $('#home').hidden=false;
+  homeDraw();homeFill();
+  setTimeout(()=>$('#homeAra').focus(),0);
+}
+function hideHome(){$('#home').hidden=true}
+$('#bHome').onclick=showHome;
+$('#homeAra').addEventListener('input',homeDraw);
+$('#homeNew').onclick=()=>{hideHome();$('#bNew').click()};
+$('#homeOpen').onclick=()=>$('#bOpen').click();
+$('#homeGrid').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-home]');if(!b)return;
+  const r=homeRows[+b.dataset.home];if(!r)return;
+  if(r.now){hideHome();return}
+  if(r.err){toast(`${r.name} açılamıyor: ${r.err}`,true);return}
+  if(!await guardUnsaved('Proje aç'))return;
+  try{await openGh(r.n);hideHome()}
+  catch(x){toast(`${r.name} açılamadı: ${x.message}. Açık proje değişmedi.`,true)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&homeOpen()&&!document.querySelector('dialog[open]')&&(doc.file||hist[hi]!==savedJson)){hideHome()}});
+ExBoot.onChanged(paths=>{if(homeOpen()&&paths.some(p=>p.startsWith(DB_KOK)))homeFill()});
+/* adres: #p/<ad> (ad: dosya adi, .panoetiket(.json) olsun olmasin) */
+async function hashOpen(){
+  const m=/^#p\/(.+)$/.exec(location.hash);if(!m)return false;
+  let ad=m[1];try{ad=decodeURIComponent(ad)}catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);
+  const name=fileBase(ad.replace(/\.panoetiket$/i,'').replace(/\.json$/i,'').replace(/\.panoetiket$/i,''))+EXT;
+  if(doc.gh&&doc.file===name){hideHome();return true}
+  if(!await guardUnsaved('Proje aç')){showHome();return true}
+  try{await openGh(name);hideHome()}
+  catch(e){toast(`${displayName(name)} açılamadı: ${e.message}`,true);showHome()}
+  return true;
+}
+window.addEventListener('hashchange',hashOpen);
+
 /* ---------- başlangıç ---------- */
 function boot(){
   let st=null,clean=true,active=0;
@@ -3537,6 +3683,9 @@ function boot(){
   syncDoc();
   tabSay('panoetiket.ping');
   checkDisk();
+  /* acilis: adres bir proje gosteriyorsa o; kaydedilmemis is varsa duzenleyici; yoksa proje kartlari */
+  if(/^#p\//.test(location.hash))hashOpen();
+  else if(clean)showHome();
 }
 boot();
 window.PE={busy:()=>!!saveFlow||writing>0,doc:()=>({file:doc.file,gh:!!doc.gh,sha:doc.sha||null}),dimLabels:()=>dimPrims(cur()).labels,get P(){return P},get A(){return A},sel:()=>sel,issues:()=>issues,makePDF,labelPage,svgDoc,sheetPage,missingChars,render,addItem,switchLabel,view};

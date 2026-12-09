@@ -19,7 +19,7 @@ Anahtar girilmemişse ELECTRICX yine açılır, ana ekranda ve durum yazısında
 
 Başka bir bilgisayarda: DOCX ana ekranındaki Veri bağlantısına anahtarı girin, ELECTRICX'i açın. Veriler kendiliğinden gelir. Veri ve program ayrı durur.
 
-Adres: `#kutu`, `#etiket`, `#sema` programı açar; `#kutu/p/<proje klasörü>` malzeme listesinde o projeyi açar (DOCX Makine sayfası belge kartlarında kullanır).
+Adres: `#kutu`, `#etiket`, `#sema` programı açar; `#kutu/p/<proje klasörü>` malzeme listesinde, `#etiket/p/<proje adı>` pano etiketinde, `#sema/p/<proje klasörü>` şema çevirisinde o projeyi açar (DOCX Makine sayfası belge kartlarında kullanır).
 
 ## Önizleme (salt okunur)
 
@@ -58,6 +58,8 @@ Düzenlerken paftanın dil düğmeleri ve çizimleri çalışmaz; yeni yazılan 
 Pafta yenilenince önceki hâli proje dosyalarında `surumler/` altında kalır. Paftanın dil, PDF, depo işaretleri ve Excel'e kopyala düğmeleri paftanın içindedir.
 
 ### Pano etiketi
+
+Program proje kartlarıyla açılır (kaydedilmemiş iş yoksa): her kartta etiketin küçük çizimi, etiket sayısı ve ölçüleri, diller, öğe sayısı ve son kayıt; açık proje işaretlidir. Karta tıklayınca proje açılır; üst çubuktaki **‹ Projeler** kartlara döner. Adres `#etiket/p/<proje adı>` projeyi doğrudan açar (DOCX Makine sayfası kullanır).
 
 **Aç** ve **Kaydet** pencerelerinde iki yer vardır: **Veritabanı** ve **Bu bilgisayar** (seçilen klasör). İkisi kendiliğinden eşitlenmez; klasördeki projeler **Veritabanına aktar** ile kopyalanır. Üzerine yazılan her kaydın eski hâli **Yedekler**'de durur (proje başına son 20).
 

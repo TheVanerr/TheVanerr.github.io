@@ -60,7 +60,9 @@ Elektrik kutusu (KUTU) gibi her makinenin şeması kendi klasöründedir: `SEMA/
 
 Bırakılan PDF'in projesi adından bulunur: uzantı ve sondaki ELECTRICAL SCHEMATIC, ELEKTRİK ŞEMASI, (FINAL) düşer. Adda seri numarası varsa ve o seride tek proje varsa ona gider (EPLAN'ın "CNK KBN 1B 1850 FİRMA- 1234567" gibi adları da); aynı içerik başka adla bırakılırsa kendi projesine gider. Kaynağın yeni revizyonu gelince eskisi sürümlere geçer.
 
-- **Aç**: kaynağı kayıtlı ayarlarla önizlemede açar; yeniden yüklemek gerekmez.
+Projeler elektrik kutusundaki gibi kart olarak listelenir: seri, model, firma, diller, çıktı ve sayfa sayısı, önceki sürüm sayısı, son kayıt. Üstteki kutu seri, firma ya da modele göre süzer.
+
+- **Karta tıklayınca** (ya da Enter) kaynak kayıtlı ayarlarla önizlemede açılır; yeniden yüklemek gerekmez. Kaynağı olmayan projede dosyaları gösterilir.
 - **Yeniden çevir**: kaynağı kayıtlı ayarlarla açar, güncel kütüphaneyle üretir ve Kaydet'teki gibi kaydeder (eksik terim varsa önce sorar). Önceki çıktılar sürümlere geçer.
 - **İndir**: son çıktılar (birden çoksa zip). **Dosyalar**: son çıktılar, kaynak ve sürümler, her biri ayrı indirilir. **Sil**: projeyi bütün dosyalarıyla siler.
 
