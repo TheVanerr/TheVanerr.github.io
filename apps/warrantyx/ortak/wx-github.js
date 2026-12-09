@@ -11,6 +11,8 @@
 
   const API = 'https://api.github.com';
   const INLINE_LIMIT = 100 * 1024;
+  /** Anahtar yalnız DOCX ana ekranındaki ortak anahtardır: reddedilirse (401, 403, 404) çare oradadır */
+  const ANAHTAR_GECERSIZ = "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı";
 
   function isText(bytes) {
     try {
@@ -45,12 +47,11 @@
     } catch { /* gövde JSON değilse durum kodu yeter */ }
     const retryAfter = Number(res.headers.get('retry-after')) || 0;
     const limited = retryAfter > 0 || res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
-    if (res.status === 401) return failure('GitHub anahtarı geçersiz ya da süresi dolmuş. Ana ekrandan yenileyin.', { auth: true });
     if ((res.status === 403 || res.status === 429) && limited) {
       return failure('GitHub hız sınırına ulaşıldı. Kayıtlar bu cihazda bekliyor, kendiliğinden gönderilecek.', { retryAfterMs: (retryAfter || 60) * 1000 });
     }
-    if (res.status === 403) return failure('GitHub anahtarının bu depoya yazma izni yok (Contents: Read and write gerekli).', { auth: true });
-    if (res.status === 404) return failure('Depo bulunamadı ya da anahtarın bu depoya erişimi yok.', { auth: true });
+    // Geçersiz, süresi dolmuş, yazma izni ya da depoya erişimi olmayan anahtar
+    if (res.status === 401 || res.status === 403 || res.status === 404) return failure(ANAHTAR_GECERSIZ, { auth: true, status: res.status });
     if (res.status >= 500) return failure('GitHub şu an yanıt vermiyor. Kayıtlar bu cihazda bekliyor.', { offline: true });
     return failure(`GitHub hatası ${res.status}: ${detail}`, { status: res.status });
   }
@@ -212,5 +213,5 @@
     return { id: `${owner}/${name}`, folder, info, headSha, commitInfo, tree, blob, init, commit, canInline };
   }
 
-  return { createRemote };
+  return { createRemote, ANAHTAR_GECERSIZ };
 });

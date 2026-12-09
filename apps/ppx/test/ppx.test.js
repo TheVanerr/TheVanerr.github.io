@@ -153,10 +153,14 @@ test('hız sınırı ve geçersiz anahtar anlaşılır yazılır, kayıt cihazda
   });
   const denied = await wrong.sync();
   assert.equal(denied.state, 'error');
-  assert.match(denied.error, /anahtarı geçersiz/);
+  // Anahtar DOCX'in ortak anahtarıdır: uyarı düzeltilecek yeri (DOCX ana ekranı → Veri bağlantısı) söyler
+  assert.match(denied.error, /DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı/);
+  assert.equal(denied.code, 401);
   hub.hooks.fail = (method) => (method === 'POST' ? { status: 403, json: { message: 'Resource not accessible by personal access token' }, headers: {} } : null);
   await db.write('b.json', text('2'));
-  assert.match((await db.sync()).error, /yazma izni yok/);
+  const forbidden = await db.sync();
+  assert.match(forbidden.error, /DOCX'teki ortak anahtar.*yazma izni yok/);
+  assert.equal(forbidden.code, 403);
 });
 
 test('depo bilgisi özel olup olmadığını söyler, depo adı doğrulanır', async () => {

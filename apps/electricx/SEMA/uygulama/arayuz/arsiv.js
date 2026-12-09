@@ -142,7 +142,7 @@
     if (!etkin()) {
       olcer.hidden = true;
       liste.hidden = true;
-      bilgi.textContent = "Arşiv için veritabanı bağlantısı gerekir: ana ekrandan bağlanın.";
+      bilgi.textContent = "Arşiv için veritabanı bağlantısı gerekir.";
       return;
     }
     liste.hidden = false;

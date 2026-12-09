@@ -1,5 +1,5 @@
 /* Sayfa bağlantıları: betik sırası ve yolları, dış kaynak yok, JS'in eriştiği öğeler sayfada,
-   kurulum bağlantıları, PDF yazı tipleri ve logolar. */
+   kendi anahtar girişi yok, PDF yazı tipleri ve logolar. */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -48,14 +48,17 @@ test("JS'in eriştiği her öğe sayfada ya da bir şablonda tanımlıdır", () 
   assert.deepEqual([...new Set(missing)], []);
 });
 
-test('kurulum bağlantıları ortak veri deposunu (docx-veri) ve yazma iznini hazır getirir', () => {
-  const setup = read('codes/ui/setup.js');
-  assert.match(setup, /https:\/\/github\.com\/new\?name=\$\{REPO_NAME\}&visibility=private/);
-  assert.match(setup, /REPO_NAME = 'docx-veri'/);
-  assert.match(setup, /personal-access-tokens\/new/);
-  assert.match(setup, /&contents=write&expires_in=365/);
-  assert.match(setup, /Only select repositories/);
-  assert.match(read('ortak/bomx-boot.js'), /if \(!info\.private\) throw/, 'açık depoya bağlanılmaz');
+test('program kendi anahtarını sormaz: kurulum ekranı, anahtar girişi, bağlantı değiştirme ya da kaldırma yok', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'codes/ui/setup.js')), 'kurulum ekranı kaldırıldı');
+  assert.doesNotMatch(html, /setup\.js/);
+  const own = /suToken|personal-access-tokens|github_pat_|type="password"|connectGitHub|useLocal|disconnect\(|BomxSetup|dbConnect|dbDisconnect|Anahtarı yenile/;
+  for (const file of [...UI_FILES, 'ortak/bomx-boot.js', 'index.html']) assert.doesNotMatch(read(file), own, file);
+  // Uyarılar DOCX ana ekranındaki Veri bağlantısına gönderir
+  const home = read('codes/ui/home.js');
+  assert.match(home, /BomxBoot\.DOCX_HOME/);
+  assert.match(home, /BomxBoot\.MESAJ\.anahtarYok/);
+  assert.match(home, /BomxBoot\.MESAJ\.anahtarGecersiz/);
+  assert.match(home, /target="_top"/, 'kabuğun çerçevesinde kabuk ana ekrana döner');
 });
 
 test('PDF motoru yalnız gömülü Selawik yazı tiplerini yükler; yazı tipi ve logo dosyaları üretilmiş', () => {

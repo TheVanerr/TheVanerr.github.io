@@ -33,7 +33,10 @@ const BomxHome = (() => {
     U.$('cntDb').textContent = st.conflicts.length ? '!' : '';
   }
 
-  /** Yerel modda ve anahtar sorununda üstte kalıcı uyarı */
+  /** DOCX ana ekranına bağlantı: anahtar yalnız orada girilir (Veri bağlantısı) */
+  const docxHomeLink = (cls) => `<a class="btn ${cls}" href="${esc(BomxBoot.DOCX_HOME)}" target="_top">DOCX ana ekranı → Veri bağlantısı</a>`;
+
+  /** Ortak anahtar yokken ve anahtar sorununda üstte kalıcı uyarı */
   function renderBanner() {
     const box = U.$('homeBanner');
     const s = BomxBoot.settings();
@@ -42,14 +45,14 @@ const BomxHome = (() => {
     const days = expires ? Math.ceil((expires - Date.now()) / 86400000) : null;
     let html = '';
     let cls = '';
-    if (s.mode === 'yerel') {
-      html = '<span><b>Yerel mod:</b> veriler yalnız bu tarayıcıda. Başka bilgisayardan erişmek ve geçmişi tutmak için GitHub deposuna bağlanın; buradaki her şey depoya gönderilir.</span><button type="button" class="btn btn-sm btn-primary" data-banner="connect">GitHub deposuna bağla</button>';
+    if (s.mode !== 'github') {
+      html = `<span><b>${esc(BomxBoot.MESAJ.anahtarYok)}</b> Anahtar girilince buradaki her şey depoya gönderilir.</span>${docxHomeLink('btn-sm btn-primary')}`;
     } else if (st.state === 'error' && st.auth) {
       cls = 'err';
-      html = `<span><b>GitHub anahtarı geçersiz ya da süresi dolmuş.</b> ${esc(st.pending || 0)} dosya bu bilgisayarda bekliyor; kaybolmadı.</span><button type="button" class="btn btn-sm btn-primary" data-banner="token">Anahtarı yenile</button>`;
+      html = `<span><b>${esc(BomxBoot.MESAJ.anahtarGecersiz)}.</b> ${esc(st.pending || 0)} dosya bu bilgisayarda bekliyor; kaybolmadı.</span>${docxHomeLink('btn-sm btn-primary')}`;
     } else if (days !== null && days <= 21) {
       cls = days <= 3 ? 'err' : '';
-      html = `<span><b>GitHub anahtarının süresi ${days <= 0 ? 'doldu' : `${days} gün içinde doluyor`}</b> (${esc(new Date(expires).toLocaleDateString('tr-TR'))}). Yeni anahtar oluşturup girin.</span><button type="button" class="btn btn-sm" data-banner="token">Anahtarı yenile</button>`;
+      html = `<span><b>DOCX'teki ortak anahtarın süresi ${days <= 0 ? 'doldu' : `${days} gün içinde doluyor`}</b> (${esc(new Date(expires).toLocaleDateString('tr-TR'))}). Yeni anahtarı DOCX ana ekranındaki Veri bağlantısına girin.</span>${docxHomeLink('btn-sm')}`;
     }
     box.innerHTML = html;
     box.className = `home-banner ${cls}${html ? '' : ' hidden'}`;
@@ -60,9 +63,9 @@ const BomxHome = (() => {
   function statusInfo() {
     const s = BomxBoot.settings();
     const st = app().state.status || {};
-    if (s.mode !== 'github') return { text: 'Yerel mod · yalnız bu tarayıcıda', cls: 'local warn' };
+    if (s.mode !== 'github') return { text: 'Veri bağlantısı yok · kayıtlar yalnız bu tarayıcıda', cls: 'local warn', title: BomxBoot.MESAJ.anahtarYok };
     if (st.state === 'syncing') return { text: 'Eşitleniyor…', cls: 'syncing' };
-    if (st.state === 'error') return { text: st.auth ? 'Anahtar geçersiz · kayıtlar bu cihazda' : `Gönderilemedi · ${st.pending || 0} dosya bekliyor`, cls: 'err', title: st.error };
+    if (st.state === 'error') return { text: st.auth ? BomxBoot.MESAJ.anahtarGecersiz : `Gönderilemedi · ${st.pending || 0} dosya bekliyor`, cls: 'err', title: st.error };
     if (st.state === 'offline') return { text: `Çevrimdışı · ${st.pending || 0} dosya bekliyor`, cls: 'warn', title: st.error };
     if (st.pending) return { text: `${st.pending} dosya gönderilecek`, cls: 'pending' };
     return { text: `Depoda kayıtlı${st.lastSync ? ` · ${new Date(st.lastSync).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : ''}`, cls: '' };
@@ -497,21 +500,21 @@ const BomxHome = (() => {
     const github = s.mode === 'github';
     const st = app().state;
     const stats = await app().store.stats();
-    const repoUrl = s.url ? s.url + (s.klasor ? `/tree/HEAD/${s.klasor}` : '') : s.repo ? `https://github.com/${s.repo}${s.klasor ? `/tree/HEAD/${s.klasor}` : ''}` : '';
+    const repoUrl = s.repo ? `https://github.com/${s.repo}${s.klasor ? `/tree/HEAD/${s.klasor}` : ''}` : '';
     const expires = s.tokenExpires ? new Date(s.tokenExpires) : null;
+    const keyInfo = `DOCX ortak anahtarı${s.kullanici ? ` (${esc(s.kullanici)})` : ''}${expires ? ` · <b>${esc(expires.toLocaleDateString('tr-TR'))}</b> tarihinde doluyor` : ''} · DOCX ana ekranı → Veri bağlantısı`;
     U.$('dbBody').innerHTML = `<div class="page-grid">
       <div class="card wide">
         <div id="dbStatusBox"></div>
         <dl class="kv">
           <dt>Veritabanı</dt><dd>${github ? `GitHub deposu <b>${esc(s.repo)}${s.klasor ? ` / ${esc(s.klasor)}` : ''}</b> (özel)` : 'Yerel: yalnız bu tarayıcı'}</dd>
           <dt>Kayıt</dt><dd>${stats.files} dosya · ${(stats.bytes / 1024).toFixed(0)} KB · ${st.library.length} komponent · ${st.projects.length} proje · ${st.templates.length} şablon</dd>
-          ${github ? `<dt>Bağlantı</dt><dd>${s.connectedAt ? `${esc(new Date(s.connectedAt).toLocaleDateString('tr-TR'))} tarihinde bağlandı` : '—'}${expires ? ` · anahtar <b>${esc(expires.toLocaleDateString('tr-TR'))}</b> tarihinde doluyor` : ' · anahtar süresi GitHub ayarlarında görünür'}</dd>` : ''}
+          <dt>Bağlantı</dt><dd>${github ? keyInfo : 'Yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin'}</dd>
         </dl>
         <div class="actions">
           ${github ? '<button type="button" class="btn btn-primary" id="dbSync">Şimdi eşitle</button>' : ''}
           ${github && repoUrl ? `<a class="btn" href="${esc(repoUrl)}" target="_blank" rel="noopener">Depoyu aç ↗</a><a class="btn" href="${esc(repoUrl)}/commits" target="_blank" rel="noopener">Kayıt geçmişi ↗</a>` : ''}
-          <button type="button" class="btn" id="dbConnect">${github ? 'Depoyu ya da anahtarı değiştir' : 'GitHub deposuna bağla'}</button>
-          ${github ? '<button type="button" class="btn btn-danger" id="dbDisconnect">Bağlantıyı kaldır</button>' : ''}
+          ${docxHomeLink(github ? '' : 'btn-primary')}
         </div>
         <div class="result" id="dbResult" role="status"></div>
       </div>
@@ -552,7 +555,7 @@ const BomxHome = (() => {
     const info = statusInfo();
     const st = app().state.status || {};
     const cls = info.cls.includes('err') ? 'err' : info.cls.includes('warn') ? 'warn' : info.cls.includes('syncing') ? 'syncing' : '';
-    box.innerHTML = `<div class="status-big ${cls}"><span class="dot"></span><div><strong>${esc(info.text)}</strong><span>${esc(st.error || (BomxBoot.settings().mode === 'github' ? 'Değişiklikler kendiliğinden gönderilir; başka cihazdaki değişiklikler açılışta ve birkaç dakikada bir gelir.' : 'GitHub deposuna bağlanınca buradaki her şey gönderilir.'))}</span></div></div>`;
+    box.innerHTML = `<div class="status-big ${cls}"><span class="dot"></span><div><strong>${esc(info.text)}</strong><span>${esc(st.error || (BomxBoot.settings().mode === 'github' ? 'Değişiklikler kendiliğinden gönderilir; başka cihazdaki değişiklikler açılışta ve birkaç dakikada bir gelir.' : `${BomxBoot.MESAJ.anahtarYok} Anahtar girilince buradaki her şey depoya gönderilir.`))}</span></div></div>`;
   }
 
   function bindDb() {
@@ -571,15 +574,6 @@ const BomxHome = (() => {
         const s = await app().syncNow();
         await renderDb();
         say(s.error || `Eşitlendi${s.pending ? `, ${s.pending} dosya sırada` : ''}.`, !!s.error);
-      } else if (b.id === 'dbConnect') {
-        BomxSetup.show({ reason: 'change', onCancel: () => {} });
-      } else if (b.id === 'dbDisconnect') {
-        const ok = await U.confirmModal('Bağlantıyı kaldır', 'Anahtar bu tarayıcıdan silinir; veriler bu bilgisayarda kalır ve yerel modda çalışılır. Yeniden bağlanınca yapılanlar depoya gönderilir.', 'Bağlantıyı kaldır', { danger: true });
-        if (!ok) return;
-        await BomxEditor.flush();
-        await app().syncNow();
-        BomxBoot.disconnect();
-        location.reload();
       } else if (b.id === 'dbBackup') {
         const backup = await app().state.db.exportBackup();
         U.download(new Blob([JSON.stringify(backup)], { type: 'application/json' }), `bomx-yedek-${M.today()}.json`);
@@ -635,10 +629,6 @@ const BomxHome = (() => {
     U.$('btnNewProject').addEventListener('click', () => newProjectDialog());
     U.$('homeStatus').addEventListener('click', () => show('db'));
     U.$('appStatus').addEventListener('click', () => app().showHome('db'));
-    U.$('homeBanner').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-banner]');
-      if (b) BomxSetup.show({ reason: b.dataset.banner === 'token' ? 'auth' : 'change', onCancel: () => {} });
-    });
     const search = U.$('pjSearch');
     search.addEventListener('input', U.debounce(() => {
       H.query = search.value;

@@ -1,8 +1,11 @@
 /* P&PX açılışı: veritabanı bağlantısı ve iki programa ortak gezinme. host.js'ten önce yüklenir.
-   Kurulum yapılmışsa window.__PPX tanımlanır, host.js klasör izni istemeden buradaki kökü kullanır.
-   Yapılmamışsa programlar eskisi gibi klasörle açılır. Sayfalar dosyadan çift tıkla açılır; sunucu gerekmez.
+   window.__PPX her zaman tanımlanır, host.js klasör izni istemeden buradaki kökü kullanır. Sayfalar dosyadan çift tıkla
+   açılır; sunucu gerekmez.
+   Bağlantı yalnız DOCX'in ortak anahtarıyladır (DOCX ana ekranı → Veri bağlantısı, localStorage 'docx_github'):
+   program kendi anahtarını sormaz, depo ortak özel depo docx-veri, klasör ppx/. Ortak anahtar yoksa bu tarayıcının
+   veritabanında çalışılır; kayıtlar gönderilecek diye işaretli kalır, anahtar girilince depoya gider.
    Web uygulaması (PWA) olarak açılınca program sitenin app/ klasöründen, cihazdaki kopyadan gelir (pwa/ klasörü).
-   Orada yerel mod yoktur: erişim anahtarı yoksa ya da geçersizse giriş ekranına dönülür. */
+   Orada yerel çalışma yoktur: ortak anahtar yoksa ya da geçersizse giriş ekranına dönülür. */
 
 (function () {
   'use strict';
@@ -10,7 +13,10 @@
   // Tek dosyalık önizleme kendi belleğiyle çalışır
   if (window.__PNX_SEED) return;
 
-  const SETTINGS_KEY = 'ppx_ayarlar';
+  /** DOCX kabuğunun ortak anahtarı (kabuk/anahtar.js yazar): { token, kullanici, bitis, kayit } */
+  const SHARED_KEY = 'docx_github';
+  /** Eski kendi bağlantı ayarı (kendi anahtarı, yerel mod seçimi, eski ppx-veri deposu): artık okunmaz, açılışta silinir */
+  const OLD_SETTINGS_KEY = 'ppx_ayarlar';
   const LOGOUT_FLAG = 'ppx_cikis';
   const LOCK_GUARD_KEY = 'ppx_kilit';
   const RECHECK_FLAG = 'ppx_denetle';
@@ -28,46 +34,55 @@
   const launcherUrl = new URL('../index.html', ortak).href;
   const pidUrl = new URL('../P-IDX/P%26ID/codes/cizim.html', ortak).href;
   const pnxUrl = new URL('../PNOMATIKX/PNOMATIK/codes/cizim.html', ortak).href;
+  /** Bağlantı uyarıları: program anahtar sormaz, kullanıcıyı DOCX ana ekranına gönderir */
+  const MESAJ = {
+    anahtarYok: 'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda.',
+    anahtarGecersiz: "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı"
+  };
+  /** Ortak anahtarın kendisinden kaynaklanan eşitleme hatası (geçersiz, süresi dolmuş, izni ya da depo erişimi yok) */
+  const keyProblem = (status) => !!status && status.state === 'error' && [401, 403, 404].includes(status.code);
   // PWA: sayfayı hizmet çalışanı sunar ve program app/ altındadır; giriş ekranı bir üst klasördür
   const appRoot = new URL('../', ortak);
   const pwa = !!(navigator.serviceWorker && navigator.serviceWorker.controller) && /\/app\/$/.test(appRoot.pathname);
   const shellUrl = pwa ? new URL('../', appRoot).href : null;
+  /* DOCX ana ekranı (Veri bağlantısı orada): depoda apps/ppx'in iki üstündeki index.html (sitede /docx/index.html).
+     Web uygulamasında (/P-PX/app/) program DOCX'in altında değildir: sitede /docx/, başka sunucuda sitenin kökü. */
+  const docxHome = pwa
+    ? new URL(/\.github\.io$/i.test(location.hostname) ? '/docx/#ana' : '/#ana', location.origin).href
+    : new URL('../../../index.html#ana', ortak).href;
 
   let db = null;
   let readyPromise = null;
   let initialSyncDone = false;
 
-  const DEFAULT_REPO = 'TheVanerr/ppx-veri';
-  /* Ortak veri deposuna (docx-veri) taşınınca: { repo: 'TheVanerr/docx-veri', klasor: 'ppx' }.
-     Eski depoyu gösteren ayar açılışta kendiliğinden yeni yere çevrilir. */
-  const TASINMA = { repo: 'TheVanerr/docx-veri', klasor: 'ppx' };
+  /* Ortak veri deposu ve P&PX klasörü (ppx-veri 30.11.2026'dan beri arşivde). Depo adı yazımı değişmez: cihazdaki
+     veritabanı bağlı olduğu depoyu bu adla tanır (ppx-db.js > adopt), başka yazım her şeyi yeniden gönderilecek sayar. */
+  const VERI = { repo: 'TheVanerr/docx-veri', klasor: 'ppx' };
 
   /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş */
   function sharedToken() {
     try {
-      return String((JSON.parse(localStorage.getItem('docx_github')) || {}).token || '');
+      const token = (JSON.parse(localStorage.getItem(SHARED_KEY)) || {}).token;
+      return typeof token === 'string' ? token.trim() : '';
     } catch {
       return '';
     }
   }
 
+  /** Bağlantı yalnız ortak anahtardan çıkar; eski kayıtlı ayar (yerel mod, kendi anahtarı, ppx-veri) yok sayılır.
+      Ortak anahtar varsa { mode: 'github', repo, klasor, token }, yoksa { mode: 'yerel' } (bu tarayıcının veritabanı). */
   function settings() {
-    let s;
-    try {
-      s = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
-    } catch {
-      s = {};
-    }
-    const shared = sharedToken();
-    // Ortak anahtar varsa program ayrıca anahtar sormaz; yerel mod seçildiyse dokunulmaz
-    if (shared && s.mode !== 'yerel') s = Object.assign({}, s, { mode: 'github', repo: s.repo || DEFAULT_REPO, token: shared });
-    if (TASINMA && s.mode === 'github' && (!s.repo || s.repo === DEFAULT_REPO)) s = Object.assign({}, s, TASINMA);
-    return s;
+    const token = sharedToken();
+    return token ? { mode: 'github', repo: VERI.repo, klasor: VERI.klasor, token } : { mode: 'yerel' };
   }
 
-  function saveSettings(value) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(value));
-  }
+  // Açılıştaki anahtar: DOCX'te değişince (girildi, yenilendi, silindi) yeni bağlantı için sayfa yenilenir
+  const startToken = settings().token || '';
+
+  // Eski kendi bağlantı ayarı silinir: içindeki kendi anahtarı artık kullanılmaz, burada kalmasın
+  try {
+    localStorage.removeItem(OLD_SETTINGS_KEY);
+  } catch { /* gizli pencere */ }
 
   const hasKey = () => {
     const s = settings();
@@ -111,7 +126,8 @@
   /* ─── Durum yazısı ──────────────────────────────────────── */
 
   function chipText(s) {
-    if (s.mode === 'local') return { text: 'Yerel mod: veriler yalnız bu tarayıcıda', cls: 'warn yerel' };
+    if (s.mode === 'local') return { text: 'Veri bağlantısı yok: kayıtlar yalnız bu tarayıcıda', cls: 'warn yerel' };
+    if (keyProblem(s)) return { text: MESAJ.anahtarGecersiz, cls: 'err' };
     if (s.state === 'error') return { text: `Depoya gönderilemedi, bu cihazda kayıtlı. ${s.error}`, cls: 'err' };
     if (s.state === 'offline') return { text: `Çevrimdışı: ${s.pending} dosya bu cihazda bekliyor`, cls: 'warn' };
     if (s.state === 'syncing') return { text: 'Eşitleniyor…', cls: '' };
@@ -188,6 +204,7 @@
   async function connect() {
     const { mode, repo, token, klasor } = settings();
     const remote = mode === 'github' ? PpxGitHub.createRemote({ repo, token, klasor }) : null;
+    // Ortak anahtarsız çalışmada da aynı veritabanı: kayıtlar gönderilecek diye işaretli kalır, anahtar girilince depoya gider
     const local = PpxDb.indexedDbLocal('ppx-veri');
     // Sekmeler aynı veritabanını kullanır; biri yazınca öbürlerinin yol listesi yenilenir
     db = PpxDb.createDb({ local, remote, lock: await lockFn(), channel: 'ppx-veri' });
@@ -195,7 +212,7 @@
       renderChip(s);
       if (s.state === 'ok' && s.changed && s.changed.length) warnChanged(s.changed);
       if (s.state === 'ok' && s.lastSync) localStorage.setItem(LAST_SYNC_KEY, String(s.lastSync));
-      // PWA: anahtar geçersizleşti (süresi doldu, silindi). Kaydedilmemiş çizim varsa program çıkışı sorar.
+      // PWA: ortak anahtar geçersizleşti (süresi doldu, silindi). Kaydedilmemiş çizim varsa program çıkışı sorar.
       if (pwa && s.state === 'error' && s.code === 401) toShell();
     });
     renderChip(db.status());
@@ -219,16 +236,17 @@
     return PpxFs.createRoot(db, { name: 'P&PX Veritabanı' });
   }
 
-  /* ─── Kurulum (ana ekrandan) ────────────────────────────── */
+  /* ─── Ortak anahtar değişince ───────────────────────────── */
 
-  /** Depoyu dener; açık depoya müşteri verisi yazılmasın diye yalnız özel depo kabul edilir */
-  async function connectGitHub(repo, token) {
-    // Eski depo ya da ortak depo yazılırsa klasörsüz bağlanılmaz: öbür programların dosyaları buraya inmesin
-    const target = TASINMA && (!repo || repo === DEFAULT_REPO || repo === TASINMA.repo) ? TASINMA : { repo };
-    const remote = PpxGitHub.createRemote({ repo: target.repo, token, klasor: target.klasor });
-    const info = await remote.info();
-    if (!info.private) throw new Error('Bu depo herkese açık. Müşteri verileri için özel (Private) depo gerekir.');
-    saveSettings(Object.assign({ mode: 'github', repo: remote.id, token }, target.klasor ? { klasor: target.klasor } : {}));
+  /** DOCX'te ortak anahtar girildi, yenilendi ya da silindi (başka sekmede ya da kabukta): ana ekran yeniden bağlanır,
+      program sayfası çizim yarıda kalmasın diye "Yenile" sorar */
+  function watchSharedKey() {
+    window.addEventListener('storage', (e) => {
+      if (e.key !== null && e.key !== SHARED_KEY) return;
+      if ((settings().token || '') === startToken) return;
+      if (window.PPX_LAUNCHER) location.reload();
+      else showReload('DOCX\'teki veri bağlantısı değişti.');
+    });
   }
 
   /* ─── Etkin moddaki düzeltmeler ─────────────────────────── */
@@ -280,12 +298,17 @@
   }
 
   function showUpdated() {
+    showReload('Programın yeni sürümü hazır.');
+  }
+
+  /** Sağ altta "Yenile" kutusu: sayfa kendiliğinden yenilenmez, çizim yarıda kalmaz */
+  function showReload(message) {
     if (document.getElementById('ppxUpdated')) return;
     const bar = document.createElement('div');
     bar.id = 'ppxUpdated';
     bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:950;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 14px;'
       + 'background:#23272f;color:#e8eaef;border:1px solid #2f343e;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);font:13px "Segoe UI",system-ui,sans-serif';
-    bar.textContent = 'Programın yeni sürümü hazır.';
+    bar.textContent = message;
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Yenile';
@@ -358,7 +381,7 @@
   }
 
   // Sitede tek kapı giriş ekranıdır (pwa/). GitHub Pages yanlışlıkla deponun tamamını yayınlarsa program sayfası
-  // doğrudan açılmaz; anahtarsız açılan web uygulaması sayfası da hiçbir şey göstermeden giriş ekranına döner.
+  // doğrudan açılmaz; ortak anahtarsız açılan web uygulaması sayfası da hiçbir şey göstermeden giriş ekranına döner.
   const exposed = !pwa && /^https?:$/.test(location.protocol) && /\.github\.io$/i.test(location.hostname);
   const locked = exposed || (pwa && !hasKey());
   if (locked) {
@@ -374,7 +397,10 @@
     },
     db: () => db,
     settings,
-    connectGitHub,
+    /** DOCX ana ekranının adresi: ortak anahtar orada (Veri bağlantısı) girilir */
+    docxHome,
+    MESAJ,
+    keyProblem,
     pwa,
     locked,
     shellUrl,
@@ -382,22 +408,17 @@
     checkProgram: () => checkProgram(true),
     /** Cihazdaki programın kaydı: sha, at (commit zamanı), message (commit başlığı) */
     programInfo: async () => (pwa ? (await loadShell()).installed() : null),
-    onProgramCheck: (fn) => programListeners.add(fn),
-    useLocal: () => saveSettings({ mode: 'yerel' }),
-    /** Anahtar silinir, veriler bu cihazda kalır */
-    disconnect: () => saveSettings({ mode: 'yerel' })
+    onProgramCheck: (fn) => programListeners.add(fn)
   };
   window.PpxBoot = api;
 
-  const active = locked || !!settings().mode;
-  if (active) {
-    window.__PPX = api;
-    applyActivePatches();
-  }
+  // Programlar her zaman ortak veritabanıyla açılır (ortak anahtar yoksa bu tarayıcınınkiyle); klasör izni istenmez
+  window.__PPX = api;
+  applyActivePatches();
 
   // Doğrudan bağlantı (DOCX Makine sayfası): giriş ekranının adresi #ac=pid|pnomatik[&proje=<klasör>] ise programa
   // geçilir (sayfa açıkken adres değişince de); program ?proje= ile o projeyi açar (engine/app.js > boot)
-  if (active && !locked) {
+  if (!locked) {
     const yalin = (u) => u.split(/[?#]/)[0].replace(/index\.html$/, '');
     const dogrudan = () => {
       const q = new URLSearchParams(location.hash.slice(1));
@@ -412,8 +433,9 @@
 
   afterDom(() => {
     if (locked) return;
-    addStyle(active ? CSS + ACTIVE_CSS : CSS);
+    addStyle(CSS + ACTIVE_CSS);
     addNav();
+    watchSharedKey();
     if (pwa) {
       addAppLinks();
       // Açılışın işini engellemesin diye sayfa yüklendikten biraz sonra

@@ -77,7 +77,7 @@
       return;
     }
     if (!s.token) {
-      durum.textContent = 'Ortak anahtar yok: her uygulama kendi anahtarını kullanır.';
+      durum.textContent = 'Anahtar yok: uygulamalar veri deposuna bağlanamaz, kayıtlar yalnız bu tarayıcıda kalır. Anahtarı aşağıya girin.';
       $('anSil').hidden = true;
       return;
     }
@@ -128,7 +128,7 @@
   }
 
   function sil() {
-    if (!window.confirm('Ortak anahtar bu tarayıcıdan silinsin mi? Uygulamalar kendi anahtarlarına döner (yoksa anahtar ister).')) return;
+    if (!window.confirm('Anahtar bu tarayıcıdan silinsin mi? Uygulamalar veri deposuyla bağlantısını keser (kayıtlar bu tarayıcıda kalır).')) return;
     localStorage.removeItem(ANAHTAR);
     if ($('anBitis')) $('anBitis').value = '';
     $('anNot').textContent = 'Silindi. Açık uygulamaları yenileyin.';

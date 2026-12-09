@@ -73,7 +73,7 @@ const test = (ad, fn) => testler.push([ad, fn]);
 
 test('açılış: anahtar yoksa durum yazar, Sil gizli', async () => {
   const s = sayfa();
-  assert.match(s.o.anDurum.textContent, /Ortak anahtar yok/);
+  assert.match(s.o.anDurum.textContent, /^Anahtar yok: uygulamalar veri deposuna bağlanamaz/);
   assert.equal(s.o.anSil.hidden, true);
 });
 
@@ -208,7 +208,7 @@ test('Sil: onaylanınca anahtar silinir, vazgeçilirse kalır', async () => {
   const sil = sayfa({ kayitli: { token: 'x' } });
   sil.o.anSil.tetikle('click');
   assert.equal(sil.kayit(), null);
-  assert.match(sil.o.anDurum.textContent, /Ortak anahtar yok/);
+  assert.match(sil.o.anDurum.textContent, /^Anahtar yok: uygulamalar veri deposuna bağlanamaz/);
   assert.equal(sil.o.anSil.hidden, true);
   assert.equal(sil.o.anBitis.value, '');
 });

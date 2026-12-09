@@ -154,42 +154,12 @@ select.field-input { padding: 5px 6px; }
 .chip-filter.active span { color: #ffd6d6; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 
-/* ── Kurulum ekranı ── */
+/* ── Açılış hatası ekranı (veritabanı açılamadı) ── */
 .setup { position: fixed; inset: 0; overflow: auto; background: var(--bg); z-index: 100; }
 .setup-inner { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
-.setup-brand { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
-.setup-brand img { height: 40px; }
-.setup-brand h1 { margin: 0; font-size: 21px; font-weight: 600; }
-.setup-brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; letter-spacing: 0.03em; }
 .setup-card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--dolfin); border-radius: 8px; padding: 22px 24px; }
 .setup-card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
 .setup-card > p { color: var(--text-2); margin: 0 0 4px; line-height: 1.5; }
-.setup-why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 6px; }
-.setup-why div { background: var(--panel-2); border-radius: var(--radius); padding: 10px 12px; font-size: 12px; color: var(--text-2); line-height: 1.4; }
-.setup-why strong { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 2px; }
-.steps { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.step { display: grid; grid-template-columns: 34px 1fr; gap: 14px; padding: 16px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; }
-.step.done { border-color: rgba(63, 181, 111, 0.45); }
-.step-num { width: 34px; height: 34px; border-radius: 50%; background: var(--dolfin-deep); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px; }
-.step.done .step-num { background: var(--ok); }
-.step h3 { margin: 4px 0 6px; font-size: 14px; font-weight: 600; }
-.step p { margin: 0 0 8px; color: var(--text-2); line-height: 1.45; }
-.step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.checklist { margin: 6px 0 10px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
-.checklist li { display: grid; grid-template-columns: 16px 1fr; gap: 8px; color: var(--text-2); line-height: 1.4; font-size: 12.5px; }
-.checklist li::before { content: ''; width: 7px; height: 7px; margin: 6px 0 0 4px; border-radius: 50%; background: var(--dolfin); }
-.checklist strong { color: var(--text); }
-.setup-form { display: grid; gap: 10px; margin-top: 4px; }
-.token-wrap { position: relative; }
-.token-wrap .field-input { padding-right: 70px; font-family: var(--mono); font-size: 12px; }
-.token-wrap .btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
-.setup-result { min-height: 20px; white-space: pre-wrap; font-size: 12.5px; line-height: 1.45; }
-.setup-result.err { color: #ff8585; }
-.setup-result.ok { color: #7fd6a2; }
-.setup-note { margin-top: 18px; padding: 12px 14px; background: rgba(245, 165, 36, 0.08); border-left: 3px solid var(--warn); border-radius: 4px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
-.setup-note strong { color: #f5c068; }
-.setup-alt { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
-.setup-close { float: right; }
 
 /* ── Ana ekran ── */
 .home { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
@@ -875,7 +845,7 @@ code { font-family: var(--mono); font-size: 11.5px; background: var(--panel-2); 
 
 /* DOCX içinde (kabuğun çerçevesinde) açılınca: Dolfin logosu kabuğun sol çubuğunda, burada tekrar edilmez.
    Ana ekrana dönen logo düğmesi ev simgesine döner (işlev aynı). Sınıfı sayfanın başındaki satır koyar. */
-html.docx-gomulu .home-logo, html.docx-gomulu .setup-brand img { display: none; }
+html.docx-gomulu .home-logo { display: none; }
 html.docx-gomulu .tb-logo img { display: none; }
 html.docx-gomulu .tb-logo { align-items: center; justify-content: center; min-width: 32px; min-height: 30px; color: inherit; }
 html.docx-gomulu .tb-logo::before { content: ''; width: 18px; height: 18px; background: currentColor; opacity: 0.85;

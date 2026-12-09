@@ -1,10 +1,14 @@
 /* Web uygulamasının gerçek tarayıcıda denenmesi: Edge ya da Chrome görünmez açılır, kabuk (pwa/) bu bilgisayardan
    GitHub Pages gibi sunulur, GitHub API'si sahte depoyla karşılanır (tarayıcının geliştirici bağlantısıyla).
    Hiçbir şey internete gitmez. npm test'e dahil değildir: npm run test:tarayici
-   İki sahte depo: özel veri deposu (ben/veri) ve herkese açık kod deposu (ben/ben.github.io; program apps/ppx
-   klasöründe, bu klasördeki dosyalar). Olmayan adreste sitenin kökündeki 404.html (araclar/site-kok/) döner.
-   Denenenler: anahtarsız site boş, giriş, iki program, müşteri verisi inmez, tam yenileme, çevrimdışı açılış,
-   main'e push sonrası yeni sürüm, anahtar iptali, çıkış. */
+   İki sahte depo: özel ortak veri deposu (<sahip>/docx-veri, P&PX verisi ppx/ klasöründe; giriş ekranı sahibi site
+   adresinden, program ppx-boot.js'teki adla sorar, ikisi de bu depoya gider) ve herkese açık kod deposu
+   (ben/ben.github.io; program apps/ppx klasöründe, bu klasördeki dosyalar). Olmayan adreste sitenin kökündeki 404.html
+   (araclar/site-kok/) döner. Anahtar yalnız DOCX'in ortak anahtarıdır (localStorage 'docx_github'); DOCX'te girilmesi
+   aynı sitedeki başka bir pencereden yazılarak denenir.
+   Denenenler: ortak anahtarsız site boş ve DOCX'e yönlendirir, geçersiz ortak anahtar, DOCX'te anahtar girilince
+   kendiliğinden açılış, iki program, müşteri verisi inmez, tam yenileme, çevrimdışı açılış, main'e push sonrası yeni
+   sürüm, anahtar iptali, çıkış (ortak anahtar kalır). */
 
 const http = require('node:http');
 const fs = require('node:fs');
@@ -63,7 +67,7 @@ function repoFiles(marker) {
 
 /** Programların klasörden aktardığı veriler: iki programın data, assets, projects ve ML klasörleri */
 async function seedData(hub) {
-  const db = PpxDb.createDb({ local: PpxDb.memoryLocal(), remote: PpxGitHub.createRemote({ repo: hub.id, token: hub.token, fetchFn: hub.fetchFn }), flushMs: 3600000 });
+  const db = PpxDb.createDb({ local: PpxDb.memoryLocal(), remote: PpxGitHub.createRemote({ repo: hub.id, token: hub.token, fetchFn: hub.fetchFn, klasor: 'ppx' }), flushMs: 3600000 });
   const walk = (dir, rel) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory()
     ? walk(path.join(dir, d.name), rel ? `${rel}/${d.name}` : d.name)
     : [{ file: path.join(dir, d.name), rel: rel ? `${rel}/${d.name}` : d.name }]));
@@ -169,7 +173,7 @@ function cdp(wsUrl) {
 }
 
 async function main() {
-  const hub = createFakeGitHub({ owner: 'ben', name: 'veri', token: 'gizli-anahtar' });
+  const hub = createFakeGitHub({ owner: 'ben', name: 'docx-veri', token: 'gizli-anahtar' });
   const code = createFakeGitHub({ owner: 'ben', name: 'ben.github.io', token: 'gizli-anahtar', isPrivate: false });
   await seedData(hub);
   code.publish('main', repoFiles());
@@ -208,7 +212,8 @@ async function main() {
       quiet('Fetch.fulfillRequest', { requestId, responseCode: 204, responseHeaders: cors });
       return;
     }
-    const target = request.url.replace('https://api.github.com', '');
+    // Ortak veri deposu hangi sahiple sorulursa sorulsun (giriş ekranı site adresinden, program kendi adıyla) sahte depoya
+    const target = request.url.replace('https://api.github.com', '').replace(/^\/repos\/[^/]+\/docx-veri(?=[/?]|$)/i, `/repos/${hub.id}`);
     const repo = target.startsWith(`/repos/${PROGRAM_REPO}`) ? code : hub;
     const res = await repo.handle(request.method, target, request.postData ? JSON.parse(request.postData) : null, request.headers);
     const headers = cors.concat(Object.entries(res.headers || {}).map(([name, value]) => ({ name, value: String(value) })));
@@ -237,12 +242,24 @@ async function main() {
   }
   const go = (url) => send('Page.navigate', { url });
   const visible = (id) => `(() => { const el = document.getElementById('${id}'); return !!el && !el.hidden && el.offsetParent !== null; })()`;
+  /** DOCX ana ekranında Veri bağlantısına anahtar girilmiş gibi: aynı sitedeki başka bir pencere yazar (storage olayı) */
+  const docxKey = (token) => evaluate(`(async () => {
+    const f = document.createElement('iframe');
+    document.body.appendChild(f);
+    f.contentWindow.localStorage.setItem('docx_github', JSON.stringify({ token: '${token}', kullanici: 'ben', bitis: 0, kayit: Date.now() }));
+    f.remove();
+    return true;
+  })()`);
 
   try {
-    /* 1. Anahtarsız: yalnız giriş ekranı, app/ altında hiçbir şey */
+    /* 1. Ortak anahtarsız: yalnız DOCX'e yönlendiren giriş ekranı, anahtar sorulmaz, app/ altında hiçbir şey */
     await go(base);
     await waitFor(visible('login'), 'giriş ekranı');
-    check(true, 'anahtarsız açılışta giriş ekranı görünür');
+    const notice = await evaluate(`({ text: document.getElementById('keyText').textContent, docx: document.getElementById('docx').href,
+      inputs: document.querySelectorAll('input').length, retry: ${visible('retryKey')} })`);
+    check(/DOCX'in ortak anahtarıyla açılır/.test(notice.text) && notice.inputs === 0 && notice.retry,
+      'ortak anahtarsız açılışta anahtar sorulmaz, DOCX\'e yönlendirilir, "Yeniden dene" var', JSON.stringify(notice));
+    check(notice.docx === `http://${HOST}:${site.port}/docx/#ana`, 'DOCX bağlantısı sitedeki /docx/ adresine gider', notice.docx);
     const leaked = await evaluate(`fetch('app/index.html').then(async (r) => ({ status: r.status, url: r.url, text: await r.text() }))`);
     check(!/PpxBoot|ppx-boot/.test(leaked.text), 'anahtarsız app/index.html program içermez', JSON.stringify(leaked).slice(0, 200));
     const script = await evaluate(`fetch('app/ortak/ppx-db.js').then((r) => r.status)`);
@@ -251,21 +268,21 @@ async function main() {
     await waitFor(`location.href === '${base}' && ${visible('login')}`, 'program sayfasından giriş ekranına dönüş');
     check(true, 'anahtarsız program sayfası giriş ekranına döner');
 
-    /* 2. Yanlış anahtar */
-    await evaluate(`document.getElementById('repo').value = 'ben/veri'; document.getElementById('token').value = 'yanlis'; document.getElementById('login').requestSubmit(); true`);
-    await waitFor(`/geçersiz/.test(document.getElementById('loginMsg').textContent)`, 'yanlış anahtar uyarısı');
-    check(true, 'yanlış anahtar reddedilir');
+    /* 2. DOCX'teki ortak anahtar geçersiz: DOCX'e yönlendiren uyarı */
+    await docxKey('yanlis');
+    await waitFor(`/DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş/.test(document.getElementById('loginMsg').textContent)`, 'geçersiz ortak anahtar uyarısı');
+    check(true, 'DOCX\'te anahtar girilince giriş ekranı kendiliğinden dener; geçersiz ortak anahtar DOCX\'e yönlendirilir');
 
-    /* 3. Giriş: program iner, ana ekran açılır, veri depodan gelir */
-    await evaluate(`document.getElementById('token').value = 'gizli-anahtar'; document.getElementById('login').requestSubmit(); true`);
+    /* 3. DOCX'te doğru anahtar girilince program kendiliğinden iner, ana ekran açılır, veri ortak deponun ppx/ klasöründen gelir */
+    await docxKey('gizli-anahtar');
     await waitFor(`location.pathname.endsWith('${SITE}app/index.html')`, 'ana ekrana geçiş', 30000);
-    await waitFor(`/GitHub deposu: ben\\/veri/.test(document.getElementById('dbInfo').textContent)`, 'veritabanı bilgisi', 30000);
+    await waitFor(`/GitHub deposu: [^ ]+\\/docx-veri \\(ppx\\/\\)/.test(document.getElementById('dbInfo').textContent)`, 'veritabanı bilgisi', 30000);
     const info = await evaluate(`({ pwa: PpxBoot.pwa, db: document.getElementById('dbInfo').textContent, pid: document.getElementById('pidInfo').textContent,
-      local: document.getElementById('localOnly').hidden, out: document.getElementById('disconnect').textContent,
+      inputs: document.querySelectorAll('input:not([type=file])').length, notice: ${visible('veriBaglantisi')}, out: document.getElementById('disconnect').textContent,
       manifest: !!document.querySelector('link[rel=manifest]') })`);
     check(info.pwa === true, 'ana ekran web uygulaması kipinde');
     check(/[1-9]\d* proje/.test(info.pid), 'P&ID projeleri depodan geldi', info.pid);
-    check(info.local === true && info.out === 'Çıkış yap', 'yerel mod gizli, "Çıkış yap" var', JSON.stringify(info));
+    check(info.inputs === 0 && !info.notice && info.out === 'Çıkış yap', 'anahtar ya da depo sorulmaz, bağlantı uyarısı yok, "Çıkış yap" var', JSON.stringify(info));
     check(info.manifest, 'ana ekran uygulama bildirimini taşır (yüklenebilir)');
     const version = await waitFor(`(document.getElementById('programInfo').textContent.match(/Program sürümü: ([0-9a-f]{7})/) || [])[1]`, 'program sürümü satırı');
     check(version === code.headSha().slice(0, 7), 'ana ekran çalışan program sürümünü gösterir', `${version} / ${code.headSha().slice(0, 7)}`);
@@ -406,34 +423,32 @@ async function main() {
     revoke(() => ({ status: 401, json: { message: 'Bad credentials' }, headers: {} }));
     await evaluate(`document.getElementById('syncNow').click(); true`);
     await waitFor(`location.href === '${base}' && ${visible('login')}`, 'açık uygulamada iptal', 30000);
-    check(true, 'açık uygulamada anahtar geçersizleşince giriş ekranına dönülür');
-    await evaluate(`document.getElementById('token').value = 'gizli-anahtar'; true`);
+    check(true, 'açık uygulamada ortak anahtar geçersizleşince giriş ekranına dönülür');
     revoke(null);
-    await evaluate(`document.getElementById('login').requestSubmit(); true`);
-    await waitFor(`location.pathname.endsWith('${SITE}app/index.html') && /GitHub deposu/.test(document.getElementById('dbInfo').textContent)`, 'iptal sonrası yeniden giriş', 30000);
+    await evaluate(`document.getElementById('retryKey').click(); true`);
+    await waitFor(`location.pathname.endsWith('${SITE}app/index.html') && /GitHub deposu/.test(document.getElementById('dbInfo').textContent)`, 'iptal sonrası "Yeniden dene"', 30000);
 
     /* 8. Anahtar iptal edilince (bir dakikadan sonra yeniden açılışta) program cihazdan silinir */
     revoke(() => ({ status: 401, json: { message: 'Bad credentials' }, headers: {} }));
     await evaluate(`sessionStorage.removeItem('ppx_kilit'); true`);
     await go(base);
-    await waitFor(`${visible('login')} && /geçersiz/.test(document.getElementById('loginMsg').textContent)`, 'iptalden sonra giriş ekranı', 30000);
+    await waitFor(`${visible('login')} && /DOCX'teki ortak anahtar geçersiz/.test(document.getElementById('loginMsg').textContent)`, 'iptalden sonra giriş ekranı', 30000);
     const afterRevoke = await evaluate(`(async () => ({ caches: (await caches.keys()).filter((k) => k.startsWith('ppx-program-')).length,
-      app: await fetch('app/ortak/ppx-db.js').then((r) => r.status), settings: localStorage.getItem('ppx_ayarlar') }))()`);
-    check(afterRevoke.caches === 0 && afterRevoke.app === 404, 'iptal edilen anahtarla program cihazdan silinir', JSON.stringify(afterRevoke));
-    check(!/gizli-anahtar/.test(afterRevoke.settings || ''), 'iptal edilen anahtar unutulur, depo adı kalır', afterRevoke.settings);
+      app: await fetch('app/ortak/ppx-db.js').then((r) => r.status), key: localStorage.getItem('docx_github') }))()`);
+    check(afterRevoke.caches === 0 && afterRevoke.app === 404, 'geçersiz ortak anahtarla program cihazdan silinir', JSON.stringify(afterRevoke));
+    check(/gizli-anahtar/.test(afterRevoke.key || ''), 'DOCX\'in ortak anahtarı silinmez (DOCX\'te yenilenir)');
     revoke(null);
 
-    /* 9. Yeniden giriş ve çıkış: program, anahtar ve veri kopyası silinir */
-    await evaluate(`document.getElementById('token').value = 'gizli-anahtar'; document.getElementById('login').requestSubmit(); true`);
-    await waitFor(`location.pathname.endsWith('${SITE}app/index.html') && /GitHub deposu/.test(document.getElementById('dbInfo').textContent)`, 'yeniden giriş', 30000);
+    /* 9. Yeniden açılış ve çıkış: program ve veri kopyası silinir, DOCX'in ortak anahtarı kalır */
+    await evaluate(`document.getElementById('retryKey').click(); true`);
+    await waitFor(`location.pathname.endsWith('${SITE}app/index.html') && /GitHub deposu/.test(document.getElementById('dbInfo').textContent)`, 'yeniden açılış', 30000);
     await evaluate(`document.getElementById('disconnect').click(); true`);
     await waitFor(`location.href === '${base}' && /Çıkış yapıldı/.test(document.getElementById('loginMsg').textContent)`, 'çıkış', 30000);
     const afterLogout = await evaluate(`(async () => ({ caches: (await caches.keys()).filter((k) => k.startsWith('ppx-program-')).length,
-      dbs: (await indexedDB.databases()).map((d) => d.name), settings: localStorage.getItem('ppx_ayarlar') }))()`);
-    check(afterLogout.caches === 0 && !afterLogout.dbs.includes('ppx-veri') && !/gizli-anahtar/.test(afterLogout.settings || ''), 'çıkışta program, anahtar ve veri kopyası silinir', JSON.stringify(afterLogout));
-    await go(`${base}app/index.html`);
-    await waitFor(`location.href === '${base}' && ${visible('login')}`, 'çıkıştan sonra giriş ekranı');
-    check(true, 'çıkıştan sonra program adresi giriş ekranına döner');
+      app: await fetch('app/ortak/ppx-db.js').then((r) => r.status),
+      dbs: (await indexedDB.databases()).map((d) => d.name), key: localStorage.getItem('docx_github') }))()`);
+    check(afterLogout.caches === 0 && afterLogout.app === 404 && !afterLogout.dbs.includes('ppx-veri'), 'çıkışta program ve veri kopyası silinir', JSON.stringify(afterLogout));
+    check(/gizli-anahtar/.test(afterLogout.key || ''), 'çıkışta DOCX\'in ortak anahtarı kalır', afterLogout.key);
 
     check(errors.length === 0, 'sayfalarda betik hatası yok', errors.slice(0, 5).join('\n    '));
   } catch (e) {

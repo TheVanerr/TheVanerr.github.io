@@ -72,15 +72,16 @@ try {
   const baseUrl = opt('url', null) || `http://localhost:${port}/app/index.html`;
   const url = `${baseUrl}${docPath && docPath !== '-' ? `?ac=${encodeURIComponent(docPath)}` : ''}`;
   if (opt('github', null)) {
-    // GitHub modu: bağlantı ayarı yazılır, sayfa yeniden açılır (anahtar: sahte sunucunun test anahtarı)
+    // GitHub modu: DOCX'in ortak anahtarı (docx_github) ve test sunucusunun adresi yazılır, sayfa yeniden açılır
+    // (anahtar: sahte sunucunun test anahtarı; depo her zaman TheVanerr/docx-veri, rax/ klasörü)
     await cdp('Page.navigate', { url: baseUrl });
     await sleep(1500);
-    await evalJs(`localStorage.setItem('ra_ayarlar', JSON.stringify({ mode: 'github', repo: '${opt('depo', 'test/veri')}', token: '${opt('anahtar', 'test-anahtar')}', api: '${opt('github')}' })); 1`);
+    await evalJs(`localStorage.setItem('docx_github', JSON.stringify({ token: '${opt('anahtar', 'test-anahtar')}' })); localStorage.setItem('ra_ayarlar', JSON.stringify({ api: '${opt('github')}' })); 1`);
   }
   if (args.includes('--ayar-sil')) {
     await cdp('Page.navigate', { url: baseUrl });
     await sleep(1000);
-    await evalJs("localStorage.removeItem('ra_ayarlar'); 1");
+    await evalJs("localStorage.removeItem('ra_ayarlar'); localStorage.removeItem('docx_github'); 1");
   }
   await cdp('Page.navigate', { url });
   if (screens.includes('ana') || !docPath || docPath === '-') {
@@ -97,16 +98,14 @@ try {
     await shot('ana-ekran-modeller.png');
   }
   if (opt('kapi-test', null)) {
-    // Bağlantı ekranı: [api, depo, anahtar] üçlüleriyle formu doldurur, sonucu yazar
+    // Bağlantı ekranı: [api, ortak anahtar] ikilileriyle (anahtar boşsa docx_github silinir) sayfayı yeniden açar, sonucu yazar
     await sleep(1500);
     await shot('baglanti-ekrani.png');
-    for (const trio of opt('kapi-test').split(';')) {
-      const [api, repo, token] = trio.split('|');
-      await evalJs(`(() => { const s = JSON.parse(localStorage.getItem('ra_ayarlar') || '{}'); localStorage.setItem('ra_ayarlar', JSON.stringify(Object.assign(s, { api: '${api}' }))); location.reload(); })()`).catch(() => {});
-      await sleep(1500);
-      await evalJs(`(() => { document.getElementById('ghRepo').value = '${repo}'; document.getElementById('ghToken').value = '${token}'; document.getElementById('ghForm').requestSubmit(); })()`);
-      await sleep(2500);
-      console.log(`kapı ${repo} / ${token.slice(0, 6)}…: ${await evalJs("(() => { const g = document.getElementById('gate'); return g.classList.contains('hidden') ? 'BAĞLANDI → ' + (document.getElementById('btnFolder').textContent) : 'HATA: ' + g.querySelector('.gate-error').textContent; })()")}`);
+    for (const pair of opt('kapi-test').split(';')) {
+      const [api, token] = pair.split('|');
+      await evalJs(`(() => { localStorage.setItem('ra_ayarlar', JSON.stringify({ api: '${api}' })); if ('${token || ''}') localStorage.setItem('docx_github', JSON.stringify({ token: '${token || ''}' })); else localStorage.removeItem('docx_github'); location.reload(); })()`).catch(() => {});
+      await sleep(4000);
+      console.log(`kapı ${(token || '(anahtar yok)').slice(0, 6)}…: ${await evalJs("(() => { const g = document.getElementById('gate'); return g.classList.contains('hidden') ? 'BAĞLANDI → ' + (document.getElementById('btnFolder').textContent) : 'EKRAN: ' + [...g.querySelectorAll('.gate-error')].map((p) => p.textContent).filter(Boolean).join(' | '); })()")}`);
     }
     await shot('baglanti-son.png');
   }

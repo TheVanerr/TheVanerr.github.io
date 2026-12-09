@@ -77,7 +77,7 @@ test('ortak depo boşsa ilk commit rax/projects/.gitkeep olur', async () => {
   assert.deepEqual([...(await rax.tree((await rax.head()).treeSha)).keys()], ['projects/.gitkeep']);
 });
 
-test('klasörsüz (bugünkü riskanalizix-veri): istekler ve yollar değişmez', async () => {
+test('klasörsüz depo (eski riskanalizix-veri düzeni): istekler ve yollar değişmez', async () => {
   const h = hub('riskanalizix-veri');
   const rax = remoteOf(h);
   assert.equal(rax.folder, '');
@@ -123,6 +123,9 @@ test('varsayılan dal "main" değilse depo bilgisinden bir kez öğrenilir; boş
 
 /* ─── Depo katmanı (store.js): ortak anahtar ve değişiklik algısı ─── */
 
+/** store.js her zaman TheVanerr/docx-veri'ye bağlanır: sahte depo da o adla kurulur */
+const ortakHub = (opts) => hub('docx-veri', Object.assign({ owner: 'TheVanerr' }, opts));
+
 /** Tarayıcı veritabanının (IndexedDB) store.js'in kullandığı kadarı: aç, oku, yaz. Aynı nesne yeni açılışlara verilir. */
 function sahteIdb() {
   const depolar = new Map();
@@ -164,7 +167,7 @@ function storeOf(h, ayar, ortak, idb) {
 }
 
 test('ortak anahtarla sormadan açılır; öbür programın commit\'i "yeni kayıt" sayılmaz', async () => {
-  const h = hub('docx-veri');
+  const h = ortakHub();
   const baska = remoteOf(h, 'documentx');
   await yaz(baska, [{ path: 'a.md', bytes: enc('a\n') }]);
   await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
@@ -195,24 +198,61 @@ test('ortak anahtarla sormadan açılır; öbür programın commit\'i "yeni kay�
   assert.deepEqual([...h.files().keys()].sort(), ['documentx/a.md', 'documentx/projects/.gitkeep']);
 });
 
-test('klasör modu seçiliyse ortak anahtar dokunmaz; ayar yoksa varsayılan depo', async () => {
+test('ortak anahtar + eski ayar (kendi anahtarı, eski/başka depo, başka mod) → docx-veri/rax, ortak anahtarla', async () => {
   const h = hub('veri');
-  assert.equal(storeOf(h, { mode: 'klasor' }, 'ortak').store.settings().mode, 'klasor');
-  const s = storeOf(h, null, 'ortak').store.settings();
-  assert.deepEqual([s.mode, s.repo, s.token, s.klasor], ['github', 'TheVanerr/docx-veri', 'ortak', 'rax']);
+  const ortak = { mode: 'github', repo: 'TheVanerr/docx-veri', klasor: 'rax', token: 'ortak' };
+  for (const eski of [
+    null,
+    { mode: 'github', repo: 'TheVanerr/riskanalizix-veri', token: 'kendi' },
+    { mode: 'github', repo: 'ben/veri', token: 'kendi', klasor: 'baska' },
+    { mode: 'github', repo: 'TheVanerr/docx-veri', token: 'kendi' },
+    { mode: 'yerel', repo: 'x/y', token: 'kendi' },
+    { mode: 'fs' }
+  ]) {
+    const { store, mem } = storeOf(h, eski, 'ortak');
+    assert.deepEqual(store.settings(), ortak, JSON.stringify(eski));
+    assert.ok(!String(mem.get('ra_ayarlar') || '').includes('kendi'), 'eski kendi anahtarı tarayıcıdan silinir');
+  }
 });
 
-test('taşınma: eski riskanalizix-veri ayarı ve klasörsüz ortak depo rax/ klasörüne çevrilir (sahibi korunur); başka depo kalır', async () => {
+test('klasör modu korunur; klasör modundan ortak depoya dönüş anahtar sormadan', async () => {
+  const h = ortakHub();
+  await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
+  const { store, mem } = storeOf(h, { mode: 'klasor', token: 'kendi', repo: 'ben/veri' }, h.token);
+  assert.deepEqual(store.settings(), { mode: 'klasor' }, 'ortak anahtar varken de klasör modu');
+  assert.deepEqual(JSON.parse(mem.get('ra_ayarlar')), { mode: 'klasor' }, 'eski anahtar silinir, seçim kalır');
+  // "DOCX ortak anahtarıyla depoya bağlan": giriş yok, ortak anahtar ve ortak depo
+  const r = await store.connectGitHub();
+  assert.equal(r.repo, 'TheVanerr/docx-veri');
+  assert.equal(store.mode, 'github');
+  assert.deepEqual(klasorler(await store.list('projects')), ['ornek-a']);
+  assert.deepEqual(JSON.parse(mem.get('ra_ayarlar')), {}, 'klasör seçimi kalktı');
+  assert.equal(store.settings().mode, 'github');
+  assert.ok(!mem.get('ra_ayarlar').includes(h.token), 'ortak anahtar uygulama ayarına yazılmaz');
+});
+
+test('ortak anahtar yoksa: kendi anahtarı kullanılmaz, hata atılmaz, "Veri bağlantısı yok"', async () => {
   const h = hub('veri');
-  const of = (ayar) => storeOf(h, ayar, null).store.settings();
-  assert.deepEqual(of({ mode: 'github', repo: 'TheVanerr/riskanalizix-veri', token: 'k' }), { mode: 'github', repo: 'TheVanerr/docx-veri', klasor: 'rax', token: 'k' });
-  assert.deepEqual(of({ mode: 'github', repo: 'baska/riskanalizix-veri', token: 'k' }), { mode: 'github', repo: 'baska/docx-veri', klasor: 'rax', token: 'k' });
-  assert.equal(of({ mode: 'github', repo: 'TheVanerr/docx-veri', token: 'k' }).klasor, 'rax', 'ortak depo klasörsüz açılmaz');
-  assert.deepEqual(of({ mode: 'github', repo: 'ben/veri', token: 'k' }), { mode: 'github', repo: 'ben/veri', token: 'k' });
+  let istek = 0;
+  const { store, mem } = storeOf(Object.assign({}, h, { fetchFn: async (...a) => { istek += 1; return h.fetchFn(...a); } }), { mode: 'github', repo: 'ben/veri', token: h.token }, null);
+  const s = store.settings();
+  assert.deepEqual([s.mode, s.repo, s.klasor, s.token], ['github', 'TheVanerr/docx-veri', 'rax', '']);
+  assert.equal(store.hasSharedKey(), false);
+  const r = await store.auto();
+  assert.equal(r.nokey, true);
+  assert.equal(store.ready, false);
+  assert.equal(istek, 0, 'GitHub\'a hiç gidilmedi (eski kendi anahtarıyla da)');
+  assert.ok(!String(mem.get('ra_ayarlar')).includes(h.token));
+  await assert.rejects(store.connectGitHub(), (e) => e.nokey === true && e.message === store.NO_KEY);
+  assert.match(store.NO_KEY, /^Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin\.$/);
+  // Klasör modu anahtarsız da seçili kalır (tarayıcıda klasör seçici yoksa "desteklenmiyor")
+  const k = storeOf(h, { mode: 'klasor' }, null).store;
+  assert.deepEqual(k.settings(), { mode: 'klasor' });
+  assert.deepEqual(await k.auto(), { unsupported: true });
 });
 
 test('kayıtlı listeyle açılış: dal ve ağaç beklenmez, dosyalar ağsız okunur, değişiklik arkadan gelir', async () => {
-  const h = hub('docx-veri');
+  const h = ortakHub();
   await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
   const idb = sahteIdb();
   const ayar = { repo: h.id, klasor: 'rax' };
@@ -258,7 +298,7 @@ test('kayıtlı listeyle açılış: dal ve ağaç beklenmez, dosyalar ağsız o
 });
 
 test('kayıtlı listeyle açılışta da depo denetimi yapılır: anahtar geçersizse bağlanılmaz', async () => {
-  const h = hub('docx-veri');
+  const h = ortakHub();
   await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/00-proje.md', bytes: enc('p\n') }]);
   const idb = sahteIdb();
   let { store } = storeOf(h, { repo: h.id, klasor: 'rax' }, h.token, idb);
@@ -268,4 +308,5 @@ test('kayıtlı listeyle açılışta da depo denetimi yapılır: anahtar geçer
   const r = await store.auto();
   assert.ok(r.github, 'bağlantı ekranı açılır');
   assert.equal(r.github.auth, true);
+  assert.equal(r.github.message, "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı", "anahtar sorulmaz, DOCX'e yönlendirilir");
 });

@@ -10,11 +10,11 @@ DOCX içinde **R&AX**'i açın (<https://thevanerr.github.io/docx/#rax>). Progra
 
 Projeler, modeller ve LVD raporları DOCX uygulamalarının ortak özel (Private) GitHub deposu **TheVanerr/docx-veri** içinde, `rax/` klasöründe durur (30.11.2026'ya kadar `riskanalizix-veri`; o depo geçmişiyle buraya taşındı ve arşivde). Uygulama depoya doğrudan bağlanır ve yalnız `rax/` klasörünü okur / yazar; her bilgisayardan erişilir, her kayıt bir commit olarak geçmişte kalır.
 
-- **Bağlantı:** DOCX ana ekranındaki **Veri bağlantısı**na girilen ortak anahtar varsa uygulama hiçbir şey sormadan bağlanır. Yoksa ilk ekranda **Depo** `TheVanerr/docx-veri` iken anahtarı yapıştırıp **GitHub'a bağlan** deyin (eski `riskanalizix-veri` yazılırsa da yeni yere bağlanır).
-- **Anahtar:** [bu bağlantı](https://github.com/settings/personal-access-tokens/new?name=DOCX%20veri&description=DOCX%20ortak%20veri%20deposu&contents=write&expires_in=365) ad ve izni (Contents: Read and write) hazır açar. *Repository access* → **Only select repositories** → `docx-veri` → **Generate token**.
+- **Bağlantı:** uygulama yalnız DOCX ana ekranındaki **Veri bağlantısı**na girilen ortak GitHub anahtarını kullanır; kendi anahtarını sormaz, depo seçtirmez (her zaman `TheVanerr/docx-veri`, `rax/` klasörü). Eski sürümün sakladığı kendi anahtarı ve depo adı açılışta tarayıcıdan silinir.
+- **Anahtar yoksa** bağlantı ekranı "Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin." der ve DOCX ana ekranına bağlantı verir; anahtar girilince sayfa kendiliğinden yeniden açılıp bağlanır. **Anahtar geçersizse / süresi dolduysa** "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı" yazar; anahtar DOCX'te yenilenir.
 - **Depo gizli olmalı.** Herkese açık depoya uygulama bağlanmaz, Claude da veri göndermez.
 
-Ana ekrandaki bağlantı düğmesi (sağ üstte `GitHub: …`) bağlantıyı değiştirir. Alternatif olarak **Bu bilgisayardaki klasörü kullan** ile `docx-veri\rax` klasörü seçilebilir (çevrimdışı çalışma); bu modda yapılan değişiklikleri depoya Claude gönderir.
+Ana ekrandaki bağlantı düğmesi (sağ üstte `GitHub: …`) bağlantı ekranını açar. Alternatif olarak **Bu bilgisayardaki klasörü kullan** ile `docx-veri\rax` klasörü seçilebilir (anahtarsız, çevrimdışı çalışma); bu modda yapılan değişiklikleri depoya Claude gönderir. Klasör modundan depoya dönmek için aynı ekranda **DOCX ortak anahtarıyla depoya bağlan** (giriş yok).
 
 Uygulama depodaki değişiklikleri 15 saniyede bir denetler (yalnız `rax/` klasörü değişince yeniden okur): Claude'un gönderdiği düzeltme açık rapora kendiliğinden gelir. Ölçümler penceresinde kaydedilenler doğrudan depoya commit olarak gider.
 

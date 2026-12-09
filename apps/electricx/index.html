@@ -57,13 +57,11 @@
     .app .say { margin-top: 10px; color: #c6cbd5; font-size: 12.5px; }
     .panel { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    #ana ol { margin: 0 0 14px; padding-left: 20px; color: var(--muted); }
-    #ana li { margin-bottom: 6px; }
-    #ana label { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
-    #ana input[type=text], #ana input[type=password] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
     .result { margin-top: 12px; white-space: pre-wrap; color: var(--text); font-size: 13px; }
     .result.err { color: #ff8585; }
-    #empty { border-color: #6b5620; margin-bottom: 18px; }
+    #empty, #baglantiYok { border-color: #6b5620; margin-bottom: 18px; }
+    #baglantiYok p { margin: 0; color: #ffd479; }
+    #baglantiYok a { color: inherit; }
     #kur { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
     @media (max-width: 760px) { .kabuk-ad { display: none; } #chip { max-width: 34vw; } }
   </style>
@@ -90,6 +88,11 @@
         <p class="alt-baslik">Elektrik kutusu malzeme listesi, pano etiketi ve şema çevirisi tek yerde.</p>
 
         <div id="work" hidden>
+          <!-- Anahtar yalnız DOCX ana ekranında girilir (ortak anahtar); bu programda anahtar ya da depo sorulmaz -->
+          <div class="panel" id="baglantiYok" role="status" hidden>
+            <p><strong>Veri bağlantısı yok:</strong> <a id="docxAna" href="../../index.html" target="_top">DOCX ana ekranındaki Veri bağlantısına</a> GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda.</p>
+          </div>
+
           <div class="panel" id="empty" hidden>
             <strong>Veritabanı boş</strong>
             <p>Mevcut paftaları, etiket projelerini ve çeviri hafızasını almak için aşağıdaki "Klasörden aktar" düğmesini kullanın ve ELECTRICX klasörünü seçin.</p>
@@ -109,33 +112,10 @@
               <button type="button" class="btn" id="importFolder">Klasörden aktar</button>
               <button type="button" class="btn" id="backup">Yedek indir</button>
               <button type="button" class="btn" id="restore">Yedekten yükle</button>
-              <button type="button" class="btn" id="showConnect">GitHub deposuna bağla</button>
-              <button type="button" class="btn" id="disconnect" hidden>Bağlantıyı kaldır</button>
               <input type="file" id="restoreFile" accept=".json" hidden>
             </div>
             <div class="result" id="result" role="status"></div>
           </div>
-        </div>
-
-        <div class="panel" id="connect" hidden>
-          <h2 style="margin-top:0">Verileriniz nerede dursun?</h2>
-          <p>Özel bir GitHub deposu veritabanı olur: ücretsizdir, her kayıt geçmişte durur, her bilgisayardan erişilir.</p>
-          <ol>
-            <li>Veriler DOCX'in ortak özel deposunda durur (<strong>docx-veri</strong>, <code>electricx/</code> klasörü). DOCX ana ekranındaki <strong>Veri bağlantısı</strong>na girilen ortak anahtar varsa bu ekran hiç sorulmaz. Depo yoksa <a href="https://github.com/new?name=docx-veri&amp;visibility=private" target="_blank" rel="noopener">özel depo oluşturun</a>.</li>
-            <li><a href="https://github.com/settings/personal-access-tokens/new?name=DOCX%20veri&amp;description=DOCX%20ortak%20veri%20deposu&amp;contents=write&amp;expires_in=365" target="_blank" rel="noopener">Erişim anahtarı oluşturun</a>. "Only select repositories" altında <strong>docx-veri</strong> deposunu seçin, "Generate token" deyin.</li>
-            <li>Anahtarı aşağıya yapıştırın. Yalnız bu tarayıcıda saklanır.</li>
-          </ol>
-          <form id="connectForm">
-            <label for="repo">Depo (kullanıcı/depo)</label>
-            <input type="text" id="repo" value="TheVanerr/docx-veri" autocomplete="off" spellcheck="false">
-            <label for="token">Erişim anahtarı</label>
-            <input type="password" id="token" autocomplete="off" spellcheck="false">
-            <div class="actions">
-              <button type="submit" class="btn btn-primary">Bağlan</button>
-              <button type="button" class="btn" id="localOnly">Şimdilik yalnız bu bilgisayarda kullan</button>
-            </div>
-          </form>
-          <div class="result" id="connectResult" role="status"></div>
         </div>
       </main>
     </div>
@@ -167,35 +147,8 @@
 
       ExYerel.sunucuKur();
 
-      /* ── Kurulum ── */
-
-      $('connectForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const repo = $('repo').value.trim();
-        const token = $('token').value.trim();
-        if (!repo || !token) {
-          say($('connectResult'), 'Depo adı ve erişim anahtarı gerekli.', true);
-          return;
-        }
-        say($('connectResult'), 'Deneniyor…');
-        try {
-          await ExBoot.connectGitHub(repo, token);
-          location.reload();
-        } catch (err) {
-          say($('connectResult'), err.message, true);
-        }
-      });
-      $('localOnly').addEventListener('click', () => {
-        ExBoot.useLocal();
-        location.reload();
-      });
-
+      // Veri bağlantısı yalnız DOCX'in ortak anahtarıyla (ExBoot.settings); anahtar yoksa program yerel veritabanıyla açılır
       const settings = ExBoot.settings();
-      if (!settings.mode) {
-        $('connect').hidden = false;
-        for (const b of sekmeler) if (b.dataset.program !== 'ana') b.disabled = true;
-        return;
-      }
 
       /* ── Programlar ── */
 
@@ -242,20 +195,10 @@
 
       $('work').hidden = false;
       $('chip').hidden = false;
-      $('showConnect').addEventListener('click', () => {
-        $('connect').hidden = !$('connect').hidden;
-        if (!$('connect').hidden) $('connect').scrollIntoView();
-      });
       const github = settings.mode === 'github';
       $('syncNow').hidden = !github;
-      $('disconnect').hidden = !github;
-      $('showConnect').textContent = github ? 'Depoyu ya da anahtarı değiştir' : 'GitHub deposuna bağla';
-      $('localOnly').hidden = github;
-      if (github) $('repo').value = settings.repo;
-      $('disconnect').addEventListener('click', () => {
-        ExBoot.disconnect();
-        location.reload();
-      });
+      $('baglantiYok').hidden = github;
+      $('docxAna').href = ExBoot.docxUrl;
 
       (async () => {
         const result = $('result');
@@ -264,6 +207,10 @@
           $('chip').textContent = text;
           $('chip').className = cls;
           $('chip').title = text;
+          // Anahtar yoksa ya da geçersizse durum yazısı DOCX ana ekranına (Veri bağlantısı) götürür
+          const docxe = !ExBoot.onizleme && (s.mode === 'local' || s.auth);
+          $('chip').href = docxe ? ExBoot.docxUrl : '#ana';
+          $('chip').target = docxe ? '_top' : '';
         };
         await ExBoot.ready();
         const db = ExBoot.db();
@@ -285,7 +232,7 @@
           $('etiketInfo').textContent = `${etiket} proje`;
           $('semaInfo').textContent = `${terim} terim · ${arsiv} arşiv kaydı`;
           const s = db.status();
-          const where = github ? `GitHub deposu: ${settings.repo}` : 'Yerel mod: veriler yalnız bu tarayıcıda';
+          const where = github ? `GitHub deposu: ${settings.repo}/${settings.klasor}` : 'Veri bağlantısı yok: kayıtlar yalnız bu tarayıcıda';
           const state = s.error ? ` · ${s.error}` : s.pending ? ` · ${s.pending} dosya gönderilecek` : '';
           $('dbInfo').textContent = `${where} · ${rows.length} kayıt · ${boyut(size)}${state}`;
         }

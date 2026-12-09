@@ -9,17 +9,15 @@ Elektrik kutusu malzeme listesi, pano etiketi ve şema çevirisi tek uygulamada,
 - **Uygulama olarak (PWA):** <https://thevanerr.github.io/ELECTRICX/> adresini **Chrome veya Edge** ile açın, üstteki **Uygulamayı kur** düğmesine (ya da adres çubuğundaki kur simgesine) basın. ELECTRICX kendi penceresinde, kendi simgesiyle açılır; program dosyaları saklanır, internet yokken de açılır. Yeni sürüm internet varken kendiliğinden gelir.
 - **Dosyadan:** `index.html` dosyasını Chrome veya Edge ile açın (çift tık). Sunucu, Node ya da kurulacak paket yoktur; her şey HTML dosyalarında çalışır.
 
-Kurulan uygulama ile dosyadan açılan sayfa tarayıcıda ayrı yer sayılır: ikisinde de bir kez depoya bağlanılır, veriler depodan gelir.
+Veri bağlantısı DOCX'in ortak anahtarıyla kurulur; ELECTRICX ayrıca anahtar ya da depo sormaz:
 
-İlk açılışta ekrandaki adımları izleyin:
+1. Veriler DOCX'in ortak özel deposu `docx-veri`'nin `electricx/` klasöründedir (30.11.2026 öncesi `electricx-veri`, arşivde).
+2. GitHub anahtarı yalnız DOCX ana ekranındaki **Veri bağlantısı**na bir kez girilir (yalnız `docx-veri`'ye izinli, Contents: Read and write). Aynı sitedeki bütün uygulamalar onu kullanır; ELECTRICX açıkken girilirse sayfa kendiliğinden yeniden açılıp bağlanır. Depoda veri varsa kendiliğinden gelir.
+3. Bilgisayardaki `veri/` klasöründe yeni paftalar varsa **Klasörden aktar** ile ELECTRICX klasörünü seçin; paftalar, etiket projeleri ve çeviri kütüphanesine eklenen terimler depoya gider.
 
-1. Veriler DOCX'in ortak özel deposu `docx-veri`'nin `electricx/` klasöründedir (30.11.2026 öncesi `electricx-veri`, arşivde). DOCX ana ekranındaki ortak anahtar varsa ayrıca bağlanmak gerekmez.
-2. Erişim anahtarı oluşturun. "Only select repositories" altında yalnız bu depoyu seçin.
-3. Anahtarı ana ekrana yapıştırıp **Bağlan** deyin. Depoda veri varsa kendiliğinden gelir. Bilgisayardaki `veri/` klasöründe yeni paftalar varsa **Klasörden aktar** ile ELECTRICX klasörünü seçin; paftalar, etiket projeleri ve çeviri kütüphanesine eklenen terimler depoya gider.
+Anahtar girilmemişse ELECTRICX yine açılır, ana ekranda ve durum yazısında «Veri bağlantısı yok» uyarısı (DOCX ana ekranına bağlantıyla) görünür; kayıtlar bu tarayıcının veritabanında bekler ve anahtar girilince depoya gönderilir. Anahtar geçersizse ya da süresi dolmuşsa durum yazısı DOCX ana ekranındaki Veri bağlantısını gösterir; kayıtlar yine bu cihazda bekler. Programın eski kendi ayarı (kendi anahtarı, «yalnız bu bilgisayarda» seçimi) artık okunmaz, ilk açılışta silinir.
 
-Başka bir bilgisayarda: uygulamayı yukarıdaki adresten kurun (ya da program klasörünü kopyalayıp `index.html` dosyasını açın), aynı depo ve anahtarla bağlanın. Veriler kendiliğinden gelir. Veri ve program ayrı durur.
-
-GitHub'a bağlanmadan denemek için ekrandaki **Şimdilik yalnız bu bilgisayarda kullan** seçilir; sonradan bağlanınca yapılanlar depoya gönderilir.
+Başka bir bilgisayarda: DOCX ana ekranındaki Veri bağlantısına anahtarı girin, ELECTRICX'i açın. Veriler kendiliğinden gelir. Veri ve program ayrı durur.
 
 Adres: `#kutu`, `#etiket`, `#sema` programı açar; `#kutu/p/<proje klasörü>` malzeme listesinde o projeyi açar (DOCX Makine sayfası belge kartlarında kullanır).
 
@@ -30,7 +28,7 @@ Henüz gönderilmemiş program değişikliklerini gerçek veriyle denemek için:
 - Veriler depodan okunur, **hiçbir yere yazılmaz**: depoya yazma iki katta kapalıdır (bağlantı yalnız okuma isteği gönderir, eşitleme yalnız alır). Bilgisayardaki klasörlere yazma da kapalıdır.
 - Önizlemede yapılan denemeler (pafta düzenleme, yeni proje …) ayrı bir tarayıcı veritabanında kalır; asıl veritabanına karışmaz, sonradan da gönderilmez. Önizleme sekmesi her açılışta depodan taze başlar, sayfa yenilenince denemeler durur.
 - Önizleme yalnız o sekmeyi kapsar; sekme kapanınca biter. Başka sekmeler normal çalışır. Üstteki durum yazısı ve sekme başlığı «ÖNİZLEME» der.
-- Anahtar: ana ekrandan önizlemeye ayrı anahtar verilebilir; asıl ayarı değiştirmez. GitHub'da yalnız `docx-veri` için **Contents: Read-only** izinli bir anahtar oluşturursanız yazma GitHub tarafında da imkânsız olur. Ayrı anahtar verilmezse mevcut anahtar okunur (yazma yine programda kapalıdır).
+- Anahtar: önizleme de DOCX'in ortak anahtarıyla okur, ayrı anahtar sorulmaz (yazma yine programda kapalıdır). Ortak anahtar yoksa önizleme yalnız kendi tarayıcı veritabanıyla açılır.
 
 ## Programlar
 
@@ -71,7 +69,7 @@ Pafta yenilenince önceki hâli proje dosyalarında `surumler/` altında kalır.
 
 | Yol | İçerik |
 |---|---|
-| `index.html` | Kabuk ve ana ekran: program sekmeleri, depo bağlantısı, aktarma, yedek |
+| `index.html` | Kabuk ve ana ekran: program sekmeleri, veri bağlantısı durumu, aktarma, yedek |
 | `manifest.webmanifest`, `sw.js` | Uygulama olarak kurma (PWA): ad, simge, kısayollar; program dosyalarını saklayan service worker |
 | `ortak/` | Veritabanı (`ex-db.js`), GitHub bağlantısı (`ex-github.js`), aktarma (`ex-aktar.js`), açılış (`ex-boot.js`), bilgisayar klasörü köprüsü (`ex-yerel.js`), tema (`tema.css`) |
 | `KUTU/` | Malzeme Listesi programı, kurallar, pano modelleri, stok fotoğrafları |
@@ -99,5 +97,5 @@ Pafta yenilenince önceki hâli proje dosyalarında `surumler/` altında kalır.
 - **Şema çevirisi:** Kütüphanedeki karşılıklarla yapılır; kütüphanede olmayan terim yazılana kadar kaynak dilde (Türkçe) kalır.
 - **Malzeme listesi:** Pafta program içinde hesaplanmaz, kurallara göre Claude hazırlar; program zorunlu soruları alır, isteği hazırlar, paftayı saklar ve gösterir.
 - **Çıktılar:** PDF, SVG ve Excel İndirilenler'e kaydedilir.
-- **Erişim anahtarları:** Yalnız bu tarayıcıda saklanır, ancak bilgisayarda açtığınız başka bir yerel HTML dosyası da onları okuyabilir; kurulan uygulamada da aynı `thevanerr.github.io` adresindeki başka GitHub Pages sayfaları okuyabilir. Bu yüzden GitHub anahtarı yalnız `docx-veri` deposuna izinli olmalıdır; bilinmeyen HTML dosyalarını bu tarayıcıda açmayın. Süresi dolunca ana ekrandan yenilenir.
+- **Erişim anahtarı:** Tek anahtar DOCX ana ekranındaki Veri bağlantısındadır (ELECTRICX kendi anahtarını tutmaz). Yalnız bu tarayıcıda saklanır, ancak bilgisayarda açtığınız başka bir yerel HTML dosyası da onları okuyabilir; kurulan uygulamada da aynı `thevanerr.github.io` adresindeki başka GitHub Pages sayfaları okuyabilir. Bu yüzden GitHub anahtarı yalnız `docx-veri` deposuna izinli olmalıdır; bilinmeyen HTML dosyalarını bu tarayıcıda açmayın. Süresi dolunca DOCX ana ekranındaki Veri bağlantısından yenilenir.
 - **Özel depo zorunlu:** Veritabanı deposu (`docx-veri`) gizli olmalıdır; herkese açık depoya bağlanılmaz, çünkü müşteri verisi içerir. Program deposu (`ELECTRICX`) herkese açıktır ve müşteri verisi taşımaz.

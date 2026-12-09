@@ -1,6 +1,7 @@
 /* Depo: projelerin ve modellerin durduğu yer. Üç arka uç, aynı arayüz:
-   - GitHub deposu (önerilen, P&PX ile aynı yöntem): özel bir GitHub deposu veritabanıdır. Tarayıcı ince ayarlı erişim
-     anahtarıyla doğrudan GitHub API'siyle konuşur; her kayıt bir commit'tir, her bilgisayardan erişilir.
+   - GitHub deposu (önerilen, P&PX ile aynı yöntem): DOCX'in ortak özel deposu (docx-veri, rax/ klasörü) veritabanıdır.
+     Tarayıcı DOCX ana ekranında girilen ortak erişim anahtarıyla doğrudan GitHub API'siyle konuşur (R&AX ayrıca anahtar
+     sormaz); her kayıt bir commit'tir, her bilgisayardan erişilir.
    - Klasör (File System Access API): bu bilgisayardaki R&AX klasörü. Klasör bir kez seçilir, IndexedDB'de hatırlanır.
    - HTTP: uygulama yerel sunucuyla (app/araclar/sunucu.mjs) açıldığında; geliştirme ve test.
    Yollar kökten başlar ve "/" ile ayrılır: "projects/0399066-…/00-proje.md". */
@@ -67,38 +68,49 @@
   }
 
   /* ─── Ayarlar (GitHub bağlantısı) ─────────────────────────── */
-  const DEFAULT_REPO = 'TheVanerr/riskanalizix-veri';
-  /* Veri ortak depoda: docx-veri, rax/ klasörü (riskanalizix-veri 30.11.2026'dan beri arşivde).
-     Eski depoyu (ya da klasörsüz ortak depoyu) gösteren ayar açılışta kendiliğinden yeni yere çevrilir. */
-  const TASINMA = { repo: 'TheVanerr/docx-veri', klasor: 'rax' };
-  const OLD_NAME = 'riskanalizix-veri';
-  /** Eski depo ya da ortak depo (sahibi ne olursa olsun) → aynı sahibin ortak deposundaki rax/ klasörü; değilse null */
-  function moved(repo) {
-    if (!TASINMA) return null;
-    const [owner, name] = String(repo || '').split('/');
-    const shared = TASINMA.repo.split('/')[1];
-    if (!owner || (name !== OLD_NAME && name !== shared)) return null;
-    return { repo: `${owner}/${shared}`, klasor: TASINMA.klasor };
-  }
-  /** Depo adına göre hedef: eski depo ya da ortak depo klasörsüz bağlanmaz (öbür programların dosyaları buraya inmesin) */
-  function target(repo, klasor) {
-    return moved(repo) || { repo, klasor };
-  }
+  /* Tek anahtar: DOCX kabuğunun ortak GitHub anahtarı (localStorage 'docx_github', DOCX ana ekranı → Veri bağlantısı).
+     R&AX kendi anahtarını sormaz, depo seçtirmez: veri her zaman ortak depoda, docx-veri/rax/ klasöründe
+     (eski riskanalizix-veri 30.11.2026'dan beri arşivde). Kayıtlı ayarda yalnız klasör modu seçimi durur
+     ({ mode: 'klasor' }); 'api' yalnız test sunucusu (sahte GitHub) içindir. */
+  const REPO = 'TheVanerr/docx-veri';
+  const FOLDER = 'rax';
+  const NO_KEY = 'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin.';
   /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş */
   function sharedToken() {
-    try { return String((JSON.parse(localStorage.getItem('docx_github')) || {}).token || ''); } catch (e) { return ''; }
+    try { return String((JSON.parse(localStorage.getItem('docx_github')) || {}).token || '').trim(); } catch (e) { return ''; }
   }
+  function rawSettings() {
+    try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; }
+  }
+  /** Kayıtlı ayarın sade biçimi: { mode: 'klasor' } ya da {} (+ test için api). Eski kendi anahtarı, depo adı vb. atılır. */
+  function clean(s) {
+    const out = {};
+    if (s.mode === 'klasor') out.mode = 'klasor';
+    if (s.api) out.api = s.api;
+    return out;
+  }
+  /** Ortak depo bağlantısı (klasör modu seçili olsa da): depo, klasör, ortak anahtar */
+  function githubTarget() {
+    const api = clean(rawSettings()).api;
+    return Object.assign({ mode: 'github', repo: REPO, klasor: FOLDER, token: sharedToken() }, api ? { api } : {});
+  }
+  /** Geçerli bağlantı: klasör modu seçildiyse { mode: 'klasor' }; değilse her zaman ortak depo + ortak anahtar
+      (anahtar yoksa token boş: bağlanılmaz, "Veri bağlantısı yok" ekranı açılır). Eski ayarlar yok sayılır. */
   function settings() {
-    let s;
-    try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { s = {}; }
-    const shared = sharedToken();
-    // Ortak anahtar varsa uygulama ayrıca anahtar sormaz; klasör modu seçildiyse dokunulmaz
-    if (shared && s.mode !== 'klasor') s = Object.assign({}, s, { mode: 'github', repo: s.repo || DEFAULT_REPO, token: shared });
-    if (TASINMA && s.mode === 'github') s = Object.assign({}, s, moved(s.repo || DEFAULT_REPO) || {});
-    return s;
+    const raw = rawSettings();
+    const s = clean(raw);
+    // Eski sürümün sakladığı kendi anahtarı (ve depo adı) tarayıcıdan silinir
+    if (JSON.stringify(s) !== JSON.stringify(raw)) saveSettings(s);
+    return s.mode === 'klasor' ? s : githubTarget();
   }
   function saveSettings(v) {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(v)); } catch (e) { /* tarayıcı depolaması kapalı */ }
+  }
+  /** Klasör modu seçimini kaldırır: sonraki açılışlar ortak depoya bağlanır */
+  function unpickFolder() {
+    const s = clean(rawSettings());
+    delete s.mode;
+    saveSettings(s);
   }
 
   /* ─── Klasör izni ─────────────────────────────────────────── */
@@ -415,21 +427,23 @@
     /** GitHub'da kayıtlı listeyle açıldıysa: arka plan denetimi bitince (değişiklik varsa true) */
     settled: () => (backend && backend.settled ? backend.settled() : Promise.resolve(false)),
 
-    /** Kayıtlı bağlantıyla açılır. Dönüş: true | { github: hata } | { saved } | { unsupported } | { first } */
+    /** Kayıtlı bağlantıyla açılır. Dönüş: true | { github: hata } | { saved } | { unsupported } | { nokey, unsupported }
+        nokey: klasör modu seçilmemiş ve DOCX'te ortak anahtar yok (bağlantı ekranı "Veri bağlantısı yok" der) */
     async auto() {
       const st = settings();
-      if (st.mode === 'github' && st.repo && st.token) {
+      if (st.mode === 'github' && st.token) {
         try {
-          await S.connectGitHub(st.repo, st.token, st.api, true, st.klasor);
+          await S.connectGitHub(true);
           return true;
         } catch (e) { return { github: e }; }
       }
-      if (/^https?:/.test(location.protocol)) {
+      // Yerel sunucu (app/araclar/sunucu.mjs, kökte projects / models): anahtarsız, olduğu gibi açılır
+      if (typeof location !== 'undefined' && /^https?:/.test(location.protocol)) {
         const base = location.href.replace(/[^/]*$/, '').replace(/app\/$/, '');
         const b = httpBackend(base);
         try { if (await isRoot(b)) { backend = b; return true; } } catch (e) { /* sunucu API'si yok */ }
       }
-      if (st.mode !== 'klasor') return { first: true, unsupported: !S.supported() };
+      if (st.mode !== 'klasor') return { nokey: true, unsupported: !S.supported() };
       if (!S.supported()) return { unsupported: true };
       let saved = null;
       try { saved = await dbGet('kv', DB_KEY); } catch (e) { saved = null; }
@@ -443,19 +457,22 @@
       }
       return { saved };
     },
-    /** GitHub deposuna bağlanır. Herkese açık depo kabul edilmez: müşteri verisi özel depoda durur. */
-    async connectGitHub(repo, token, api, quiet, klasor) {
-      const t = target(String(repo || '').trim(), klasor);
-      const remote = root.RaGitHub.createRemote({ repo: t.repo, token, klasor: t.klasor, api });
+    /** Ortak depoya (docx-veri/rax) DOCX'in ortak anahtarıyla bağlanır; anahtar sorulmaz, depo seçilmez.
+        Herkese açık depo kabul edilmez: müşteri verisi özel depoda durur. Klasör modundan dönüşte seçim kaldırılır.
+        quiet: açılıştaki kendiliğinden bağlantı (ayar yazılmaz) */
+    async connectGitHub(quiet) {
+      const t = githubTarget();
+      if (!t.token) throw Object.assign(new Error(NO_KEY), { nokey: true });
+      const remote = root.RaGitHub.createRemote({ repo: t.repo, token: t.token, klasor: t.klasor, api: t.api });
       const b = githubBackend(remote, (s) => { if (statusFn) statusFn(s); });
       // Depo denetimi (gizli mi, yazma izni var mı) ile ilk okuma aynı anda: ikisi sırayla beklenmez.
       // Denetim kalırsa bağlanılmaz (bağlantı ekranı açılır), okumanın sonucu kullanılmaz.
       const [inf, okumaHatasi] = await Promise.all([remote.info(), b.init().then(() => null, (e) => e)]);
       if (!inf.private) throw new Error(`"${inf.name}" deposu herkese açık (Public). Müşteri verileri için depo gizli (Private) olmalı: GitHub'da depo → Settings → General → en altta "Change repository visibility" → Private.`);
-      if (!inf.push) throw new Error('Anahtarın bu depoya yazma izni yok (Contents: Read and write gerekli).');
+      if (!inf.push) throw Object.assign(new Error('Ortak anahtarın bu depoya yazma izni yok (Contents: Read and write gerekli).'), { auth: true });
       if (okumaHatasi) throw okumaHatasi;
       backend = b;
-      if (!quiet || settings().mode !== 'github') saveSettings({ mode: 'github', repo: remote.id, token: String(token).trim(), api: api || undefined, klasor: remote.folder || undefined });
+      if (!quiet) unpickFolder();
       return { repo: remote.id, empty: b.empty };
     },
     /** Kayıtlı klasör için izin ister (kullanıcı tıklamasıyla) */
@@ -464,7 +481,7 @@
       const b = fsBackend(saved);
       if (!(await isRoot(b))) throw new Error(`"${saved.name}" klasöründe projects / models bulunamadı. Klasör taşınmış olabilir, yeniden seçin.`);
       backend = b;
-      saveSettings({ mode: 'klasor' });
+      saveSettings(Object.assign(clean(rawSettings()), { mode: 'klasor' }));
     },
     /** Klasör seçtirir */
     async pick() {
@@ -473,10 +490,13 @@
       if (!(await isRoot(b))) throw new Error(`"${h.name}" klasöründe projects / models bulunamadı. "Risk Analizi" kısayolunun bulunduğu ana klasörü (R&AX) seçin.`);
       await dbSet('kv', DB_KEY, h);
       backend = b;
-      saveSettings({ mode: 'klasor' });
+      saveSettings(Object.assign(clean(rawSettings()), { mode: 'klasor' }));
     },
-    /** Bağlantı ayarını siler (anahtar tarayıcıdan kaldırılır) */
-    forget() { saveSettings({}); },
+    /** Klasör modu seçimini kaldırır (sonraki açılışta ortak depo) */
+    forget: unpickFolder,
+    /** DOCX'te ortak anahtar var mı */
+    hasSharedKey: () => !!sharedToken(),
+    NO_KEY,
     list: async (p) => (await backend.list(p)).sort((a, b) => a.name.localeCompare(b.name, 'tr')),
     read: (p) => backend.read(p),
     async text(p) { return (await backend.read(p)).text(); },

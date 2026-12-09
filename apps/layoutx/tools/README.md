@@ -32,7 +32,8 @@ antet ve başlık bloğu. Yalnızca bu bilgisayarda çalışır (http://127.0.0.
 Ana ekranın **Veritabanı** sekmesi: özel bir GitHub deposu (`kullanici/docx-veri`, `layoutx/` klasörü; eski `layoutx-veri` arşivde) veritabanı olur; P&PX'teki yapının
 aynısı (`layout_db.py`). Depo + erişim anahtarı (fine-grained, yalnız bu depo, Contents: Read and write) girilip
 **Bağlan** denir; herkese açık depoya bağlanılmaz. Anahtar yalnız bu bilgisayarda, `%LOCALAPPDATA%\LayoutX\veritabani.json`
-içinde durur (depoya, proje klasörüne ve tarayıcıya gitmez).
+içinde durur (depoya, proje klasörüne ve tarayıcıya gitmez). Bu form yalnız masaüstündedir: web sürümü anahtar sormaz,
+DOCX ana ekranındaki ortak anahtarla (Veri bağlantısı) kendiliğinden `docx-veri/layoutx/`'e bağlanır.
 
 - Depoda dosyalar programdaki gibi durur: `projects/<proje>/…` (veri JSON, `views/`, `views_cfg.json`,
   `step-structure.json`, imalat resmi PDF'leri), `tools/sablon-layout-veri.json`, `tools/ayarlar.json`.

@@ -2,6 +2,8 @@
    - Dosyalar tarayıcı veritabanında (IndexedDB) depodaki yollarla durur: projects/<proje>/..., tools/sablon-layout-veri.json, tools/ayarlar.json
    - Veritabanı: ortak özel GitHub deposu docx-veri, layoutx/ klasörü (eski layoutx-veri arşivde) ile eşitleme; layout_db.py ile aynı kurallar
      (üç yollu karşılaştırma, tek commit, dal başı yalnız ileri, yeni olan asıl dosya + .catisma kopyası, silme–düzenlemede düzenleme kalır).
+   - Anahtar: yalnız DOCX ana ekranındaki ortak anahtar (localStorage 'docx_github'); programa ayrı anahtar girilmez.
+     Ortak anahtar yoksa veriler bu tarayıcıda kalır, anahtar girilince (storage olayı) eşitlenir.
    - STEP okuma ve görünüm üretme masaüstü uygulamasındadır; görünümler veritabanından hazır gelir.
    Masaüstünde (Python sunucusu) bu dosya hiçbir şey yapmaz. */
 
@@ -274,6 +276,8 @@ const LayoutWeb = (() => {
   }
 
   /* ─────────────── GitHub deposu ─────────────── */
+  const VERI = { repo: 'TheVanerr/docx-veri', klasor: 'layoutx' };   // tek veri yeri: ortak depo, programın klasörü
+  const KEY_ERROR = () => t("DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı");
   function apiBase() {
     try {
       const o = localStorage.getItem('layoutx-github-api');      // yalnız yerel test sunucusu için
@@ -355,10 +359,10 @@ const LayoutWeb = (() => {
         try { detail = (await r.json()).message || ''; } catch (e) { /* gövde yok */ }
         const retry = Number(r.headers.get('retry-after')) || 0;
         const limited = retry > 0 || r.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
-        if (r.status === 401) throw new GHError(t('GitHub erişim anahtarı geçersiz ya da süresi dolmuş. Veritabanı sekmesinden yenileyin.'), { auth: true });
+        // ortak anahtar geçersiz, süresi dolmuş, yazma izni ya da docx-veri erişimi yok: düzeltilecek yer DOCX ana ekranı
+        if (r.status === 401) throw new GHError(KEY_ERROR(), { auth: true });
         if ((r.status === 403 || r.status === 429) && limited) throw new GHError(t('GitHub hız sınırına ulaşıldı. Değişiklikler bekliyor, kendiliğinden gönderilecek.'), { retryAfter: retry || 60 });
-        if (r.status === 403) throw new GHError(t('Erişim anahtarının bu depoya yazma izni yok (Contents: Read and write gerekli).'), { auth: true });
-        if (r.status === 404) throw new GHError(t('Depo bulunamadı ya da erişim anahtarının bu depoya izni yok.'), { auth: true });
+        if (r.status === 403 || r.status === 404) throw new GHError(KEY_ERROR(), { auth: true });
         if (r.status >= 500) throw new GHError(t('GitHub şu an yanıt vermiyor. Değişiklikler bekliyor.'), { offline: true });
         throw new GHError(`GitHub ${r.status}: ${detail}`);
       }
@@ -433,13 +437,26 @@ const LayoutWeb = (() => {
     };
   }
 
-  /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş */
+  /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş. Programın tek anahtarı budur. */
   function sharedToken() {
     try {
       return String((JSON.parse(localStorage.getItem('docx_github')) || {}).token || '').trim();
     } catch (e) {
       return '';
     }
+  }
+
+  /** Kayıtlı eşitleme durumu → ortak depoya (docx-veri/layoutx) göre. Eski sürümlerin alanları atılır: kendi anahtarı
+      (token), bağlantısı kaldırılmış kip (yerel). Başka depo ya da klasörün (eski layoutx-veri) eşitleme geçmişi sıfırlanır:
+      ilk eşitlemede iki taraf birleşir, yerel dosya silinmez. */
+  function dbState(saved) {
+    const s = saved && typeof saved === 'object' ? saved : {};
+    const same = s.repo === VERI.repo && (s.klasor || '') === VERI.klasor;
+    const out = Object.assign({}, same ? s : {}, { repo: VERI.repo, klasor: VERI.klasor });
+    delete out.token;
+    delete out.yerel;
+    if (!same) delete out.private;
+    return out;
   }
 
   function tracked(rel) {
@@ -459,11 +476,17 @@ const LayoutWeb = (() => {
     let timer = null;
     let rev = 0;
     const changed = {};
-    const load = async () => { if (!state) state = (await getMeta('db')) || {}; return state; };
     const persist = () => setMeta('db', state);
-    // Ortak anahtar varsa o kullanılır; bağlantı kaldırıldıysa (yerel) dokunulmaz
-    const token = () => (state && !state.yerel && sharedToken()) || (state && state.token) || '';
-    const connected = () => !!(state && state.repo && token());
+    async function load() {
+      if (state) return state;
+      const saved = await getMeta('db');
+      state = dbState(saved);
+      // eski bağlantı (kendi anahtarı, eski depo, yerel kip) bir kez temizlenip yazılır: anahtar tarayıcıda kalmasın
+      if (saved && JSON.stringify(saved) !== JSON.stringify(state)) await persist();
+      return state;
+    }
+    const token = sharedToken;   // yalnız DOCX'in ortak anahtarı
+    const connected = () => !!(state && token());
     let R0 = null;   // { key, R }: klasör ağacı önbelleği eşitlemeler arasında kalır
 
     async function localMap() {
@@ -485,7 +508,7 @@ const LayoutWeb = (() => {
       await load();
       const s = state;
       return {
-        connected: connected(), repo: s.repo || '', klasor: s.klasor || '', yerel: !!s.yerel, private: s.private, busy, last: s.last || 0, error: s.error || '', auth: !!s.authError,
+        connected: connected(), repo: s.repo || '', klasor: s.klasor || '', private: s.private, busy, last: s.last || 0, error: s.error || '', auth: !!s.authError,
         files: Object.keys(s.base || {}).length, skipped: s.skipped || [], conflicts: (s.conflicts || []).slice(-10),
         machine: t('Bu tarayıcı'), rev, changed: Object.assign({}, changed), web: true,
         pending: connected() ? await pending() : 0
@@ -611,6 +634,12 @@ const LayoutWeb = (() => {
           const key = [state.repo, token(), state.klasor || ''].join('\n');
           if (!R0 || R0.key !== key) R0 = { key, R: remote(state.repo, token(), state.klasor) };
           const R = R0.R;
+          if (!state.private) {   // müşteri verisi: yalnız özel depoya; ortak anahtarın yazma izni de burada denenir
+            const info = await R.info();
+            if (!info.private) throw new GHError(t('Depo herkese açık. Müşteri verisi içerdiği için yalnız özel (private) depoya bağlanılır.'));
+            if (info.push === false) throw new GHError(KEY_ERROR(), { auth: true });
+            state.private = true;
+          }
           for (let i = 0; i < 4; i += 1) {
             try {
               await exchange(R);
@@ -637,36 +666,23 @@ const LayoutWeb = (() => {
       clearTimeout(timer);
       timer = setTimeout(() => sync(), delay == null ? 8000 : delay);
     }
-    async function connect(repo, typed, klasor) {
+    /** DOCX ana ekranında ortak anahtar girildi, değişti ya da silindi (storage olayı): bekleme süresi ve hata sıfırlanır,
+        anahtar varsa hemen eşitlenir */
+    async function keyChanged() {
       await load();
-      const tok = String(typed || '').trim() || sharedToken() || state.token || '';
-      if (!tok) throw err(t('Erişim anahtarı gerekli'));
-      const R = remote(repo, tok, klasor);
-      const info = await R.info();
-      if (!info.private) throw err(t('Depo herkese açık. Müşteri verisi içerdiği için yalnız özel (private) depoya bağlanılır.'));
-      if (info.push === false) throw err(t('Erişim anahtarının bu depoya yazma izni yok (Contents: Read and write gerekli).'));
-      const same = state.repo === R.repo && (state.klasor || '') === R.folder;   // başka depo ya da klasör: eşitleme geçmişi sıfırdan
-      state = Object.assign(same ? state : {}, { repo: R.repo, token: tok, private: true, error: '', authError: false });
-      delete state.yerel;
-      if (R.folder) state.klasor = R.folder; else delete state.klasor;
-      await persist();
+      R0 = null;
+      Object.assign(state, { error: '', authError: false, retryAt: 0 });
       trigger(0);
       const st = await status();
-      st.busy = true;
+      st.busy = connected();
       return st;
-    }
-    async function disconnect() {
-      await load();
-      state = { repo: state.repo, yerel: true };   // ortak anahtar da kullanılmaz
-      await persist();
-      return status();
     }
     async function start() {
       await load();
       setInterval(() => { if (connected() && (state.retryAt || 0) <= Date.now() / 1000) sync(); }, 60000);
       if (connected()) trigger(1500);
     }
-    return { status, sync, trigger, connect, disconnect, start, isBusy: () => busy };
+    return { status, sync, trigger, keyChanged, start, isBusy: () => busy };
   })();
 
   /* ─────────────── /api karşılığı ─────────────── */
@@ -702,14 +718,12 @@ const LayoutWeb = (() => {
       if (p === '/api/create') return create(body || {});
       if (p === '/api/save') return save(body || {});
       if (p === '/api/pipeline' || p === '/api/open' || p === '/api/print') return desktopOnly();
-      if (p === '/api/db/connect') return Sync.connect(body.repo, body.token, body.klasor);
       if (p === '/api/db/sync') { Sync.trigger(0); const s = await Sync.status(); s.busy = true; return s; }
-      if (p === '/api/db/disconnect') return Sync.disconnect();
       if (p === '/api/bye') return { ok: true };
     }
     throw err(`${method} ${p}: yok`);
   }
 
   if (active) Sync.start();
-  return { active, handle, upload, images, saveOutput, Sync, tracked, sharedToken };
+  return { active, handle, upload, images, saveOutput, Sync, tracked, VERI, _ic: { sharedToken, dbState, remote, KEY_ERROR } };
 })();

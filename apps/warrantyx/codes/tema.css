@@ -76,7 +76,7 @@ input[type=date].field-input::-webkit-calendar-picker-indicator { filter: invert
 .lang-seg button:focus-visible { outline: 2px solid var(--select); outline-offset: -2px; }
 .lang-label { color: var(--muted); font-size: 12px; white-space: nowrap; }
 
-/* ── İlk kurulum ── */
+/* ── Veri bağlantısı yok (yayında ortak anahtar girilmeden program açılmaz) ── */
 .setup { height: 100%; overflow: auto; }
 .setup-inner { max-width: 760px; margin: 0 auto; padding: 40px 16px 80px; }
 .setup-brand { display: flex; align-items: center; gap: 18px; margin-bottom: 26px; padding-bottom: 18px; border-bottom: 3px solid var(--dolfin); }
@@ -86,15 +86,7 @@ input[type=date].field-input::-webkit-calendar-picker-indicator { filter: invert
 .panel { padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .panel h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
 .panel p { margin: 0 0 10px; color: var(--muted); line-height: 1.5; }
-.steps { margin: 6px 0 16px; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 8px; }
-.steps li { counter-increment: step; position: relative; padding: 10px 12px 10px 46px; background: var(--panel-2); border-radius: var(--radius); color: #c6cbd5; line-height: 1.45; }
-.steps li::before {
-  content: counter(step); position: absolute; left: 12px; top: 9px; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--dolfin-deep); color: #fff; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center;
-}
-.steps li strong { color: var(--text); }
-.connect-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.connect-form .actions { grid-column: 1 / -1; }
+a.btn { display: inline-block; text-decoration: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .result { margin-top: 10px; white-space: pre-wrap; font-size: 12.5px; color: var(--text); }
 .result.err { color: #ff8585; }
@@ -121,6 +113,13 @@ input[type=date].field-input::-webkit-calendar-picker-indicator { filter: invert
 .home-tools .search { max-width: 420px; }
 .home-tools span { color: var(--muted); font-size: 12px; }
 .home-tools .home-tools-end { margin-left: auto; }
+
+/* Ana ekranda: ortak anahtar yoksa (yerel mod) ya da reddedildiyse; çare DOCX ana ekranındaki Veri bağlantısı */
+.baglanti-uyari {
+  margin: 14px 40px 0; padding: 10px 14px; flex-shrink: 0;
+  border-left: 3px solid var(--warn); background: rgba(245, 165, 36, 0.08); border-radius: 4px; color: #d9c79f; font-size: 12.5px; line-height: 1.5;
+}
+.baglanti-uyari[hidden] { display: none; }
 
 /* CE belgesi: imza henüz yüklenmediyse listenin üstünde */
 .imza-uyari {
@@ -293,7 +292,8 @@ body.in-editor .wx-chip { display: none; }
   .empty-thumb { display: none; }
   .home-bar, .home-nav, .home-tools, .doc-list, .page-inner { padding-left: 16px; padding-right: 16px; }
   .imza-uyari { margin-left: 16px; margin-right: 16px; flex-direction: column; align-items: flex-start; }
-  .connect-form, .grid-3 { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .baglanti-uyari { margin-left: 16px; margin-right: 16px; }
 }
 
 /* Düzenleyicide seçim düğmeleri (garanti süresi): sol menünün genişliğinde, eşit iki düğme */

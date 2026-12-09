@@ -1,18 +1,24 @@
 /* WarrantyX açılışı: veritabanı bağlantısı.
-   Veritabanı ortak özel GitHub deposu docx-veri'nin warrantyx/ klasörüdür (30.11.2026'ya kadar warrantyx-veri deposu;
-   o depo arşivde, eski ayar açılışta kendiliğinden yeni yere çevrilir). Her kayıt önce bu cihazın tarayıcı veritabanına
-   (IndexedDB) yazılır, sonra en geç 1 dakikada bir tek commit olarak depoya gönderilir.
-   Bağlantı ayarı ve erişim anahtarı yalnız bu tarayıcıda (localStorage) durur.
-   Yayındaki sürüm (GitHub Pages) index.html'de sürüm damgası taşır (tools/yayin-hazirla.js basar). Yayında
-   program yalnız bu klasöre erişimi olan anahtarla açılır (DOCX ana ekranındaki ortak anahtar ya da programa girilen):
-   yerel mod ve depo seçimi yoktur. */
+   Veritabanı ortak özel GitHub deposu docx-veri'nin warrantyx/ klasörüdür. Her kayıt önce bu cihazın tarayıcı
+   veritabanına (IndexedDB) yazılır, sonra en geç 1 dakikada bir tek commit olarak depoya gönderilir.
+   Anahtar yalnız DOCX ana ekranındaki "Veri bağlantısı"na girilen ortak anahtardır (localStorage 'docx_github',
+   aynı sitedeki bütün programlar okur); program ayrıca anahtar ya da depo sormaz. Eski sürümlerin kendi bağlantı
+   ayarı (wx_ayarlar: kendi anahtarı, yerel mod, eski warrantyx-veri deposu) artık okunmaz, açılışta silinir.
+   Ortak anahtar yoksa: yayındaki sürüm (GitHub Pages, index.html'de sürüm damgası; tools/yayin-hazirla.js basar)
+   açılmaz, DOCX ana ekranına yönlendirir; dosyadan ya da yerel sunucudan açılan kopya yerel modda çalışır, kayıtlar
+   bu tarayıcıda bekler ve anahtar girilince depoya gönderilir. */
 
 (function () {
   'use strict';
 
-  const SETTINGS_KEY = 'wx_ayarlar';
+  /** Eski sürümlerin bağlantı ayarı (kendi anahtarı ya da yerel mod): artık okunmaz, açılışta silinir */
+  const ESKI_AYAR = 'wx_ayarlar';
+  /** DOCX kabuğundaki ortak GitHub anahtarı: { token, kullanici, bitis, kayit } */
+  const ORTAK_ANAHTAR = 'docx_github';
+  /** Verinin yeri: ortak özel depo docx-veri, WarrantyX'in klasörü */
+  const VERI = { repo: 'TheVanerr/docx-veri', klasor: 'warrantyx' };
   const DB_NAME = 'warrantyx-veri';
-  const DEFAULT_REPO = 'TheVanerr/warrantyx-veri';
+  const ANAHTAR_YOK = 'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda.';
   const FOREGROUND_SYNC_MS = 5 * 60 * 1000;
   const FOCUS_SYNC_GAP_MS = 60 * 1000;
   // Bu cihazda veri varsa açılış eşitlemeyi en çok bu kadar bekler; geç gelen değişiklik ekrana sonradan uygulanır
@@ -67,42 +73,34 @@
   let db = null;
   let readyPromise = null;
 
-  /* Ortak veri deposuna (docx-veri) taşınınca: { repo: 'TheVanerr/docx-veri', klasor: 'warrantyx' }.
-     Eski depoyu gösteren ayar açılışta kendiliğinden yeni yere çevrilir. */
-  const TASINMA = { repo: 'TheVanerr/docx-veri', klasor: 'warrantyx' };
-
   /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş */
   function sharedToken() {
     try {
-      return String((JSON.parse(localStorage.getItem('docx_github')) || {}).token || '');
+      return String((JSON.parse(localStorage.getItem(ORTAK_ANAHTAR)) || {}).token || '');
     } catch {
       return '';
     }
   }
 
-  function settings() {
-    let s;
-    try {
-      s = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
-    } catch {
-      s = {};
-    }
-    const shared = sharedToken();
-    // Ortak anahtar varsa program ayrıca anahtar sormaz; yerel mod seçildiyse dokunulmaz
-    if (shared && s.mode !== 'yerel') s = Object.assign({}, s, { mode: 'github', repo: s.repo || DEFAULT_REPO, token: shared });
-    if (TASINMA && s.mode === 'github' && (!s.repo || s.repo === DEFAULT_REPO)) s = Object.assign({}, s, TASINMA);
-    return s;
-  }
+  // Eski sürümün kendi anahtarı bu tarayıcıda kalmasın; bekleyen kayıtlar IndexedDB'de olduğu için kaybolmaz
+  try {
+    localStorage.removeItem(ESKI_AYAR);
+  } catch { /* depolama kapalıysa okunacak eski ayar da yoktur */ }
 
-  function saveSettings(value) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(value));
+  /** Bağlantı yalnız ortak anahtardan çıkar. Anahtar yoksa mode: yayında boş (program açılmaz), kopyada 'yerel'. */
+  function settings() {
+    const token = sharedToken();
+    if (token) return { mode: 'github', repo: VERI.repo, klasor: VERI.klasor, token };
+    return { mode: PUBLISHED ? '' : 'yerel', anahtarYok: true };
   }
 
   /* ─── Durum yazısı ──────────────────────────────────────── */
 
   function statusText(s) {
     if (!s) return { text: '', cls: '' };
-    if (s.mode === 'local') return { text: 'Yerel mod: veriler yalnız bu tarayıcıda', cls: 'warn' };
+    if (s.mode === 'local') return { text: 'Veri bağlantısı yok: kayıtlar yalnız bu tarayıcıda', cls: 'warn' };
+    // Ortak anahtar geçersiz ya da süresi dolmuş: kayıt bu cihazda bekler, çare DOCX ana ekranındadır
+    if (s.state === 'error' && s.auth) return { text: s.error, cls: 'err' };
     if (s.state === 'error') return { text: `Depoya gönderilemedi, bu cihazda kayıtlı. ${s.error}`, cls: 'err' };
     if (s.state === 'offline') return { text: `Çevrimdışı: ${s.pending} dosya bu cihazda bekliyor`, cls: 'warn' };
     if (s.state === 'syncing') return { text: 'Eşitleniyor…', cls: '' };
@@ -170,17 +168,6 @@
     return db;
   }
 
-  /** Depoyu dener; müşteri verisi açık depoya yazılmasın diye yalnız özel depo kabul edilir.
-      Yayında depo sabittir: anahtar bu depoya erişemiyorsa program açılmaz. */
-  async function connectGitHub(repo, token) {
-    // Ortak depo yazılırsa (ya da eski depo) klasörsüz bağlanılmaz: öbür programların dosyaları buraya inmesin
-    const target = TASINMA && (PUBLISHED || !repo || repo === DEFAULT_REPO || repo === TASINMA.repo) ? TASINMA : { repo: PUBLISHED ? DEFAULT_REPO : repo };
-    const remote = remoteFor(target.repo, token, target.klasor);
-    const info = await remote.info();
-    if (!info.private) throw new Error('Bu depo herkese açık. Müşteri verileri için özel (Private) depo gerekir.');
-    saveSettings(Object.assign({ mode: 'github', repo: remote.id, token }, target.klasor ? { klasor: target.klasor } : {}));
-  }
-
   /** Yayında program açıkken yeni sürüm çıkarsa onNew bir kez çağrılır */
   function watchVersion(onNew) {
     if (!PUBLISHED) return;
@@ -205,10 +192,12 @@
   }
 
   window.WxBoot = {
-    DEFAULT_REPO,
-    /** Verinin yeri (ekranda gösterilir): docx-veri/warrantyx ya da eski depo */
-    VERI_YERI: TASINMA ? `${TASINMA.repo}/${TASINMA.klasor}` : DEFAULT_REPO,
-    VERI_DEPOSU: TASINMA ? TASINMA.repo : DEFAULT_REPO,
+    /** Verinin yeri (ekranda gösterilir): docx-veri/warrantyx */
+    VERI_YERI: `${VERI.repo}/${VERI.klasor}`,
+    ORTAK_ANAHTAR,
+    ANAHTAR_YOK,
+    /** DOCX ana ekranı (Veri bağlantısı orada): sitede /docx/index.html, program /docx/apps/warrantyx/ altında */
+    DOCX_ANA_EKRAN: '../../index.html',
     VERSION,
     PUBLISHED,
     versioned,
@@ -219,10 +208,6 @@
     db: () => db,
     settings,
     statusText,
-    connectGitHub,
-    watchVersion,
-    useLocal: () => saveSettings({ mode: 'yerel' }),
-    /** Anahtar silinir, veriler bu cihazda kalır. Yayında program yeniden anahtar ister. */
-    disconnect: () => saveSettings(PUBLISHED ? {} : { mode: 'yerel' })
+    watchVersion
   };
 })();

@@ -6,25 +6,17 @@ Malzeme listesi (BOM) programı: genel komponent kütüphanesi, projeler, bölü
 
 İki yol var, ikisi de aynı veritabanını kullanır:
 
-- **Web'den (PWA):** DOCX içinde `https://thevanerr.github.io/docx/#bomx` adresini Chrome veya Edge ile açın. Adres çubuğundaki **Yükle** simgesiyle (telefonda menü → **Ana ekrana ekle**) BOMX uygulama olarak kurulur: kendi penceresi, kırmızı **B** simgesi. Program dosyaları cihazda saklanır, bağlantı yokken de açılır. İnternet varken her açılışta son sürüm gelir. Veriler sitede değil, özel `docx-veri` deposunun `bomx/` klasöründedir; DOCX ana ekranındaki ortak anahtar varsa ayrıca bağlanmak gerekmez.
+- **Web'den (PWA):** DOCX içinde `https://thevanerr.github.io/docx/#bomx` adresini Chrome veya Edge ile açın. Adres çubuğundaki **Yükle** simgesiyle (telefonda menü → **Ana ekrana ekle**) BOMX uygulama olarak kurulur: kendi penceresi, kırmızı **B** simgesi. Program dosyaları cihazda saklanır, bağlantı yokken de açılır. İnternet varken her açılışta son sürüm gelir. Veriler sitede değil, özel `docx-veri` deposunun `bomx/` klasöründedir; bağlantı DOCX ana ekranındaki ortak anahtarla kurulur.
 - **Dosyadan:** `index.html` dosyasını **Chrome veya Edge** ile açın (çift tık). Sunucu, Node ya da kurulacak paket yoktur.
 
 Site, `main` dalına her gönderimde GitHub Actions ile yayınlanır (`.github/workflows/pages.yml`). Bir kez: depo **Settings → Pages → Build and deployment → Source: GitHub Actions**. Sitede yalnız programın dosyaları durur (`index.html`, `manifest.webmanifest`, `sw.js`, `codes/`, `ortak/`, `assets/logos`, `assets/simge`); test, araç ve şirket verisi sitede yoktur. Uygulama kimliği (`manifest.webmanifest` → `id: bomx-malzeme-listesi`) BOMX'e özeldir: aynı adresteki başka programlarla (P&PX…) çakışmaz. Önbellek (`bomx-program-…`), tarayıcı veritabanı (`bomx-veri`) ve ayarlar (`bomx_…`) da BOMX adıyla ayrı durur.
 
-İlk açılışta ekrandaki üç adımı izleyin (yaklaşık 3 dakika):
+**Veri bağlantısı yalnız DOCX'tedir.** BOMX kendi anahtarını sormaz, kurulum ekranı yoktur. GitHub anahtarı bir kez DOCX ana ekranındaki **Veri bağlantısı** bölümüne girilir (`localStorage` `docx_github`); BOMX ve öbür DOCX uygulamaları onu kullanır. BOMX her zaman ortak özel depo `TheVanerr/docx-veri` içindeki `bomx/` klasörüne bağlanır; eski ayar (kendi anahtarı, yerel mod, `bomx-veri`) yok sayılır ve açılışta tarayıcıdan silinir.
 
-1. **Ortak veri deposu.** Veriler `docx-veri` deposunun `bomx/` klasöründedir; depo zaten varsa bu adımı geçin. Yoksa bağlantı GitHub'da yeni depo sayfasını `docx-veri` adı ve **Private** görünürlükle hazır açar.
-2. **Erişim anahtarı oluşturun.** Bağlantı ince ayarlı (fine-grained) anahtar sayfasını açar; ad, açıklama, süre (365 gün) ve **Contents: Read and write** izni hazır gelir. Sayfada:
-   - **Repository access** → **Only select repositories** → listeden **docx-veri** deposunu seçin. Anahtar başka depoya erişemez.
-   - **Contents** satırının **Read and write** olduğunu görün (Metadata: Read-only kendiliğinden eklenir, başka izin gerekmez).
-   - **Generate token** deyin, `github_pat_` ile başlayan anahtarı kopyalayın. Sayfadan çıkınca bir daha gösterilmez.
-3. **Anahtarı yapıştırıp Bağlan deyin.** Depo alanına yalnız `docx-veri` yazmanız yeter, kullanıcı adınız anahtardan bulunur (kuruluş deposuysa `kurulus/docx-veri`); program `bomx/` klasörünü kullanır. Eski `bomx-veri` yazılırsa da oraya bağlanılır. Bağlanırken deponun gerçekten özel olduğu denetlenir; herkese açık depoya bağlanılmaz.
+- **Ortak anahtar yoksa** program yine açılır, bu tarayıcının veritabanında çalışır; ana ekranda "Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda." uyarısı ve DOCX ana ekranına bağlantı görünür. Anahtar girilince (açık BOMX sayfası kendiliğinden yeniden yüklenir) bu tarayıcıda yapılanlar depoya gönderilir.
+- **Anahtar geçersizse ya da süresi dolduysa** durum yazısı "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı" der; kayıtlar bu bilgisayarda bekler, yeni anahtar DOCX'e girilince gönderilir. Süresi dolmadan üç hafta önce ana ekranda uyarı çıkar (DOCX'te bitiş tarihi girildiyse).
 
-Başka bir bilgisayarda: program klasörünü kopyalayın ya da git ile alın, `index.html` dosyasını açın, aynı depo ve anahtarla bağlanın. Veriler kendiliğinden gelir. Veri ve program ayrı durur.
-
-GitHub'a bağlanmadan denemek için ekrandaki **Şimdilik yalnız bu bilgisayarda kullan** seçilir; sonradan bağlanınca yapılanlar depoya gönderilir.
-
-Anahtarın süresi dolmadan üç hafta önce ana ekranda uyarı çıkar (GitHub bitiş tarihini bildiriyorsa). Süresi dolan ya da iptal edilen anahtarda kayıtlar bu bilgisayarda bekler; **Anahtarı yenile** ile yeni anahtar girilince gönderilir.
+Başka bir bilgisayarda: DOCX'i açın, Veri bağlantısına anahtarı girin; BOMX verileri kendiliğinden gelir. Veri ve program ayrı durur.
 
 Doğrudan bağlantı: `index.html?proje=<proje klasörü>` o projeyi açar (DOCX Makine sayfası belge kartlarında kullanır).
 
@@ -141,8 +133,8 @@ P&PX bu tarayıcıda değilse P&PX projesindeki `P-IDX/ML/kayitlar/kodlar.json` 
 
 ## Sınırlar
 
-- **Erişim anahtarı:** Yalnız bu tarayıcıda saklanır, ancak bilgisayarda açtığınız başka bir yerel HTML dosyası da onu okuyabilir. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır; bilinmeyen HTML dosyalarını bu tarayıcıda açmayın.
-- **Özel depo zorunlu:** Herkese açık depoya bağlanılmaz, çünkü müşteri ve komponent bilgisi içerir.
+- **Erişim anahtarı:** DOCX'in ortak anahtarıdır, yalnız bu tarayıcıda saklanır; aynı adreste açılan başka sayfa da onu okuyabilir. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır.
+- **Özel depo:** Veri deposu programda sabittir (`TheVanerr/docx-veri`, özel), çünkü müşteri ve komponent bilgisi içerir.
 - **Excel:** eski ikili `.xls` biçimi okunmaz, `.xlsx` ya da CSV kullanın; ERP'lerin `.xls` adıyla verdiği HTML tablosu okunur.
 - **HTML raporları ve ürün ağaçları:** tür, kategori, üretici ve üretici kodu addan tahmin edilir; önizlemede gözden geçirin. Aileden ya da üst kompleden alınan fotoğraf temsilidir.
 - **Fotoğraf:** komponent başına bir fotoğraf; 300 komponentlik fotoğraflı kütüphane depoda ~6 MB tutar. Fotoğraf değişikliği yalnız ilgili parçayı (`f<hex>.json`) yeniden gönderir.
@@ -152,7 +144,7 @@ P&PX bu tarayıcıda değilse P&PX projesindeki `P-IDX/ML/kayitlar/kodlar.json` 
 
 | Yol | İçerik |
 |---|---|
-| `index.html` | Program: kurulum, ana ekran, düzenleyici |
+| `index.html` | Program: ana ekran, düzenleyici |
 | `manifest.webmanifest`, `sw.js` | PWA: uygulama bildirimi (kimlik `bomx-malzeme-listesi`) ve hizmet çalışanı (program dosyaları cihazda, bağlantısız açılış) |
 | `.github/workflows/pages.yml` | GitHub Pages yayını (`main`e her gönderimde) |
 | `ortak/` | Veritabanı (`bomx-db.js`), GitHub bağlantısı (`bomx-github.js`), açılış (`bomx-boot.js`); P&PX ortak katmanından türetildi |

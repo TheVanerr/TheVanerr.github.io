@@ -7,7 +7,8 @@ PDF ya da HTML çıktı. Arayüz P&PX (P&ID / pnömatik) programlarıyla aynıd�
 
 1. İlk kez: `Kurulum.bat` (masaüstü simgesi + `layoutx://` başlatma bağlantısı; yönetici izni gerekmez).
 2. Masaüstündeki **Layout Çizim Motoru** simgesi ya da `index.html` (çift tık; dosyadan açılınca başlatma sayfasına, `app/baslat.html`, geçer).
-3. Ana ekranda **Veritabanı** sekmesinden ortak özel `docx-veri` deposuna bağlanın (program `layoutx/` klasörünü kullanır; DOCX ana ekranındaki ortak anahtar varsa web sürümü kendiliğinden bağlanır); projeler oradan gelir.
+3. Ana ekranda **Veritabanı** sekmesinden ortak özel `docx-veri` deposuna bağlanın (program `layoutx/` klasörünü kullanır); projeler oradan gelir.
+   Web sürümü anahtar sormaz: yalnız DOCX ana ekranındaki **Veri bağlantısı**na girilen ortak anahtarla kendiliğinden bağlanır.
 
 Gereksinimler: Windows, Python 3.11 ya da 3.12 (numpy, OCP / OpenCASCADE, vtk, Pillow), Edge ya da Chrome.
 Kurulum: `python -m pip install "cadquery-ocp<8" vtk pillow numpy` — OCP 8'de sınıf adları değişti (`TDF_LabelSequence` yok), STEP okuyucu 7.x ister.
@@ -16,13 +17,19 @@ Kurulum: `python -m pip install "cadquery-ocp<8" vtk pillow numpy` — OCP 8'de 
 
 Adres: https://thevanerr.github.io/docx/apps/layoutx/ (DOCX sitesi) · telefona ya da bilgisayara **Uygulamayı yükle** ile kurulur
 (manifest kimliği `layoutx-cizim-motoru-30b27058`). Eski adres (`thevanerr.github.io/LAYOUTX/`) 01.12.2026'da kapandı: oradan
-kurulmuş uygulama kaldırılıp bu adresten yeniden kurulur. Veriler GitHub'daki `docx-veri/layoutx/`'tedir; yeni adreste aynı anahtarla açılınca gelir (eşitlenmemiş değişiklik varsa önce eski uygulamada eşitleyin).
+kurulmuş uygulama kaldırılıp bu adresten yeniden kurulur. Veriler GitHub'daki `docx-veri/layoutx/`'tedir; DOCX ana ekranına ortak anahtar girilince yeni adreste gelir (eşitlenmemiş değişiklik varsa önce eski uygulamada eşitleyin).
 
 - Kurulum (bir kez): depo **Settings → Pages → Build and deployment → Source: GitHub Actions** (önerilen:
   her `main` gönderiminde `.github/workflows/pages.yml` denetler, `tools/build_site.py` ile yalnız gereken dosyaları
   yayınlar). **Deploy from branch** (`main`, `/ (root)`) de çalışır: depo kökü sitenin kendisidir.
 - Web sürümü sunucusuzdur: veriler tarayıcıda (IndexedDB) durur ve doğrudan GitHub API ile `docx-veri/layoutx/`
-  deposuna eşitlenir. Erişim anahtarı yalnız o tarayıcıda saklanır; siteye ya da bu depoya hiçbir veri girmez.
+  deposuna eşitlenir. Anahtar yalnız DOCX'in ortak anahtarıdır (DOCX ana ekranı → **Veri bağlantısı**, localStorage
+  `docx_github`); programa ayrı anahtar ya da depo girilmez, bağlantı programdan kaldırılmaz. Ortak anahtar yoksa ana ekran
+  ve Veritabanı sekmesi DOCX ana ekranına yönlendirir; projeler o arada bu tarayıcıda kalır, anahtar girilince (sayfa
+  yenilenmeden) eşitlenir. Anahtar geçersiz ya da süresi dolmuşsa (GitHub 401 / 403 / 404) uyarı yine DOCX ana ekranını
+  gösterir. Eski sürümün kayıtlı bağlantısı (kendi anahtarı, `layoutx-veri`, "bağlantıyı kaldır") açılışta silinir.
+  Anahtar yalnız o tarayıcıda saklanır; siteye ya da bu depoya hiçbir veri girmez.
+  Test: `node --test test/web-anahtar.test.js` (sahte anahtar ve sahte GitHub; anahtar seçimi ve uyarılar).
 - Kapak, metinler, önizleme, HTML indirme ve PDF (tarayıcının "PDF olarak kaydet"i) çalışır.
   STEP okuma ve görünüm üretme yalnız masaüstündedir; üretilen görünümler veritabanıyla web'e gelir.
 - Yerelde deneme: `python tools/build_site.py _site` → `_site` klasörünü herhangi bir statik sunucuyla açın

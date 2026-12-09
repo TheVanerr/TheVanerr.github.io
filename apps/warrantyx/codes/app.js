@@ -390,8 +390,8 @@
   function bosEkran() {
     const s = WxBoot.settings();
     const where = s.mode === 'github'
-      ? `Belgeler <b>${esc(s.repo)}</b> deposuna yazılacak. Depo şu an boş olabilir: ilk belgeyle birlikte README, <code>ayarlar.json</code> ve <code>belgeler/</code> klasörü kendiliğinden oluşur.`
-      : 'Yerel moddasınız: belgeler yalnız bu tarayıcıda durur. Veritabanı sekmesinden GitHub deposuna bağlanınca hepsi depoya gönderilir.';
+      ? `Belgeler <b>${esc(WxBoot.VERI_YERI)}</b> klasörüne yazılacak. Klasör şu an boş olabilir: ilk belgeyle birlikte README, <code>ayarlar.json</code> ve <code>belgeler/</code> klasörü kendiliğinden oluşur.`
+      : 'Veri bağlantısı yok: belgeler şimdilik yalnız bu tarayıcıda durur. DOCX ana ekranındaki Veri bağlantısına GitHub anahtarı girilince hepsi depoya gönderilir.';
     $('docEmpty').innerHTML = `
       <div class="empty-hero">
         <div>
@@ -1158,7 +1158,7 @@
   async function simdiEsitle() {
     await kaydetSimdi();
     if (WxBoot.settings().mode !== 'github') {
-      toast('Bu cihazda kaydedildi. Yerel moddasınız; depoya göndermek için Veritabanı sekmesinden bağlanın.');
+      toast(`Bu cihazda kaydedildi. ${WxBoot.ANAHTAR_YOK}`);
       return;
     }
     toast('Depoya gönderiliyor…');
@@ -1416,8 +1416,8 @@
     let silinecek = null;
     const s = WxBoot.settings();
     const yer = s.mode === 'github'
-      ? `yalnız özel veri deposunda (<b>${esc(s.repo)}</b>, <code>imzalar/</code>) durur`
-      : 'bu tarayıcının veritabanında durur (yerel mod); GitHub deposuna bağlanınca özel veri deposuna gider';
+      ? `yalnız özel veri deposunda (<b>${esc(WxBoot.VERI_YERI)}</b>, <code>imzalar/</code>) durur`
+      : 'şimdilik yalnız bu tarayıcının veritabanında durur (veri bağlantısı yok); DOCX ana ekranındaki Veri bağlantısına anahtar girilince özel veri deposuna gider';
     pencere(`
       <h2>CE imzaları</h2>
       <p>Yeni CE belgesine bu imzalardan biri rastgele gelir; bir önceki CE belgesindeki imza gelmez.</p>
@@ -1575,81 +1575,26 @@
 
   /* ─── Veritabanı ─────────────────────────────────────── */
 
-  const REPO_NEW_URL = 'https://github.com/new?name=docx-veri&visibility=private&description=DOCX%20ortak%20veri%20deposu';
-  const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=DOCX%20veri&description=DOCX%20ortak%20veri%20deposu&contents=write&expires_in=365';
-  const DEPO_ADI = () => esc(WxBoot.VERI_DEPOSU.split('/').pop());
+  /** DOCX ana ekranına bağlantı: çerçevede açıksa bütün sayfa (kabuk) oraya gider */
+  const docxBaglanti = (text) => `<a href="${esc(WxBoot.DOCX_ANA_EKRAN)}" target="_top">${esc(text)}</a>`;
 
-  /** Yayında depo sabittir, yalnız anahtar sorulur. Anahtarı programı yöneten kişi verir. */
-  function yayinBaglantiHtml() {
+  /** Yayında ortak anahtar yoksa program açılmaz: anahtar yalnız DOCX ana ekranındaki Veri bağlantısına girilir */
+  function anahtarYokHtml() {
     return `
-      <h2>Erişim anahtarı</h2>
-      <p>Garanti belgeleri özel <strong>${esc(WxBoot.VERI_YERI)}</strong> klasöründe durur. Programı kullanmak için size verilen erişim anahtarını yapıştırıp <strong>Bağlan</strong> deyin. Anahtar yalnız bu tarayıcıda saklanır; bu bilgisayarda bir kez girmeniz yeterlidir. DOCX ana ekranındaki <strong>Veri bağlantısı</strong>na girilen ortak anahtar varsa burası hiç sorulmaz.</p>
-      <form class="connect-form" data-connect>
-        <div class="field"><label>Erişim anahtarı</label><input class="field-input" name="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div>
-        <div class="actions"><button type="submit" class="btn btn-primary">Bağlan</button></div>
-      </form>
-      <div class="result" data-connect-result role="status"></div>
-      <div class="note">Ortak kullanılan bir bilgisayarda işiniz bitince Veritabanı sekmesinden <strong>Bağlantıyı kaldır</strong> deyin.<br>
-        Yönetici için: <a href="${TOKEN_URL}" target="_blank" rel="noopener">yeni anahtar oluşturun</a>, "Repository access" altında <strong>Only select repositories</strong> seçip yalnız <strong>${DEPO_ADI()}</strong> deposunu işaretleyin. <strong>Contents: Read and write</strong> hazır gelir. Her kişiye ayrı anahtar verin: biri ayrılınca yalnız onunki silinir.</div>`;
+      <h2>Veri bağlantısı yok</h2>
+      <p>Veri bağlantısı yok: DOCX ana ekranındaki <strong>Veri bağlantısı</strong>na GitHub anahtarını girin.</p>
+      <p>Garanti ve CE belgeleri ortak özel <strong>${esc(WxBoot.VERI_YERI)}</strong> klasöründe durur. Anahtar girilince program kendiliğinden açılır; burada ayrıca anahtar sorulmaz.</p>
+      <div class="actions"><a class="btn btn-primary" href="${esc(WxBoot.DOCX_ANA_EKRAN)}" target="_top">DOCX ana ekranına git</a></div>`;
   }
 
-  function baglantiHtml(isSetup) {
-    if (WxBoot.PUBLISHED) return yayinBaglantiHtml();
-    const s = WxBoot.settings();
-    const repo = s.mode === 'github' && s.repo ? s.repo : WxBoot.VERI_DEPOSU;
-    return `
-      <h2>Verileriniz nerede dursun?</h2>
-      <p>Özel bir GitHub deposu veritabanı olur: ücretsizdir, sunucu ve kurulum gerektirmez, her kayıt geçmişte durur, her bilgisayardan erişilir.</p>
-      <ol class="steps">
-        <li>Veriler ortak özel depoda durur (<strong>${esc(WxBoot.VERI_YERI)}</strong>). Depo yoksa <a href="${REPO_NEW_URL}" target="_blank" rel="noopener">özel depo oluşturun</a>: ad (<strong>${DEPO_ADI()}</strong>) ve görünürlük (<strong>Private</strong>) hazır gelir.</li>
-        <li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Erişim anahtarı oluşturun</a>. "Repository access" altında <strong>Only select repositories</strong> seçip <strong>${DEPO_ADI()}</strong> deposunu işaretleyin. <strong>Contents: Read and write</strong> izni hazır gelir. "Generate token" deyin ve anahtarı kopyalayın.</li>
-        <li>Anahtarı aşağıya yapıştırıp <strong>Bağlan</strong> deyin. Anahtar yalnız bu tarayıcıda saklanır.</li>
-      </ol>
-      <form class="connect-form" data-connect>
-        <div class="field"><label>Depo (kullanıcı/depo)</label><input class="field-input" name="repo" value="${esc(repo)}" autocomplete="off" spellcheck="false"></div>
-        <div class="field"><label>Erişim anahtarı</label><input class="field-input" name="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false"></div>
-        <div class="actions">
-          <button type="submit" class="btn btn-primary">Bağlan</button>
-          ${isSetup ? '<button type="button" class="btn" data-local>Şimdilik yalnız bu bilgisayarda kullan</button>' : ''}
-        </div>
-      </form>
-      <div class="result" data-connect-result role="status"></div>
-      <div class="note">Depo boşsa sorun değil: ilk garanti belgesini kaydettiğinizde program depoya README, <code>ayarlar.json</code> ve <code>belgeler/</code> klasörünü kendisi yazar. Anahtarın süresi dolunca Veritabanı sekmesinden yenileyin. Anahtar yalnız ${DEPO_ADI()} deposuna izinli olmalı; bu tarayıcıda bilinmeyen HTML dosyalarını açmayın.</div>`;
-  }
-
-  function baglantiOlaylari(box) {
-    const form = box.querySelector('[data-connect]');
-    const result = box.querySelector('[data-connect-result]');
-    const say = (text, cls) => {
-      result.textContent = text;
-      result.className = `result${cls ? ` ${cls}` : ''}`;
-    };
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const repo = form.elements.repo ? form.elements.repo.value.trim() : WxBoot.VERI_DEPOSU;
-      const token = form.elements.token.value.trim();
-      if (!repo || !token) {
-        say(form.elements.repo ? 'Depo adı ve erişim anahtarı gerekli.' : 'Erişim anahtarı gerekli.', 'err');
-        return;
-      }
-      say('Deneniyor…');
-      try {
-        if (state.db) await kaydetSimdi();
-        await WxBoot.connectGitHub(repo, token);
-        say('Bağlandı. Program yeniden açılıyor…', 'ok');
-        location.hash = '#/';
-        location.reload();
-      } catch (err) {
-        say(err.message, 'err');
-      }
-    });
-    const local = box.querySelector('[data-local]');
-    if (local) {
-      local.addEventListener('click', () => {
-        WxBoot.useLocal();
-        location.reload();
-      });
-    }
+  /** Ana ekrandaki bağlantı uyarısı: anahtar yoksa (yerel mod) ya da ortak anahtar reddedildiyse */
+  function baglantiUyarisi() {
+    const el = $('baglantiUyari');
+    if (!el || !state.db) return;
+    const st = state.db.status();
+    const text = st.mode === 'local' ? WxBoot.ANAHTAR_YOK : st.auth ? st.error : '';
+    el.hidden = !text;
+    el.innerHTML = text ? `${esc(text)} ${docxBaglanti('DOCX ana ekranına git')}` : '';
   }
 
   async function veritabaniSayfasi() {
@@ -1657,12 +1602,12 @@
     const github = s.mode === 'github';
     $('dbMode').textContent = github ? 'GitHub' : 'Yerel mod';
     $('dbSync').hidden = !github;
-    $('dbDisconnect').hidden = !github;
-    $('dbShowConnect').textContent = WxBoot.PUBLISHED ? 'Anahtarı değiştir' : github ? 'Depoyu ya da anahtarı değiştir' : 'GitHub deposuna bağla';
     const rows = await state.db.list();
     const size = rows.reduce((n, r) => n + (r.bytes ? r.bytes.length : 0), 0);
     const st = state.db.status();
-    const where = github ? `GitHub deposu: <b>${esc(s.repo)}</b>` : '<b>Yerel mod</b>: veriler yalnız bu tarayıcıda';
+    const where = github
+      ? `Ortak veri deposu: <b>${esc(WxBoot.VERI_YERI)}</b> · ortak anahtar: ${docxBaglanti('DOCX ana ekranı')} → Veri bağlantısı`
+      : `<b>Yerel mod</b>: ${esc(WxBoot.ANAHTAR_YOK)} ${docxBaglanti('DOCX ana ekranı')}`;
     const status = github ? WxBoot.statusText(st).text : '';
     const v = WxBoot.VERSION;
     const program = WxBoot.PUBLISHED
@@ -1682,25 +1627,6 @@
       const s = await state.db.sync();
       say(s.error || 'Eşitlendi.', s.error ? 'err' : 'ok');
       veritabaniSayfasi();
-    });
-    $('dbShowConnect').addEventListener('click', () => {
-      const box = $('dbConnect');
-      const show = box.classList.contains('hidden');
-      box.classList.toggle('hidden', !show);
-      if (show) {
-        box.innerHTML = baglantiHtml(false);
-        baglantiOlaylari(box);
-        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
-    $('dbDisconnect').addEventListener('click', async () => {
-      const text = WxBoot.PUBLISHED
-        ? 'Erişim anahtarı bu tarayıcıdan silinir ve program yeniden anahtar ister. Depoya gönderilmemiş değişiklik varsa bu bilgisayarda bekler, yeniden bağlanınca gönderilir. Önce eşitlemek isterseniz "Şimdi eşitle" deyin.'
-        : 'Erişim anahtarı bu tarayıcıdan silinir, belgeler bu bilgisayarda kalır ve yerel modda çalışmaya devam edilir. Önce eşitlemek isterseniz "Şimdi eşitle" deyin.';
-      const ok = await onayla('Bağlantıyı kaldır', text, 'Bağlantıyı kaldır');
-      if (!ok) return;
-      WxBoot.disconnect();
-      location.reload();
     });
     $('dbBackup').addEventListener('click', async () => {
       await kaydetSimdi();
@@ -1758,6 +1684,7 @@
 
   function durumDegisti(s) {
     kayitDurumu();
+    baglantiUyarisi();
     if (state.tab === 'veritabani' && !state.acik && state.ready) veritabaniSayfasi();
     if (s.state === 'ok' && s.changed && s.changed.length) disaridanGelen(s.changed);
   }
@@ -1827,13 +1754,23 @@
     });
   }
 
+  /** DOCX ana ekranında ortak anahtar girilince, değişince ya da silinince program yeni anahtarla yeniden açılır */
+  function anahtariIzle(anahtar) {
+    window.addEventListener('storage', async (e) => {
+      if (e.key !== null && e.key !== WxBoot.ORTAK_ANAHTAR) return;
+      if ((WxBoot.settings().token || '') === anahtar) return;
+      if (state.db) await kaydetSimdi();
+      location.reload();
+    });
+  }
+
   async function basla() {
     const s = WxBoot.settings();
-    // Yayında yerel mod yoktur: anahtarı olmayan program açamaz
-    if (!s.mode || (WxBoot.PUBLISHED && s.mode !== 'github')) {
+    anahtariIzle(s.token || '');
+    // Yayında yerel mod yoktur: ortak anahtar yoksa program açılmaz, DOCX ana ekranına yönlendirir
+    if (!s.mode) {
       ekran('setup');
-      $('setupConnect').innerHTML = baglantiHtml(true);
-      baglantiOlaylari($('setupConnect'));
+      $('setupConnect').innerHTML = anahtarYokHtml();
       return;
     }
     ekran('home');
@@ -1846,6 +1783,7 @@
       return;
     }
     state.db.onStatus(durumDegisti);
+    baglantiUyarisi();
     await ayarlariOku();
     await belgeleriOku();
     state.ready = true;

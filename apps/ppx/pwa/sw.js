@@ -1,5 +1,5 @@
 /* Hizmet çalışanı. Giriş ekranını internet yokken de açar; app/ altındaki her isteği cihazdaki programdan karşılar.
-   Program bu sitede yoktur: giriş ekranı erişim anahtarıyla özel depodan indirir (ppx-kabuk.js).
+   Program bu sitede yoktur: giriş ekranı DOCX'in ortak anahtarıyla veri deposuna erişimi denetleyip indirir (ppx-kabuk.js).
    Cihazda program yoksa app/ altında hiçbir şey sunulmaz, sayfa açılışı giriş ekranına döner. */
 
 importScripts('ppx-kabuk.js');

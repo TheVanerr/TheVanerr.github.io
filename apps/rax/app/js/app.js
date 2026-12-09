@@ -67,17 +67,25 @@
     g.classList.remove('hidden');
     return g;
   }
-  // Ortak veri deposu (DOCX); R&AX bunun rax/ klasörünü kullanır (eski riskanalizix-veri arşivde, adı yazılırsa da buraya bağlanır)
-  const DEFAULT_REPO = 'TheVanerr/docx-veri';
-  const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=DOCX%20veri&description=DOCX%20ortak%20veri%20deposu&contents=write&expires_in=365';
+  // DOCX ana ekranı (ortak anahtar orada girilir): sitede /docx/apps/rax/app/ → /docx/index.html; test modunda da aynı düzen
+  const DOCX_HOME = '../../../index.html';
+  const KEY_BAD = "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı";
+  /** Bağlantı hatasının ekrandaki metni: anahtar sorunu (401/403/404) DOCX'e yönlendirir, ayrıntı ayraçta */
+  function gateError(e) {
+    if (!e) return '';
+    if (typeof e === 'string') return e;
+    if (e.nokey) return store.NO_KEY;
+    if (e.auth) return e.message && e.message !== KEY_BAD ? `${KEY_BAD} (${e.message})` : KEY_BAD;
+    return e.message || String(e);
+  }
   /**
-   * Bağlantı ekranı: GitHub deposu (önerilen) veya bu bilgisayardaki klasör.
-   * opts: { error, saved (klasör tutamağı), change (vazgeçilebilir) } → bağlanınca çözülür
+   * Bağlantı ekranı: DOCX'in ortak anahtarıyla ortak depo (önerilen) veya bu bilgisayardaki klasör.
+   * R&AX kendi anahtarını sormaz; ortak anahtar yoksa DOCX ana ekranına yönlendirir.
+   * opts: { error (metin ya da Error), saved (klasör tutamağı), change (vazgeçilebilir) } → bağlanınca çözülür
    */
   function connectGate(opts) {
     const o = opts || {};
-    const st = store.settings();
-    const repo = st.repo || DEFAULT_REPO;
+    const key = store.hasSharedKey();
     const fsOk = store.supported();
     return new Promise((resolve) => {
       const g = gate(`
@@ -86,52 +94,35 @@
           <div class="gate-actions"><button type="button" class="btn btn-primary" data-gate="resume">${esc(o.saved.name)} ile devam et</button></div>
           <div class="gate-sep"><span>ya da</span></div>` : ''}
         <h2 class="gate-h2">GitHub deposu <span>önerilen</span></h2>
-        <p>Raporlar DOCX'in ortak özel GitHub deposunda (<code>docx-veri</code>, <code>rax/</code> klasörü) durur: her bilgisayardan erişilir, her kayıt commit olarak geçmişte durur. DOCX ana ekranındaki <b>Veri bağlantısı</b>na girilen ortak anahtar varsa bu ekran hiç sorulmaz.</p>
-        <ol class="gate-steps">
-          <li>Depo <b>gizli (Private)</b> olmalı: <a href="https://github.com/${esc(repo)}/settings" target="_blank" rel="noopener">depo ayarları</a> → General → en altta <i>Change repository visibility</i> → Private. (Depo yoksa <a href="https://github.com/new?name=docx-veri&amp;visibility=private" target="_blank" rel="noopener">yeni gizli depo</a>.)</li>
-          <li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Erişim anahtarı oluşturun</a>: ad ve izin hazır gelir; "Repository access" altında <i>Only select repositories</i> → <b>docx-veri</b> seçin, "Generate token" deyin.</li>
-          <li>Anahtarı aşağıya yapıştırın. Yalnız bu tarayıcıda saklanır.</li>
-        </ol>
-        <form class="gate-form" id="ghForm" autocomplete="off">
-          <label for="ghRepo">Depo (kullanıcı/depo)</label>
-          <input class="field-input" id="ghRepo" value="${esc(repo)}" spellcheck="false">
-          <label for="ghToken">Erişim anahtarı</label>
-          <input class="field-input" id="ghToken" type="password" placeholder="github_pat_…" spellcheck="false">
-          <div class="gate-actions">
-            <button type="submit" class="btn btn-primary">GitHub'a bağlan</button>
-            ${!o.saved && fsOk ? '<button type="button" class="btn" data-gate="pick">Bu bilgisayardaki klasörü kullan</button>' : ''}
-            ${o.change ? '<button type="button" class="btn" data-gate="cancel">Vazgeç</button>' : ''}
-          </div>
-        </form>
-        <p class="gate-error"${o.error ? '' : ' hidden'}>${o.error ? esc(o.error) : ''}</p>
-        <p class="gate-note" hidden></p>`);
-      const err = g.querySelector('.gate-error');
-      const note = g.querySelector('.gate-note');
-      const fail = (m) => { err.textContent = m; err.hidden = false; note.hidden = true; };
+        <p>Raporlar DOCX'in ortak özel GitHub deposunda (<code>docx-veri</code>, <code>rax/</code> klasörü) durur: her bilgisayardan erişilir, her kayıt commit olarak geçmişte durur. Bağlantı DOCX ana ekranındaki <b>Veri bağlantısı</b>na girilen ortak anahtarla kurulur; R&amp;AX ayrıca anahtar sormaz.</p>
+        ${key ? '' : `<p class="${o.saved ? 'gate-note' : 'gate-error'}">${esc(store.NO_KEY)}</p>
+          <p><a href="${DOCX_HOME}" target="_top">DOCX ana ekranını aç</a> · Anahtar girilince bu sayfa kendiliğinden bağlanır.</p>`}
+        <div class="gate-actions">
+          ${key ? '<button type="button" class="btn btn-primary" data-gate="github">DOCX ortak anahtarıyla depoya bağlan</button>' : ''}
+          ${!o.saved && fsOk ? '<button type="button" class="btn" data-gate="pick">Bu bilgisayardaki klasörü kullan</button>' : ''}
+          ${o.change ? '<button type="button" class="btn" data-gate="cancel">Vazgeç</button>' : ''}
+        </div>
+        <p class="gate-error" data-gate-err${o.error ? '' : ' hidden'}>${o.error ? esc(gateError(o.error)) : ''}</p>
+        <p class="gate-note" data-gate-note hidden></p>`);
+      const err = g.querySelector('[data-gate-err]');
+      const note = g.querySelector('[data-gate-note]');
+      const fail = (x) => { err.textContent = gateError(x); err.hidden = false; note.hidden = true; };
       const done = () => { g.classList.add('hidden'); g.onclick = null; resolve(true); };
-      g.querySelector('#ghForm').onsubmit = async (e) => {
-        e.preventDefault();
-        const r = g.querySelector('#ghRepo').value.trim();
-        const t = g.querySelector('#ghToken').value.trim() || (store.settings().repo === r ? store.settings().token : '');
-        if (!r || !t) { fail('Depo adı ve erişim anahtarı gerekli.'); return; }
-        err.hidden = true;
-        note.textContent = 'Bağlanılıyor…';
-        note.hidden = false;
-        try {
-          await store.connectGitHub(r, t, st.api, false, st.repo === r ? st.klasor : undefined);
-          done();
-        } catch (x) { fail(x.message); }
-      };
       g.onclick = async (e) => {
         const a = e.target.dataset && e.target.dataset.gate;
         if (!a) return;
         if (a === 'cancel') { g.classList.add('hidden'); g.onclick = null; resolve(false); return; }
         try {
-          if (a === 'resume') await store.resume(o.saved);
+          if (a === 'github') {
+            err.hidden = true;
+            note.textContent = 'Bağlanılıyor…';
+            note.hidden = false;
+            await store.connectGitHub();
+          } else if (a === 'resume') await store.resume(o.saved);
           else await store.pick();
           done();
         } catch (x) {
-          if (x.name !== 'AbortError') fail(x.message);
+          if (x.name !== 'AbortError') fail(x);
         }
       };
     });
@@ -139,7 +130,7 @@
   async function connect() {
     const res = await store.auto();
     if (res !== true) {
-      if (res.github) await connectGate({ error: res.github.message });
+      if (res.github) await connectGate({ error: res.github });
       else await connectGate({ saved: res.saved || null });
     }
     renderConn();
@@ -1910,6 +1901,11 @@ hazirlayan: Fatih GÜRAL
     store.onStatus(renderConn);
     $('homeLogo').src = logo('assets/logos/dolfin.png');
     $('tbLogo').src = logo('assets/logos/dolfin.png');
+    // DOCX ana ekranında ortak anahtar girilince (ya da yenilenince) bağlantı ekranı açıksa sayfa yeniden açılır ve bağlanır
+    // (bağlıyken açılan "bağlantıyı değiştir" ekranında dokunulmaz: gönderilemeyen kayıtlar kaybolmasın; oradaki düğmeyle bağlanılır)
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'docx_github' && e.newValue && !store.ready && !$('gate').classList.contains('hidden')) location.reload();
+    });
     await connect();
     await scan();
     const want = new URLSearchParams(location.search).get('ac');

@@ -176,6 +176,8 @@
       pending: 0,
       lastSync: null,
       error: '',
+      // auth: depo anahtarı reddetti (401/403/404): DOCX'teki ortak anahtar geçersiz, süresi dolmuş ya da izni yok
+      auth: false,
       changed: []
     };
     let timer = null;
@@ -535,17 +537,17 @@
       clearTimeout(timer);
       timer = null;
       syncing = (async () => {
-        emit({ state: 'syncing', error: '' });
+        emit({ state: 'syncing', error: '', auth: false });
         const changed = [];
         try {
           await lock(() => exchange(changed));
           const pending = (await local.all()).filter((r) => r.dirty).length;
-          emit({ state: 'ok', pending, lastSync: now(), error: '', changed });
+          emit({ state: 'ok', pending, lastSync: now(), error: '', auth: false, changed });
           // Önizlemede bekleyen değişiklik hiç gönderilmez; yeniden deneme planlanmaz
           if (pending && !saltOkunur) schedule();
         } catch (e) {
           await refreshPending();
-          emit({ state: e && e.offline ? 'offline' : 'error', error: (e && e.message) || 'Eşitleme hatası', changed });
+          emit({ state: e && e.offline ? 'offline' : 'error', error: (e && e.message) || 'Eşitleme hatası', auth: !!(e && e.auth), changed });
           schedule(Math.max(RETRY_MS, (e && e.retryAfterMs) || 0));
         }
         return Object.assign({}, status);

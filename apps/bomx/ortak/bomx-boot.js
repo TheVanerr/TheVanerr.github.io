@@ -1,12 +1,61 @@
-/* BOMX açılışı: bağlantı ayarı (yalnız bu tarayıcıda), veritabanı, eşitleme zamanlaması.
-   P&PX'in ppx-boot.js dosyasından uyarlandı. BOMX tek sayfadır: kurulum ekranı, ana ekran ve
-   malzeme listesi düzenleyicisi aynı sayfadadır, sayfa değişmeden çalışılır.
-   Sayfa dosyadan çift tıkla açılır; sunucu gerekmez. */
+/* BOMX açılışı: bağlantı, veritabanı, eşitleme zamanlaması.
+   P&PX'in ppx-boot.js dosyasından uyarlandı. BOMX tek sayfadır: ana ekran ve malzeme listesi düzenleyicisi
+   aynı sayfadadır, sayfa değişmeden çalışılır. Sayfa dosyadan çift tıkla açılır; sunucu gerekmez.
+   Bağlantı yalnız DOCX'in ortak anahtarıyladır (DOCX ana ekranı → Veri bağlantısı, localStorage 'docx_github'):
+   program kendi anahtarını sormaz, depo ortak özel depo docx-veri, klasör bomx/. Ortak anahtar yoksa
+   bu tarayıcının veritabanında çalışılır; kayıtlar anahtar girilince depoya gönderilir.
+   resolveSettings tarayıcıya bağlı değildir; Node testleri aynı kodu çalıştırır. */
 
-(function () {
+(function (root) {
   'use strict';
 
-  const SETTINGS_KEY = 'bomx_ayarlar';
+  /** DOCX kabuğunun ortak anahtarı (kabuk/anahtar.js yazar): { token, kullanici, bitis, kayit } */
+  const SHARED_KEY = 'docx_github';
+  /** Ortak veri deposu ve BOMX klasörü (bomx-veri 30.11.2026'dan beri arşivde) */
+  const VERI = { repo: 'TheVanerr/docx-veri', klasor: 'bomx' };
+  /** Eski kendi bağlantı ayarı (kendi anahtarı, yerel mod seçimi): artık okunmaz, açılışta silinir */
+  const OLD_SETTINGS_KEY = 'bomx_ayarlar';
+  /** DOCX ana ekranı (Veri bağlantısı orada); sitede /docx/apps/bomx/ → /docx/index.html */
+  const DOCX_HOME = '../../index.html#ana';
+  /** Bağlantı uyarıları: program anahtar sormaz, kullanıcıyı DOCX ana ekranına gönderir */
+  const MESAJ = {
+    anahtarYok: 'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda.',
+    anahtarGecersiz: "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı"
+  };
+
+  /**
+   * Bağlantı ayarı yalnız ortak anahtardan çıkar; eski kayıtlı ayar (yerel mod, kendi anahtarı, bomx-veri) yok sayılır.
+   * @param sharedRaw localStorage 'docx_github' değeri (JSON metni ya da null)
+   * @returns ortak anahtar varsa { mode: 'github', repo, klasor, token, kullanici, tokenExpires }, yoksa { mode: 'yerel' }
+   */
+  function resolveSettings(sharedRaw) {
+    let shared;
+    try {
+      shared = JSON.parse(sharedRaw) || {};
+    } catch {
+      shared = {};
+    }
+    const token = typeof shared.token === 'string' ? shared.token.trim() : '';
+    if (!token) return { mode: 'yerel' };
+    const bitis = Number(shared.bitis);
+    return {
+      mode: 'github',
+      repo: VERI.repo,
+      klasor: VERI.klasor,
+      token,
+      kullanici: String(shared.kullanici || ''),
+      tokenExpires: Number.isFinite(bitis) && bitis > 0 ? bitis : null
+    };
+  }
+
+  const pure = { SHARED_KEY, VERI, DOCX_HOME, MESAJ, resolveSettings };
+  if (typeof module === 'object' && module.exports) {
+    module.exports = pure;
+    return;
+  }
+
+  /* ─── Tarayıcı ─────────────────────────────────────────── */
+
   const DB_NAME = 'bomx-veri';
   const FOREGROUND_SYNC_MS = 5 * 60 * 1000;
   const FOCUS_SYNC_GAP_MS = 60 * 1000;
@@ -17,46 +66,25 @@
   let readyPromise = null;
   const listeners = new Set();
 
-  /** Varsayılan depo (kurulumda yalnız "bomx-veri" yazılınca sahibi anahtardan bulunur) */
-  const DEFAULT_REPO = 'TheVanerr/bomx-veri';
-  /* Veri ortak depoda: docx-veri, bomx/ klasörü (bomx-veri 30.11.2026'dan beri arşivde).
-     Eski depoyu (ya da klasörsüz ortak depoyu) gösteren ayar açılışta kendiliğinden yeni yere çevrilir. */
-  const TASINMA = { repo: 'TheVanerr/docx-veri', klasor: 'bomx' };
-  const OLD_NAME = 'bomx-veri';
-  /** Eski depo ya da ortak depo (sahibi ne olursa olsun) → aynı sahibin ortak deposundaki bomx/ klasörü; değilse null */
-  function movedTarget(repo) {
-    if (!TASINMA) return null;
-    const [owner, name] = String(repo || '').split('/');
-    if (!owner || (name !== OLD_NAME && name !== TASINMA.repo.split('/')[1])) return null;
-    return { repo: `${owner}/${TASINMA.repo.split('/')[1]}`, klasor: TASINMA.klasor };
-  }
-
-  /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş */
-  function sharedToken() {
+  function readShared() {
     try {
-      return String((JSON.parse(localStorage.getItem('docx_github')) || {}).token || '');
+      return localStorage.getItem(SHARED_KEY);
     } catch {
-      return '';
+      return null;
     }
   }
 
   function settings() {
-    let s;
-    try {
-      s = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
-    } catch {
-      s = {};
-    }
-    const shared = sharedToken();
-    // Ortak anahtar varsa program ayrıca anahtar sormaz; yerel mod seçildiyse dokunulmaz
-    if (shared && s.mode !== 'yerel') s = Object.assign({}, s, { mode: 'github', repo: s.repo || DEFAULT_REPO, token: shared });
-    if (TASINMA && s.mode === 'github') s = Object.assign({}, s, movedTarget(s.repo || DEFAULT_REPO) || {});
-    return s;
+    return resolveSettings(readShared());
   }
 
-  function saveSettings(value) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(value));
-  }
+  // Açılıştaki anahtar: kabukta değişince (girildi, yenilendi, silindi) program yeniden bağlanır
+  const startToken = settings().token || '';
+
+  // Eski kendi bağlantı ayarı silinir: içindeki kendi anahtarı artık kullanılmaz, burada kalmasın
+  try {
+    localStorage.removeItem(OLD_SETTINGS_KEY);
+  } catch { /* gizli pencere */ }
 
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -91,6 +119,7 @@
   async function connect() {
     const s = settings();
     const remote = s.mode === 'github' ? BomxGitHub.createRemote({ repo: s.repo, token: s.token, klasor: s.klasor }) : null;
+    // Yerel çalışmada da aynı veritabanı: kayıtlar gönderilecek diye işaretli kalır, anahtar girilince depoya gider
     const local = BomxDb.indexedDbLocal(DB_NAME);
     db = BomxDb.createDb({ local, remote, lock: await lockFn(), merge: BomxModel.mergeFile, backupFormat: 'bomx-yedek' });
     db.onStatus((status) => {
@@ -108,65 +137,39 @@
     return db;
   }
 
-  /** "https://github.com/ben/bomx-veri.git", "ben/bomx-veri" ya da yalnız "bomx-veri" */
-  function normalizeRepo(input) {
-    return String(input || '').trim()
-      .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
-      .replace(/^git@github\.com:/i, '')
-      .replace(/\.git$/i, '')
-      .replace(/\/+$/, '')
-      .replace(/\s+/g, '');
+  /** DOCX ana ekranındaki ortak anahtar değişince (başka sekmede ya da kabukta) fn çağrılır */
+  function onSharedKeyChange(fn) {
+    window.addEventListener('storage', (e) => {
+      if (e.key !== null && e.key !== SHARED_KEY) return;
+      if ((settings().token || '') !== startToken) fn();
+    });
   }
 
-  /**
-   * Depoyu ve anahtarı dener. Açık depoya müşteri ve fiyat bilgisi yazılmasın diye yalnız özel depo kabul edilir.
-   * Depo adı yalnız "docx-veri" (ya da eski "bomx-veri") yazılmışsa sahibi anahtardan bulunur; ikisi de ortak deponun bomx/ klasörüdür.
-   */
-  async function connectGitHub(repoInput, tokenInput) {
-    const token = String(tokenInput || '').trim();
-    if (!token) throw new Error('Erişim anahtarı gerekli.');
-    let repo = normalizeRepo(repoInput) || (TASINMA ? TASINMA.repo.split('/')[1] : OLD_NAME);
-    if (!repo.includes('/')) {
-      const me = await BomxGitHub.whoAmI(token);
-      repo = `${me.login}/${repo}`;
-    }
-    // Ortak depo klasörsüz bağlanmaz: öbür programların dosyaları buraya inmesin
-    const target = movedTarget(repo) || { repo };
-    const remote = BomxGitHub.createRemote({ repo: target.repo, token, klasor: target.klasor });
-    let info;
+  /** DOCX ana ekranını açar; kabuğun çerçevesindeyse kabuğun kendisi ana ekrana döner */
+  function openDocxHome() {
+    const url = new URL(DOCX_HOME, location.href).href;
     try {
-      info = await remote.info();
-    } catch (e) {
-      if (e && e.notFound) {
-        throw new Error(`"${repo}" deposu bulunamadı ya da anahtar bu depoya izinli değil. Depo adını ve anahtarın "Only select repositories" altında bu depoyu seçtiğinizi kontrol edin.`);
-      }
-      throw e;
+      window.top.location.href = url;
+    } catch {
+      location.href = url;
     }
-    if (!info.private) throw new Error('Bu depo herkese açık. Müşteri ve fiyat bilgisi içerdiği için özel (Private) depo gerekir.');
-    saveSettings(Object.assign({ mode: 'github', repo: remote.id, token, connectedAt: Date.now(), tokenExpires: info.tokenExpires || null, url: info.url },
-      target.klasor ? { klasor: target.klasor } : {}));
-    return { repo: remote.id, info };
   }
 
-  window.BomxBoot = {
+  root.BomxBoot = {
     DB_NAME,
+    DOCX_HOME,
+    MESAJ,
+    openDocxHome,
     ready() {
       if (!readyPromise) readyPromise = connect();
       return readyPromise;
     },
     db: () => db,
     settings,
-    normalizeRepo,
-    connectGitHub,
-    useLocal: () => saveSettings({ mode: 'yerel', lastRepo: settings().lastRepo || settings().repo || '' }),
-    /** Anahtar silinir, veriler bu cihazda kalır; yeniden bağlanınca gönderilir */
-    disconnect: () => {
-      const s = settings();
-      saveSettings({ mode: 'yerel', lastRepo: s.repo || s.lastRepo || '' });
-    },
+    onSharedKeyChange,
     onStatus(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     }
   };
-})();
+})(typeof window !== 'undefined' ? window : globalThis);

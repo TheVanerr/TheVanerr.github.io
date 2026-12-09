@@ -11,6 +11,25 @@
   const API = 'https://api.github.com';
   const INLINE_LIMIT = 100 * 1024;
 
+  /* Veri bağlantısı yalnız DOCX'in ortak anahtarıyla kurulur: anahtar DOCX ana ekranında (Veri bağlantısı) bir kez girilir,
+     localStorage 'docx_github' = { token, kullanici, bitis, kayit }. Programın kendi anahtarı, deposu ya da yerel mod seçimi yoktur;
+     eski ayar (electricx_ayarlar: yerel mod, kendi anahtarı, electricx-veri) okunmaz. */
+  const ORTAK_ANAHTAR = 'docx_github';
+  const VERI_DEPOSU = { repo: 'TheVanerr/docx-veri', klasor: 'electricx' };
+  const ANAHTAR_YERI = 'DOCX ana ekranı → Veri bağlantısı';
+
+  /** storage: getItem'ı olan depo (tarayıcıda localStorage). Ortak anahtar varsa ortak depodaki electricx/ klasörü,
+      yoksa yerel mod (veri yalnız bu tarayıcıda, anahtar girilince depoya gider). Hata atmaz. */
+  function veriAyari(storage) {
+    let token = '';
+    try {
+      token = String((JSON.parse(storage.getItem(ORTAK_ANAHTAR)) || {}).token || '').trim();
+    } catch {
+      token = '';
+    }
+    return token ? { mode: 'github', repo: VERI_DEPOSU.repo, klasor: VERI_DEPOSU.klasor, token } : { mode: 'yerel' };
+  }
+
   function isText(bytes) {
     try {
       new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
@@ -44,12 +63,13 @@
     } catch { /* gövde JSON değilse durum kodu yeter */ }
     const retryAfter = Number(res.headers.get('retry-after')) || 0;
     const limited = retryAfter > 0 || res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
-    if (res.status === 401) return failure('GitHub anahtarı geçersiz ya da süresi dolmuş. Ana ekrandan yenileyin.', { auth: true });
+    // Anahtar yalnız DOCX ana ekranında girilir (ortak anahtar); bu program anahtar sormaz
+    if (res.status === 401) return failure(`DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: ${ANAHTAR_YERI}`, { auth: true });
     if ((res.status === 403 || res.status === 429) && limited) {
       return failure('GitHub hız sınırına ulaşıldı. Kayıtlar bu cihazda bekliyor, kendiliğinden gönderilecek.', { retryAfterMs: (retryAfter || 60) * 1000 });
     }
-    if (res.status === 403) return failure('GitHub anahtarının bu depoya yazma izni yok (Contents: Read and write gerekli).', { auth: true });
-    if (res.status === 404) return failure('Depo bulunamadı ya da anahtarın bu depoya erişimi yok.', { auth: true });
+    if (res.status === 403) return failure(`DOCX'teki ortak anahtarın bu depoya yazma izni yok (Contents: Read and write gerekli): ${ANAHTAR_YERI}`, { auth: true });
+    if (res.status === 404) return failure(`Depo bulunamadı ya da DOCX'teki ortak anahtarın bu depoya erişimi yok: ${ANAHTAR_YERI}`, { auth: true });
     if (res.status >= 500) return failure('GitHub şu an yanıt vermiyor. Kayıtlar bu cihazda bekliyor.', { offline: true });
     return failure(`GitHub hatası ${res.status}: ${detail}`, { status: res.status });
   }
@@ -239,5 +259,5 @@
     return { id: `${owner}/${name}`, folder, saltOkunur, info, headSha, commitInfo, tree, blob, init, commit, canInline, whoami };
   }
 
-  return { createRemote };
+  return { createRemote, veriAyari, ORTAK_ANAHTAR, VERI_DEPOSU };
 });

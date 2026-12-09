@@ -1,9 +1,12 @@
 /* P&PX kabuğu. Sitede yalnız giriş ekranı ve bu dosya durur; program kodu sitede yoktur.
-   Erişim anahtarı girilince önce özel veri deposuna erişimi denetlenir, sonra program deposunun ana dalından indirilir
+   Anahtar yalnız DOCX'in ortak anahtarıdır (aynı sitedeki DOCX ana ekranı → Veri bağlantısı, localStorage 'docx_github');
+   P&PX kendi anahtarını sormaz. Ortak anahtarla önce özel veri deposuna (<sitenin sahibi>/docx-veri) erişimi
+   denetlenir, sonra program deposunun ana dalından indirilir
    (giriş ekranında yazılı kaynak: sitenin deposundaki apps/ppx klasörü, main), bu cihazın tarayıcısında saklanır
    (Cache Storage) ve hizmet çalışanı (sw.js) onu app/ altından sunar. Klasördeki her değişiklik yeni sürümdür; sonraki
    açılışta yalnız değişen dosyalar iner, deponun başka yerine yapılan push programı yeniden indirtmez.
-   Anahtar yoksa, geçersizse ya da veri deposuna erişimi kalmadıysa program cihazdan silinir: site boş bir giriş ekranıdır.
+   Ortak anahtar yoksa, geçersizse ya da veri deposuna erişimi kalmadıysa program cihazdan silinir: site boş bir giriş
+   ekranıdır ve DOCX ana ekranına yönlendirir. Ortak anahtar hiçbir durumda burada silinmez (DOCX'indir).
    Sayfa da hizmet çalışanı da bu dosyayı kullanır; Node testleri aynı kodu çalıştırır. */
 
 (function (root, factory) {
@@ -30,19 +33,15 @@
     /(^|\/)\.[^/]*ignore$/,
     /(^|\/)\.gitattributes$/
   ];
-  const SETTINGS_KEY = 'ppx_ayarlar';
-  // Sitede depo sahibi yazılmaz (test/pwa.test.js): eski veri deposu adından tanınır
-  const OLD_REPO_NAME = 'ppx-veri';
-  // Veri ortak depoda (ppx-boot.js > TASINMA ile aynı yer): <sahip>/docx-veri, ppx/ klasörü. Sahip eski depo ayarından
-  // ya da sitenin adresinden (<sahip>.github.io) alınır; eski ppx-veri deposu arşivde.
-  const TASINMA = { ad: 'docx-veri', klasor: 'ppx' };
-  const isOldRepo = (repo) => String(repo || '').split('/')[1] === OLD_REPO_NAME;
-  const isSharedRepo = (repo) => !!TASINMA && String(repo || '').split('/')[1] === TASINMA.ad;
-  /** Eski ya da ortak depo adı → ortak deponun ppx/ klasörü (sahip aynı) */
-  function movedTarget(repo) {
-    const owner = String(repo || '').split('/')[0];
-    return owner ? { repo: `${owner}/${TASINMA.ad}`, klasor: TASINMA.klasor } : { repo: '' };
-  }
+  /** DOCX kabuğunun ortak anahtarı (kabuk/anahtar.js yazar): { token, kullanici, bitis, kayit } */
+  const SHARED_KEY = 'docx_github';
+  // Veri ortak depoda (ppx-boot.js > VERI ile aynı yer): <sahip>/docx-veri, ppx/ klasörü. Sitede depo sahibi yazılmaz
+  // (test/pwa.test.js): sahip sitenin adresinden (<sahip>.github.io) alınır.
+  const VERI = { ad: 'docx-veri', klasor: 'ppx' };
+  /** Eski kendi bağlantı ayarı (kendi anahtarı, depo adı): artık okunmaz, çıkışta silinir */
+  const OLD_SETTINGS_KEY = 'ppx_ayarlar';
+  /** Ortak anahtarın kendisinden kaynaklanan sorun: program anahtar sormaz, düzeltilecek yer DOCX ana ekranıdır */
+  const KEY_INVALID = "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı";
   const STATE_CACHE = 'ppx-kabuk-durum';
   const STATE_KEY = '__durum';
   const PROGRAM_CACHE = 'ppx-program-';
@@ -51,8 +50,8 @@
   const PARALLEL = 12;
   // Son denetim zamanı: uygulama (ppx-boot.js) bundan sonraki denetimi arka planda yapar
   const CHECK_KEY = 'ppx_kabuk_denetim';
-  // Çıkışta silinir: programların bu sitede tarayıcıya yazdığı her şey
-  const LOCAL_KEYS = ['pidx_pano', 'pidx_dock', 'pnomatikx_dock', 'pidx_ml_legacy_done', 'ml_kodListesi', 'ml_makineler', 'ppx_son_esitleme', CHECK_KEY];
+  // Çıkışta silinir: programların bu sitede tarayıcıya yazdığı her şey. DOCX'in ortak anahtarı (docx_github) silinmez.
+  const LOCAL_KEYS = ['pidx_pano', 'pidx_dock', 'pnomatikx_dock', 'pidx_ml_legacy_done', 'ml_kodListesi', 'ml_makineler', 'ppx_son_esitleme', CHECK_KEY, OLD_SETTINGS_KEY];
   const LOCAL_DATABASES = ['ppx-veri', 'pidx-host', 'pnomatikx-host'];
 
   const MIME = {
@@ -180,10 +179,10 @@
       detail = (await res.json()).message || '';
     } catch { /* gövde JSON değilse durum kodu yeter */ }
     const limited = Number(res.headers.get('retry-after')) > 0 || res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
-    if (res.status === 401) return failure('Erişim anahtarı geçersiz ya da süresi dolmuş.', { locked: true, status: 401 });
+    if (res.status === 401) return failure(KEY_INVALID, { locked: true, status: 401 });
     if ((res.status === 403 || res.status === 429) && limited) return failure('GitHub hız sınırına ulaşıldı, biraz sonra yeniden deneyin.', { offline: true, status: res.status });
-    if (res.status === 403) return failure('Erişim anahtarının bu depoyu okuma izni yok (Contents izni gerekli).', { locked: true, status: 403 });
-    if (res.status === 404) return failure('Depo bulunamadı ya da erişim anahtarının bu depoya erişimi yok.', { notFound: true, status: 404 });
+    if (res.status === 403) return failure(`${KEY_INVALID} (anahtarın bu depoyu okuma izni yok; Contents izni gerekli)`, { locked: true, status: 403 });
+    if (res.status === 404) return failure(`${KEY_INVALID} (depo bulunamadı ya da anahtarın bu depoya erişimi yok)`, { notFound: true, status: 404 });
     if (res.status >= 500) return failure('GitHub şu an yanıt vermiyor.', { offline: true, status: res.status });
     return failure(`GitHub hatası ${res.status}: ${detail}`, { status: res.status });
   }
@@ -276,7 +275,7 @@
     const fetchFn = options.fetchFn || ((...args) => fetch(...args));
     const api = options.api || API;
     const withLock = options.lock || defaultLock;
-    // GitHub Pages'te sitenin sahibi (<sahip>.github.io): kayıtlı depo yoksa ortak anahtar bu sahibin deposunda kullanılır
+    // GitHub Pages'te sitenin sahibi (<sahip>.github.io): ortak anahtar bu sahibin veri deposunda kullanılır
     const siteOwner = (() => {
       try {
         const host = new URL(scope).hostname;
@@ -289,33 +288,19 @@
     /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş */
     function sharedToken() {
       try {
-        return String((JSON.parse(storage.getItem('docx_github')) || {}).token || '');
+        const token = (JSON.parse(storage.getItem(SHARED_KEY)) || {}).token;
+        return typeof token === 'string' ? token.trim() : '';
       } catch {
         return '';
       }
     }
 
+    /** Bağlantı yalnız ortak anahtardan çıkar; eski kayıtlı ayar (yerel mod, kendi anahtarı, eski depo) yok sayılır.
+        Ortak anahtar varsa { mode: 'github', repo: <sahip>/docx-veri, klasor: 'ppx', token }, yoksa {} */
     function settings() {
-      let s;
-      try {
-        s = JSON.parse(storage.getItem(SETTINGS_KEY)) || {};
-      } catch {
-        s = {};
-      }
-      const shared = sharedToken();
-      // Ortak anahtar varsa ayrıca anahtar sorulmaz; yerel mod seçildiyse dokunulmaz
-      const repo = s.repo || (siteOwner && TASINMA ? `${siteOwner}/${TASINMA.ad}` : '');
-      if (shared && s.mode !== 'yerel' && repo) s = Object.assign({}, s, { mode: 'github', repo, token: shared });
-      if (TASINMA && s.mode === 'github' && (isOldRepo(s.repo) || isSharedRepo(s.repo))) s = Object.assign({}, s, movedTarget(s.repo));
-      return s;
-    }
-
-    const saveSettings = (value) => storage.setItem(SETTINGS_KEY, JSON.stringify(value));
-
-    /** Anahtar silinir, depo adı bir dahaki giriş için kalır */
-    function dropToken() {
-      const { repo } = settings();
-      saveSettings(repo ? { repo } : {});
+      const token = sharedToken();
+      if (!token || !siteOwner) return {};
+      return { mode: 'github', repo: `${siteOwner}/${VERI.ad}`, klasor: VERI.klasor, token };
     }
 
     /** Yalnız değişen dosyalar indirilir; bitmeden eski program yerinde kalır, yarım indirme kullanılmaz.
@@ -387,10 +372,10 @@
       return state;
     }
 
-    /** Erişim kalmadı: program cihazdan silinir, anahtar unutulur */
+    /** Erişim kalmadı: program cihazdan silinir. Ortak anahtar DOCX'indir, burada silinmez; DOCX'te yenilenince
+        giriş ekranı yeniden dener. */
     async function lock(message) {
       await removeProgram(caches, scope);
-      dropToken();
       return { state: 'login', error: message };
     }
 
@@ -401,13 +386,15 @@
 
     /** Denetim iki istektir: anahtar veri deposuna hâlâ erişiyor mu, programın son commit'i ne.
         Program değişmediyse hiçbir şey inmez. İnternet yoksa cihazdaki program açılır.
-        @returns state: ready (program açılabilir) | login (giriş gerekli) | error (açılamaz) */
+        @returns state: ready (program açılabilir) | login (DOCX'te ortak anahtar gerekli; error varsa anahtar geçersiz)
+        | error (açılamaz) */
     async function check(onProgress) {
       const s = settings();
-      if (!hasKey()) {
+      if (!sharedToken()) {
         await removeProgram(caches, scope);
         return { state: 'login' };
       }
+      if (!hasKey()) return { state: 'error', error: 'Veri deposunun sahibi bu adresten anlaşılamadı: P&PX kullanici.github.io adresinde açılmalı.' };
       const installed = await readState(caches, scope);
       // Programın deposu: sayfada yazılı olan, yoksa cihazdaki programın kaydı, o da yoksa site adresi
       // (eski giriş ekranı kayda depoyu yazmıyordu; o cihazlar adresten bulur ve kayıt tamamlanır)
@@ -464,30 +451,6 @@
       return res;
     }
 
-    /** Veri deposu özel olmalı (müşteri verisi), anahtar geçerli olmalı. Geçerse ayarlar programla ortak yere yazılır. */
-    async function login(repoText, token, onProgress) {
-      const typed = normalizeRepo(repoText);
-      // Eski depo ya da ortak depo yazılırsa klasörsüz bağlanılmaz: öbür programların dosyaları buraya inmesin
-      const target = TASINMA && (isOldRepo(typed) || isSharedRepo(typed)) ? movedTarget(typed) : { repo: typed };
-      const repo = target.repo;
-      if (!repo) return { state: 'login', error: 'Depo adı kullanici/depo biçiminde olmalı.' };
-      if (!String(token || '').trim()) return { state: 'login', error: 'Erişim anahtarı gerekli.' };
-      const key = String(token).trim();
-      let info;
-      try {
-        info = await github(repo, key, fetchFn, api).info();
-      } catch (e) {
-        return { state: 'login', error: e.message };
-      }
-      if (!info.private) return { state: 'login', error: 'Bu depo herkese açık. Müşteri verileri için özel (Private) depo gerekir; program deposunu değil, veri deposunu girin.' };
-      const previous = settings();
-      // Aynı depo başka yazımla girilirse veritabanı onu yeni depo sanmasın
-      const sameRepo = previous.repo && previous.repo.toLowerCase() === String(info.full_name || repo).toLowerCase();
-      saveSettings(Object.assign({ mode: 'github', repo: sameRepo ? previous.repo : info.full_name || repo, token: key },
-        target.klasor ? { klasor: target.klasor } : {}));
-      return start(onProgress);
-    }
-
     function deleteDatabase(name, onBlocked) {
       const idb = options.indexedDB;
       if (!idb) return Promise.resolve();
@@ -499,10 +462,9 @@
       });
     }
 
-    /** Çıkış: program, anahtar ve bu cihazdaki veri kopyası silinir. Depodaki veri yerinde kalır. */
+    /** Çıkış: program ve bu cihazdaki veri kopyası silinir. Depodaki veri ve DOCX'in ortak anahtarı yerinde kalır. */
     async function logout(onBlocked) {
       await removeProgram(caches, scope);
-      dropToken();
       for (const key of LOCAL_KEYS) storage.removeItem(key);
       for (const name of LOCAL_DATABASES) await deleteDatabase(name, onBlocked);
     }
@@ -511,7 +473,6 @@
       settings,
       hasKey,
       start,
-      login,
       logout,
       installed: () => readState(caches, scope),
       appUrl: `${scope}${APP_DIR}index.html`
@@ -531,7 +492,7 @@
     isProgramFile,
     gitBlobSha,
     mimeOf,
-    SETTINGS_KEY,
+    SHARED_KEY,
     CHECK_KEY,
     APP_DIR
   };

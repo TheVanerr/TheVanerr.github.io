@@ -48,10 +48,10 @@
     try { detail = (await res.json()).message || ''; } catch (e) { /* gövde JSON değil */ }
     const retryAfter = Number(res.headers.get('retry-after')) || 0;
     const limited = retryAfter > 0 || res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
-    if (res.status === 401) return failure('GitHub erişim anahtarı geçersiz ya da süresi dolmuş. Bağlantı ekranından yeni anahtar girin.', { auth: true });
+    if (res.status === 401) return failure("DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı", { auth: true });
     if ((res.status === 403 || res.status === 429) && limited) return failure('GitHub hız sınırına ulaşıldı; biraz sonra yeniden denenecek.', { retryAfterMs: (retryAfter || 60) * 1000 });
-    if (res.status === 403) return failure('Anahtarın bu depoya yazma izni yok (Contents: Read and write gerekli).', { auth: true });
-    if (res.status === 404) return failure('Depo bulunamadı ya da anahtarın bu depoya erişimi yok ("Only select repositories" altında depo seçili olmalı).', { auth: true });
+    if (res.status === 403) return failure("DOCX'teki ortak anahtarın bu depoya yazma izni yok (Contents: Read and write gerekli).", { auth: true });
+    if (res.status === 404) return failure(`Depo bulunamadı ya da DOCX'teki ortak anahtarın bu depoya erişimi yok ("Only select repositories" altında docx-veri seçili olmalı).`, { auth: true });
     if (res.status >= 500) return failure('GitHub şu an yanıt vermiyor; biraz sonra yeniden deneyin.', { offline: true });
     return failure(`GitHub hatası ${res.status}: ${detail}`, { status: res.status });
   }

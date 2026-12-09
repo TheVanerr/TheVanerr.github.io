@@ -24,15 +24,13 @@
     [hidden] { display: none !important; }
     .panel { padding: 18px; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--red); border-radius: 8px; }
     p { margin: 0 0 10px; color: var(--muted); }
-    label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
-    label:first-child { margin-top: 0; }
-    input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; }
-    input:focus-visible, button:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 1px; }
+    #keyText { color: var(--text); }
+    a:focus-visible, button:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 1px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-    button { font: inherit; color: var(--text); background: #2b3039; border: 1px solid var(--line); border-radius: 6px; padding: 9px 16px; cursor: pointer; }
-    button:hover { background: #363c47; }
-    button.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
-    button.primary:hover { background: #ff0000; }
+    button, a.button { font: inherit; color: var(--text); background: #2b3039; border: 1px solid var(--line); border-radius: 6px; padding: 9px 16px; cursor: pointer; text-decoration: none; }
+    button:hover, a.button:hover { background: #363c47; }
+    button.primary, a.button.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+    button.primary:hover, a.button.primary:hover { background: #ff0000; }
     button:disabled { opacity: .6; cursor: default; }
     .msg { margin-top: 14px; white-space: pre-wrap; font-size: 13px; color: var(--text); }
     .msg:empty { display: none; }
@@ -50,22 +48,20 @@
       <progress id="bar" hidden></progress>
     </div>
 
-    <form class="panel" id="login" hidden autocomplete="off">
-      <label for="repo">Depo</label>
-      <input type="text" id="repo" placeholder="kullanici/depo" spellcheck="false" autocapitalize="off">
-      <label for="token">Erişim anahtarı</label>
-      <input type="password" id="token" spellcheck="false" autocapitalize="off">
-      <div class="actions">
-        <button type="submit" class="primary" id="connect">Bağlan</button>
-      </div>
+    <!-- Anahtar burada sorulmaz: P&PX yalnız DOCX'in ortak anahtarıyla (DOCX ana ekranı → Veri bağlantısı) açılır -->
+    <div class="panel" id="login" hidden>
+      <p id="keyText">P&amp;PX, DOCX'in ortak anahtarıyla açılır: bu cihazda DOCX'i açıp ana ekrandaki Veri bağlantısına anahtarı girin, sonra buraya dönün.</p>
       <div class="msg" id="loginMsg" role="status"></div>
-    </form>
+      <div class="actions">
+        <a class="button primary" id="docx" href="/docx/#ana" target="_blank" rel="noopener">DOCX'i aç</a>
+        <button type="button" id="retryKey">Yeniden dene</button>
+      </div>
+    </div>
 
     <div class="panel" id="failed" hidden>
       <div class="msg err" id="failedMsg" role="alert"></div>
       <div class="actions">
         <button type="button" class="primary" id="retry">Yeniden dene</button>
-        <button type="button" id="change">Anahtarı değiştir</button>
       </div>
     </div>
 
@@ -93,6 +89,8 @@
         return s ? `#${s}` : '';
       })();
       const show = (id) => { for (const v of views) $(v).hidden = v !== id; };
+      // DOCX ana ekranı aynı sitededir: GitHub Pages'te /docx/, bilgisayardaki deneme sunucusunda sitenin kökü
+      $('docx').href = new URL(/\.github\.io$/i.test(location.hostname) ? '/docx/#ana' : '/#ana', location.origin).href;
 
       if (!window.isSecureContext || !('serviceWorker' in navigator) || !window.caches || !window.indexedDB) {
         show('unsupported');
@@ -123,15 +121,12 @@
 
       const onProgress = (p) => busy(`Program indiriliyor… ${p.done} / ${p.total}`, p);
 
+      /** Ortak anahtar yok (text boş), geçersiz (text: neden) ya da çıkış yapıldı: DOCX'e yönlendirilir, anahtar sorulmaz */
       function showLogin(text, cls) {
         show('login');
-        const { repo } = shell.settings();
-        const fromLink = new URLSearchParams(location.hash.slice(1)).get('depo');
-        if (!$('repo').value) $('repo').value = repo || fromLink || '';
-        $('token').value = '';
         $('loginMsg').textContent = text || '';
         $('loginMsg').className = `msg ${cls || (text ? 'err' : '')}`;
-        ($('repo').value ? $('token') : $('repo')).focus();
+        $('docx').focus();
       }
 
       async function open(result) {
@@ -153,20 +148,20 @@
         $('failedMsg').textContent = (e && e.message) || String(e);
       };
 
-      $('login').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        $('connect').disabled = true;
-        try {
-          busy('Deneniyor…');
-          await open(await shell.login($('repo').value, $('token').value, onProgress));
-        } catch (err) {
-          fail(err);
-        } finally {
-          $('connect').disabled = false;
-        }
+      let starting = false;
+      const retry = () => {
+        if (starting) return;
+        starting = true;
+        busy('Denetleniyor…');
+        shell.start(onProgress).then(open, fail).finally(() => { starting = false; });
+      };
+      $('retry').addEventListener('click', retry);
+      $('retryKey').addEventListener('click', retry);
+      // DOCX'te (başka sekmede) ortak anahtar girilince ya da yenilenince beklemeden devam edilir
+      window.addEventListener('storage', (e) => {
+        if (e.key !== null && e.key !== PpxKabuk.SHARED_KEY) return;
+        if (!$('login').hidden && shell.hasKey()) retry();
       });
-      $('retry').addEventListener('click', () => shell.start(onProgress).then(open, fail));
-      $('change').addEventListener('click', () => showLogin());
 
       (async () => {
         await worker;
@@ -175,9 +170,9 @@
           sessionStorage.removeItem(LOGOUT_FLAG);
           busy('Çıkış yapılıyor…');
           await shell.logout(() => busy('Çıkış yapılıyor… Açık P&PX sekmelerini kapatın.'));
-          return showLogin('Çıkış yapıldı. Bu cihazda program ve veri kalmadı.', 'warn');
+          return showLogin('Çıkış yapıldı. Bu cihazda program ve veri kalmadı; DOCX\'in ortak anahtarı DOCX\'te kalır. Yeniden açmak için "Yeniden dene".', 'warn');
         }
-        // Program bu cihazda ve anahtar var: ağı beklemeden açılır. Anahtar ve yeni sürüm uygulamada arka planda denetlenir;
+        // Program bu cihazda ve DOCX'in ortak anahtarı var: ağı beklemeden açılır. Anahtar ve yeni sürüm uygulamada arka planda denetlenir;
         // anahtar geçersizse program orada silinir ve buraya dönülür.
         const recheck = sessionStorage.getItem(RECHECK_FLAG);
         sessionStorage.removeItem(RECHECK_FLAG);

@@ -11,7 +11,7 @@
      - Yerel veritabanı ayrıdır (electricx-onizleme): denemeler asıl veritabanına karışmaz, sonradan da gönderilmez.
        Sekme ilk açılışta bu veritabanını sıfırlar, depodan taze iner; sayfa yenilenince denemeler kalır.
      - Bilgisayardaki klasörlere yazma (Pano Etiketi «Bu bilgisayar») kapalıdır; okuma serbesttir.
-     - Ayar ayrıdır: önizlemede bağlanılan (tercihen yalnız okuma izinli) anahtar asıl ayarı değiştirmez.
+     - Anahtar DOCX'in ortak anahtarıdır (önizleme ayrı anahtar sormaz); yazma yine programda kapalıdır.
      Bayrak sekmeye özeldir (sessionStorage): sekme kapanınca önizleme biter, başka sekmeler normal çalışır. */
   const ONIZLEME_KEY = 'electricx_onizleme';
   const onizleme = (() => {
@@ -25,8 +25,6 @@
     }
   })();
 
-  const ASIL_AYAR = 'electricx_ayarlar';
-  const SETTINGS_KEY = onizleme.acik ? 'electricx_onizleme_ayarlar' : ASIL_AYAR;
   const DB_NAME = onizleme.acik ? 'electricx-onizleme' : 'electricx-veri';
   const FOREGROUND_SYNC_MS = 5 * 60 * 1000;
   const FOCUS_SYNC_GAP_MS = 60 * 1000;
@@ -38,6 +36,8 @@
 
   const ortak = new URL('.', document.currentScript.src);
   const anaUrl = new URL('../index.html', ortak).href;
+  // DOCX ana ekranı (Veri bağlantısı burada): sitede /docx/apps/electricx/ → /docx/index.html, yerel testte depo kökü aynı düzende
+  const docxUrl = new URL('../../../index.html', ortak).href;
   const kabuk = !!window.EX_KABUK;
   const gomulu = !kabuk && window.parent !== window;
 
@@ -65,49 +65,27 @@
     if (!gomulu) document.title = `ÖNİZLEME · ${document.title}`;
   }
 
-  const DEFAULT_REPO = 'TheVanerr/electricx-veri';
-  /* Veri ortak depoda: docx-veri, electricx/ klasörü (electricx-veri 30.11.2026'dan beri arşivde).
-     Eski depoyu (ya da klasörsüz ortak depoyu) gösteren ayar açılışta kendiliğinden yeni yere çevrilir. */
-  const TASINMA = { repo: 'TheVanerr/docx-veri', klasor: 'electricx' };
-  const OLD_NAME = 'electricx-veri';
-  /** Eski depo ya da ortak depo (sahibi ne olursa olsun) → aynı sahibin ortak deposundaki electricx/ klasörü; değilse null */
-  function movedTarget(repo) {
-    if (!TASINMA) return null;
-    const [owner, name] = String(repo || '').split('/');
-    if (!owner || (name !== OLD_NAME && name !== TASINMA.repo.split('/')[1])) return null;
-    return { repo: `${owner}/${TASINMA.repo.split('/')[1]}`, klasor: TASINMA.klasor };
-  }
-
-  /** DOCX kabuğundaki ortak GitHub anahtarı (aynı sitedeki bütün programlar okur); yoksa boş */
-  function sharedToken() {
+  /* Veri bağlantısı: yalnız DOCX ana ekranındaki ortak anahtar (ExGitHub.veriAyari). Anahtar varsa ortak depo docx-veri,
+     electricx/ klasörü; yoksa program yine açılır, kayıtlar bu tarayıcının veritabanında (depoya bağlıykenki veritabanıyla aynı)
+     gönderilmek üzere bekler ve anahtar girilince depoya gider. Programda ayrı anahtar, depo ya da yerel mod seçimi yoktur. */
+  function tarayiciDeposu() {
     try {
-      return String((JSON.parse(localStorage.getItem('docx_github')) || {}).token || '');
+      return window.localStorage;
     } catch {
-      return '';
-    }
-  }
-
-  function ayarOku(key) {
-    try {
-      return JSON.parse(localStorage.getItem(key)) || {};
-    } catch {
-      return {};
+      return null;
     }
   }
 
   function settings() {
-    // Önizlemenin kendi ayarı yoksa asıl ayar okunur (yazma yine kapalıdır); kendi anahtarı varsa o kullanılır
-    const kendi = onizleme.acik ? ayarOku(SETTINGS_KEY) : null;
-    let s = kendi && kendi.mode ? kendi : ayarOku(ASIL_AYAR);
-    const shared = sharedToken();
-    // Ortak anahtar varsa program ayrıca anahtar sormaz; yerel mod seçildiyse ya da önizlemeye ayrı anahtar verildiyse dokunulmaz
-    if (shared && s.mode !== 'yerel' && !(kendi && kendi.token)) s = Object.assign({}, s, { mode: 'github', repo: s.repo || DEFAULT_REPO, token: shared });
-    if (TASINMA && s.mode === 'github') s = Object.assign({}, s, movedTarget(s.repo || DEFAULT_REPO) || {});
-    return s;
+    return ExGitHub.veriAyari(tarayiciDeposu());
   }
 
-  function saveSettings(value) {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(value));
+  // Eski kendi ayarları (programın kendi anahtarı, yerel mod seçimi) artık okunmaz; anahtar tarayıcıda boşuna kalmasın.
+  // Önizleme salt okunurdur, orada silinmez.
+  if (!onizleme.acik) {
+    try {
+      for (const eski of ['electricx_ayarlar', 'electricx_onizleme_ayarlar']) localStorage.removeItem(eski);
+    } catch { /* depolama kapalı */ }
   }
 
   function afterDom(fn) {
@@ -117,12 +95,17 @@
 
   /* ─── Durum yazısı ──────────────────────────────────────── */
 
+  const BAGLANTI_YOK = 'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda.';
+  const ANAHTAR_GECERSIZ = "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı";
+
   function chipText(s) {
     if (onizleme.acik) {
       const ek = s.state === 'error' ? ` · ${s.error}` : s.state === 'syncing' ? ' · depodan alınıyor…' : s.pending ? ` · ${s.pending} değişiklik yalnız bu sekmede` : '';
       return { text: `ÖNİZLEME · salt okunur, depoya ve klasöre yazılmaz${ek}`, cls: 'warn' };
     }
-    if (s.mode === 'local') return { text: 'Yerel mod: veriler yalnız bu tarayıcıda', cls: 'warn yerel' };
+    // s veritabanının durumudur (ExDb): mode 'local' = depo bağlantısı yok (DOCX'te ortak anahtar girilmemiş)
+    if (s.mode === 'local') return { text: BAGLANTI_YOK, cls: 'warn yerel' };
+    if (s.state === 'error' && s.auth) return { text: ANAHTAR_GECERSIZ, cls: 'err' };
     if (s.state === 'error') return { text: `Depoya gönderilemedi, bu cihazda kayıtlı. ${s.error}`, cls: 'err' };
     if (s.state === 'offline') return { text: `Çevrimdışı: ${s.pending} dosya bu cihazda bekliyor`, cls: 'warn' };
     if (s.state === 'syncing') return { text: 'Eşitleniyor…', cls: '' };
@@ -139,11 +122,14 @@
         chip = document.createElement('a');
         chip.id = 'exChip';
         chip.href = anaUrl;
+        chip.target = '_top';
         chip.title = 'Ana ekran: veritabanı ve yedek';
         chip.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:900;padding:5px 10px;border-radius:6px;font:12px 'Segoe UI',system-ui,sans-serif;background:#23272f;color:#c6cbd5;border:1px solid #2f343e;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:460px;text-decoration:none";
         document.body.appendChild(chip);
       }
       const { text, cls } = chipText(status);
+      // Anahtar yoksa ya da geçersizse köşe yazısı DOCX ana ekranına (Veri bağlantısı) götürür
+      chip.href = !onizleme.acik && (status.mode === 'local' || status.auth) ? docxUrl : anaUrl;
       chip.textContent = text;
       chip.style.color = cls.includes('err') ? '#ff8585' : cls.includes('warn') ? '#ffd479' : '#c6cbd5';
     });
@@ -227,18 +213,6 @@
     return db;
   }
 
-  /* ─── Kurulum (ana ekrandan) ────────────────────────────── */
-
-  /** Depoyu dener; açık depoya müşteri verisi yazılmasın diye yalnız özel depo kabul edilir */
-  async function connectGitHub(repo, token) {
-    // Ortak depo klasörsüz bağlanmaz: öbür programların dosyaları buraya inmesin
-    const target = movedTarget(repo || DEFAULT_REPO) || { repo };
-    const remote = ExGitHub.createRemote({ repo: target.repo, token, klasor: target.klasor });
-    const info = await remote.info();
-    if (!info.private) throw new Error('Bu depo herkese açık. Müşteri verileri için özel (Private) depo gerekir.');
-    saveSettings(Object.assign({ mode: 'github', repo: remote.id, token }, target.klasor ? { klasor: target.klasor } : {}));
-  }
-
   /* ─── Kabukla haberleşme ────────────────────────────────── */
 
   if (gomulu) {
@@ -262,10 +236,6 @@
     },
     db: () => db,
     settings,
-    connectGitHub,
-    useLocal: () => saveSettings({ mode: 'yerel' }),
-    /** Anahtar silinir, veriler bu cihazda kalır */
-    disconnect: () => saveSettings({ mode: 'yerel' }),
     /** Başka cihazdan ya da başka çerçeveden değişen yollar. fn(paths) */
     onChanged: (fn) => {
       degisenler.add(fn);
@@ -286,10 +256,19 @@
     onizleme: onizleme.acik,
     gomulu,
     kabuk,
-    anaUrl
+    anaUrl,
+    docxUrl
   };
   window.ExBoot = api;
 
-  // Kurulum yapılmamışsa programlar veri yerini bilemez, ana ekrana dönülür
-  if (!kabuk && !settings().mode && !window.claude) location.replace(anaUrl);
+  /* DOCX ana ekranında ortak anahtar girilince, değişince ya da silinince sayfa yeniden açılır ve yeni bağlantıyla çalışır
+     (yazılanlar veritabanında durur, bekleyenler sonra gönderilir). Gömülü programları kabuk yeniler; yalnız anahtarın
+     kendisine bakılır, bitiş tarihi gibi alanlar değişince yenilenmez. */
+  if (!gomulu) {
+    const acilistaki = settings().token || '';
+    window.addEventListener('storage', (e) => {
+      if (e.key !== null && e.key !== ExGitHub.ORTAK_ANAHTAR) return;
+      if ((settings().token || '') !== acilistaki) location.reload();
+    });
+  }
 })();

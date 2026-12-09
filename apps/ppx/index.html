@@ -28,13 +28,13 @@
     button:hover { background: #363c47; }
     button.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
     button.primary:hover { background: #ff0000; }
-    ol { margin: 0 0 14px; padding-left: 20px; color: var(--muted); }
-    li { margin-bottom: 6px; }
-    label { display: block; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
-    input[type=text], input[type=password] { width: 100%; font: inherit; color: var(--text); background: #14161b; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
     .result { margin-top: 12px; white-space: pre-wrap; color: var(--text); font-size: 13px; }
     .result.err { color: #ff8585; }
-    #empty { border-color: #6b5620; margin-bottom: 18px; }
+    #empty, #veriBaglantisi { border-color: #6b5620; margin-bottom: 18px; }
+    #veriBaglantisi.err { border-color: #6b2b2b; }
+    #veriBaglantisi.err strong { color: #ff8585; }
+    #veriBaglantisi strong { display: block; color: #ffd479; font-weight: 600; margin-bottom: 6px; }
+    #veriBaglantisi p { margin: 0; }
   </style>
 </head>
 <body>
@@ -42,6 +42,12 @@
     <h1>P&amp;PX</h1>
 
     <div id="work" hidden>
+      <!-- Bağlantı yalnız DOCX'in ortak anahtarıyla: yoksa ya da geçersizse burada söylenir, anahtar sorulmaz -->
+      <div class="panel" id="veriBaglantisi" role="status" hidden>
+        <strong id="veriBaglantisiYazi"></strong>
+        <p><a id="docxHome" href="../../index.html#ana" target="_top">DOCX ana ekranını aç</a></p>
+      </div>
+
       <div class="panel" id="empty" hidden>
         <strong>Veritabanı boş</strong>
         <p>Mevcut projeleri, makine kayıtlarını ve kod listesini almak için aşağıdaki "Klasörden aktar" düğmesini kullanın ve P&amp;PX klasörünü seçin; iki program da bulunur.</p>
@@ -62,8 +68,7 @@
           <button type="button" id="updateData" title="Kod listesini ve güvenlik kataloğunu seçilen P&amp;PX klasöründeki sürüme getirir. Projelere ve kayıtlara dokunmaz.">Program verilerini güncelle</button>
           <button type="button" id="backup">Yedek indir</button>
           <button type="button" id="restore">Yedekten yükle</button>
-          <button type="button" id="showConnect">GitHub deposuna bağla</button>
-          <button type="button" id="disconnect" hidden>Bağlantıyı kaldır</button>
+          <button type="button" id="disconnect" hidden title="Bu cihazdaki program ve veri kopyası silinir; depodaki veriler ve DOCX'in ortak anahtarı kalır.">Çıkış yap</button>
           <button type="button" id="install" hidden>Uygulama olarak yükle</button>
           <button type="button" id="checkUpdate" hidden title="Programın yeni sürümü var mı, hemen bakar">Güncellemeleri denetle</button>
           <input type="file" id="restoreFile" accept=".json" hidden>
@@ -74,27 +79,6 @@
           <button type="button" id="dataCancel">Vazgeç</button>
         </div>
       </div>
-    </div>
-
-    <div class="panel" id="connect" hidden>
-      <h2 style="margin-top:0">Verileriniz nerede dursun?</h2>
-      <p>Özel bir GitHub deposu veritabanı olur: ücretsizdir, her kayıt geçmişte durur, her bilgisayardan erişilir.</p>
-      <ol>
-        <li>Veriler DOCX'in ortak özel deposunda durur (<strong>docx-veri</strong>, <code>ppx/</code> klasörü). DOCX ana ekranındaki <strong>Veri bağlantısı</strong>na girilen ortak anahtar varsa bu ekran hiç sorulmaz. Depo yoksa <a href="https://github.com/new?name=docx-veri&amp;visibility=private" target="_blank" rel="noopener">özel depo oluşturun</a>.</li>
-        <li><a href="https://github.com/settings/personal-access-tokens/new?name=DOCX%20veri&amp;description=DOCX%20ortak%20veri%20deposu&amp;contents=write&amp;expires_in=365" target="_blank" rel="noopener">Erişim anahtarı oluşturun</a>. "Only select repositories" altında <strong>docx-veri</strong> deposunu seçin, "Generate token" deyin.</li>
-        <li>Anahtarı aşağıya yapıştırın. Yalnız bu tarayıcıda saklanır.</li>
-      </ol>
-      <form id="connectForm">
-        <label for="repo">Depo (kullanıcı/depo)</label>
-        <input type="text" id="repo" value="TheVanerr/docx-veri" autocomplete="off" spellcheck="false">
-        <label for="token">Erişim anahtarı</label>
-        <input type="password" id="token" autocomplete="off" spellcheck="false">
-        <div class="actions">
-          <button type="submit" class="primary">Bağlan</button>
-          <button type="button" id="localOnly">Şimdilik yalnız bu bilgisayarda kullan</button>
-        </div>
-      </form>
-      <div class="result" id="connectResult" role="status"></div>
     </div>
   </main>
 
@@ -113,58 +97,30 @@
         if (el.id === 'result') $('dataOffer').hidden = true;
       };
 
-      /* ── Kurulum ── */
-
-      $('connectForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const repo = $('repo').value.trim();
-        const token = $('token').value.trim();
-        if (!repo || !token) {
-          say($('connectResult'), 'Depo adı ve erişim anahtarı gerekli.', true);
-          return;
-        }
-        say($('connectResult'), 'Deneniyor…');
-        try {
-          await PpxBoot.connectGitHub(repo, token);
-          location.reload();
-        } catch (err) {
-          say($('connectResult'), err.message, true);
-        }
-      });
-      $('localOnly').addEventListener('click', () => {
-        PpxBoot.useLocal();
-        location.reload();
-      });
-
-      // Web uygulamasında anahtarsız açılış giriş ekranına döner (ppx-boot.js)
+      // Web uygulamasında ortak anahtarsız açılış giriş ekranına döner (ppx-boot.js)
       if (PpxBoot.locked) return;
       const pwa = PpxBoot.pwa;
+      // Bağlantı yalnız DOCX'in ortak anahtarıyla (DOCX ana ekranı → Veri bağlantısı); yoksa bu tarayıcının veritabanı
       const settings = PpxBoot.settings();
-      if (!settings.mode) {
-        $('connect').hidden = false;
-        return;
-      }
+      const github = settings.mode === 'github';
 
       /* ── Çalışma ekranı ── */
 
       $('work').hidden = false;
-      $('showConnect').addEventListener('click', () => {
-        $('connect').hidden = !$('connect').hidden;
-        if (!$('connect').hidden) $('connect').scrollIntoView();
-      });
-      const github = settings.mode === 'github';
+      $('docxHome').href = PpxBoot.docxHome;
+      /** Ortak anahtar yok ya da geçersiz: anahtar burada sorulmaz, DOCX ana ekranına gönderilir */
+      const showConnection = (status) => {
+        const invalid = PpxBoot.keyProblem(status);
+        $('veriBaglantisi').hidden = github && !invalid;
+        $('veriBaglantisi').className = invalid ? 'panel err' : 'panel';
+        $('veriBaglantisiYazi').textContent = invalid ? PpxBoot.MESAJ.anahtarGecersiz : PpxBoot.MESAJ.anahtarYok;
+      };
+      showConnection(null);
       $('syncNow').hidden = !github;
-      $('disconnect').hidden = !github;
-      $('showConnect').textContent = github ? 'Depoyu ya da anahtarı değiştir' : 'GitHub deposuna bağla';
-      $('localOnly').hidden = github;
-      if (github) $('repo').value = settings.repo;
+      // Çıkış yalnız web uygulamasında: bu cihazdaki program ve veri kopyası silinir, DOCX'in ortak anahtarı kalır
+      $('disconnect').hidden = !pwa;
       $('disconnect').addEventListener('click', async () => {
-        if (!pwa) {
-          PpxBoot.disconnect();
-          location.reload();
-          return;
-        }
-        // Web uygulaması: bağlantı kaldırma yerine çıkış. Önce eşitlenir, gönderilemeyen kayıt varsa sorulur.
+        // Önce eşitlenir, gönderilemeyen kayıt varsa sorulur
         say($('result'), 'Depoyla eşitleniyor…');
         const res = await PpxBoot.logout();
         if (res.ok) return;
@@ -179,10 +135,7 @@
       $('importFolder').hidden = !canPick;
       $('updateData').hidden = !canPick && !pwa;
       if (pwa) {
-        // Web uygulaması: yerel mod yok; çıkış bu cihazdaki program ve veri kopyasını siler
-        $('disconnect').textContent = 'Çıkış yap';
-        $('disconnect').title = 'Bu cihazdaki program ve veri kopyası silinir; depodaki veriler kalır.';
-        $('showConnect').textContent = 'Anahtarı değiştir';
+        // Web uygulaması: ortak anahtarsız çalışma yok (giriş ekranına dönülür)
         $('updateData').title = 'Kod listesini ve güvenlik kataloğunu programın yayınlanan sürümüne getirir. Projelere ve kayıtlara dokunmaz.';
         let installPrompt = null;
         window.addEventListener('beforeinstallprompt', (e) => {
@@ -237,7 +190,8 @@
           $('pidInfo').textContent = `${projects('P&ID/projects/')} proje · ${machines} makine kaydı`;
           $('pnxInfo').textContent = `${projects('PNOMATIK/projects/')} proje`;
           const s = db.status();
-          const where = github ? `GitHub deposu: ${settings.repo}` : 'Yerel mod: veriler yalnız bu tarayıcıda';
+          showConnection(s);
+          const where = github ? `GitHub deposu: ${settings.repo} (${settings.klasor}/)` : 'Veri bağlantısı yok: kayıtlar yalnız bu tarayıcıda';
           const state = s.error ? ` · ${s.error}` : s.pending ? ` · ${s.pending} dosya gönderilecek` : '';
           $('dbInfo').textContent = `${where} · ${rows.length} kayıt · ${(size / 1024).toFixed(0)} KB${state}`;
         }

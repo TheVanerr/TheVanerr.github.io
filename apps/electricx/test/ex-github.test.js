@@ -251,3 +251,85 @@ test('önizleme (salt okunur): depodan alır, yerel değişikliği hiç gönderm
   await assert.rejects(() => remote.commit({ sha: 'x', treeSha: 'y' }, [], 'deneme'), /salt okunur/);
   assert.deepEqual([...new Set(yontemler)], ['GET']);
 });
+
+/* ─── Veri bağlantısı: yalnız DOCX'in ortak anahtarı ─────── */
+
+/** localStorage yerine: getItem'ı olan basit depo */
+function tarayici(kayitlar) {
+  const m = new Map(Object.entries(kayitlar || {}));
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null) };
+}
+const SAHTE = 'sahte-ortak-anahtar';
+
+test('ortak anahtar varsa eski ayar (yerel mod, kendi anahtarı, electricx-veri) yok sayılır: docx-veri/electricx, ortak anahtarla', () => {
+  const eskiler = [
+    { mode: 'yerel' },
+    { mode: 'github', repo: 'TheVanerr/electricx-veri', token: 'eski-kendi-anahtari' },
+    { mode: 'local' },
+    {}
+  ];
+  for (const eski of eskiler) {
+    const s = ExGitHub.veriAyari(tarayici({
+      docx_github: JSON.stringify({ token: SAHTE, kullanici: 'ornek', bitis: 0, kayit: 0 }),
+      electricx_ayarlar: JSON.stringify(eski),
+      electricx_onizleme_ayarlar: JSON.stringify({ mode: 'github', repo: 'TheVanerr/electricx-veri', token: 'eski-onizleme-anahtari' })
+    }));
+    assert.deepEqual(s, { mode: 'github', repo: 'TheVanerr/docx-veri', klasor: 'electricx', token: SAHTE }, JSON.stringify(eski));
+  }
+  assert.equal(ExGitHub.ORTAK_ANAHTAR, 'docx_github');
+  assert.deepEqual(ExGitHub.VERI_DEPOSU, { repo: 'TheVanerr/docx-veri', klasor: 'electricx' });
+});
+
+test('ortak anahtar yoksa yerel mod, hata atmaz; eski kendi anahtarı da kullanılmaz', () => {
+  const durumlar = [
+    tarayici(),
+    tarayici({ electricx_ayarlar: JSON.stringify({ mode: 'github', repo: 'TheVanerr/docx-veri', klasor: 'electricx', token: 'eski-kendi-anahtari' }) }),
+    tarayici({ docx_github: JSON.stringify({ token: '   ' }) }),
+    tarayici({ docx_github: JSON.stringify({ kullanici: 'ornek' }) }),
+    tarayici({ docx_github: 'null' }),
+    tarayici({ docx_github: '{bozuk' }),
+    null,
+    { getItem: () => { throw new Error('depolama kapalı'); } }
+  ];
+  for (const [i, depo] of durumlar.entries()) assert.deepEqual(ExGitHub.veriAyari(depo), { mode: 'yerel' }, String(i));
+});
+
+test('anahtarsız yazılanlar bu tarayıcıda bekler, ortak anahtar gelince depoya gider', async () => {
+  const hub = createFakeGitHub({ name: 'docx-veri' });
+  const local = ExDb.memoryLocal();
+  const yerel = ExDb.createDb({ local, now: () => { hub.clock.now += 1000; return hub.clock.now; }, flushMs: 3600000, lazy });
+  assert.equal(yerel.status().mode, 'local');
+  await yerel.write('KUTU/projeler/makine1/proje.json', text('{"seri":"1"}'));
+  assert.equal((await yerel.sync()).mode, 'local', 'depo yokken eşitleme bir şey yapmaz, hata da vermez');
+  assert.ok((await local.all()).every((r) => r.dirty), 'kayıt gönderilmek üzere işaretli');
+  assert.equal(hub.files().size, 0);
+
+  // Aynı veritabanı, bu kez ortak anahtarla
+  const s = ExGitHub.veriAyari(tarayici({ docx_github: JSON.stringify({ token: hub.token }) }));
+  const remote = ExGitHub.createRemote({ repo: hub.id, token: s.token, klasor: s.klasor, fetchFn: hub.fetchFn });
+  const bagli = ExDb.createDb({ local, remote, now: () => { hub.clock.now += 1000; return hub.clock.now; }, flushMs: 3600000, lazy });
+  await bagli.refreshPending();
+  assert.equal(bagli.status().pending, 1);
+  const sonuc = await bagli.sync();
+  assert.equal(sonuc.state, 'ok', sonuc.error);
+  assert.equal(sonuc.pending, 0);
+  assert.equal(str(hub.files().get('electricx/KUTU/projeler/makine1/proje.json')), '{"seri":"1"}');
+});
+
+test('depo ortak anahtarı reddederse (401/403/404) durum auth taşır, yazı DOCX Veri bağlantısını gösterir', async () => {
+  for (const status of [401, 403, 404]) {
+    const hub = createFakeGitHub({ name: 'docx-veri' });
+    hub.hooks.fail = () => ({ status, json: { message: 'Bad credentials' }, headers: {} });
+    const a = device(hub, 'electricx');
+    await a.write('KUTU/projeler/makine1/proje.json', text('{"seri":"1"}'));
+    const s = await a.sync();
+    assert.equal(s.state, 'error', String(status));
+    assert.equal(s.auth, true, String(status));
+    assert.match(s.error, /DOCX'teki ortak anahtar.*DOCX ana ekranı → Veri bağlantısı/, String(status));
+    assert.equal(s.pending, 1, 'kayıt bu cihazda bekler');
+    hub.hooks.fail = null;
+    const tekrar = await a.sync();
+    assert.equal(tekrar.state, 'ok', tekrar.error);
+    assert.equal(tekrar.auth, false);
+  }
+});

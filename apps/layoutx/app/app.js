@@ -105,7 +105,7 @@ const LayoutApp = (() => {
     const chip = $('dbChip');
     chip.className = `db-chip ${lvl}`;
     chip.textContent = `☁ ${dbText(s)}`;
-    chip.title = s && s.connected ? `${s.repo}${s.error ? ' · ' + s.error : ''}` : t_('Veritabanı sekmesinden GitHub deposuna bağlanın');
+    chip.title = s && s.connected ? `${s.repo}${s.error ? ' · ' + s.error : ''}` : WEB ? t_(NO_KEY) : t_('Veritabanı sekmesinden GitHub deposuna bağlanın');
     if (!$('homeDb').classList.contains('hidden') && !state.dbForm) renderDb();
     if (!$('home').classList.contains('hidden') && state.projects && !state.projects.length &&
         (!prev || prev.connected !== s.connected || prev.busy !== s.busy || prev.last !== s.last)) {
@@ -143,7 +143,7 @@ const LayoutApp = (() => {
     $('homeDb').classList.toggle('hidden', tab !== 'db');
     $('projSearch').classList.toggle('hidden', tab !== 'projects');
     if (tab === 'db') {
-      state.dbForm = !(state.db && state.db.connected);
+      state.dbForm = !WEB && !(state.db && state.db.connected);   // web'de form yok: anahtar DOCX ana ekranında
       renderDb();
       pollDb();
     }
@@ -162,7 +162,25 @@ const LayoutApp = (() => {
     return TASINMA && (repo === DB_REPO || repo === TASINMA.repo) ? TASINMA : { repo };
   }
 
-  /** Depoya bağlan (veritabanı sekmesi ve ana ekrandaki kısa form ortak kullanır) */
+  /* Web sürümü yalnız DOCX ana ekranındaki ortak anahtarla (Veri bağlantısı) docx-veri/layoutx'e bağlanır; programa anahtar girilmez.
+     Bağlantı adresi göreli: site /docx/apps/layoutx/ → /docx/index.html (yerel test sunucusunda da aynı düzen). DOCX uygulamayı
+     çerçevede açtığı için ana ekran üst pencerede açılır. */
+  const DOCX_HOME = '../../index.html#ana';
+  const NO_KEY = 'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin.';
+
+  /** Web: ortak anahtar yok ya da geçersiz → DOCX ana ekranına yönlendiren kart (anahtarsız da projeler bu tarayıcıda açılır) */
+  function keyCard(s, cls) {
+    const L = (x, p) => esc(t_(x, p));
+    const bad = !!(s && s.connected && s.auth);
+    return `<div class="db-card ${cls || ''}">
+        <h2>${L('Veri bağlantısı')}</h2>
+        <p class="${bad ? 'err' : ''}">${bad ? esc(s.error) : L(NO_KEY)}</p>
+        <p>${L('Projeler ortak özel {r} deposunda durur; LayoutX ayrı anahtar istemez. Anahtar yokken projeler bu tarayıcıda kalır, anahtar girilince kendiliğinden eşitlenir.', { r: VERI_YERI })}</p>
+        <div class="insp-actions"><a class="btn btn-primary" href="${DOCX_HOME}" target="_top" style="text-decoration:none">${L('DOCX ana ekranını aç')}</a></div>
+      </div>`;
+  }
+
+  /** Depoya bağlan (masaüstü: veritabanı sekmesindeki form) */
   async function connectDb(repo, token) {
     const to = dbTarget(repo);
     const st = await api('POST', '/api/db/connect', Object.assign({ repo: to.repo, token: (token || '').trim() }, to.klasor ? { klasor: to.klasor } : {}));
@@ -173,15 +191,13 @@ const LayoutApp = (() => {
     return st;
   }
 
-  /** Açılışta: eski depoya bağlıysa taşınma yerine geçilir; web'de DOCX kabuğunun ortak anahtarı varsa sormadan bağlanılır
-      (bağlantı kaldırıldıysa dokunulmaz) */
+  /** Açılışta (masaüstü): eski depoya bağlıysa taşınma yerine geçilir. Web'de bağlantı web.js'tedir (her zaman ortak anahtarla). */
   async function autoDb() {
+    if (WEB) return;
     let st;
-    try { st = WEB ? await LayoutWeb.Sync.status() : await api('GET', '/api/db'); } catch (e) { return; }
-    const moved = st.connected && TASINMA && st.repo === DB_REPO && !st.klasor;
-    const shared = WEB && !st.connected && !st.yerel && LayoutWeb.sharedToken();
-    if (!moved && !shared) return;
-    try { await connectDb(st.repo || DB_REPO, ''); } catch (e) { /* bağlantı formu gösterilir */ }
+    try { st = await api('GET', '/api/db'); } catch (e) { return; }
+    if (!(st.connected && TASINMA && st.repo === DB_REPO && !st.klasor)) return;
+    try { await connectDb(st.repo, ''); } catch (e) { /* bağlantı formu gösterilir */ }
   }
 
   function renderDb() {
@@ -198,20 +214,24 @@ const LayoutApp = (() => {
         <li>${WEB ? L('STEP dosyaları: web sürümünde okunmaz; görünümler masaüstünde üretilip depodan hazır gelir.') : L('STEP dosyaları (büyük; bilgisayarda kalır). Başka bilgisayarda görünümler hazır gelir.')}</li>
         <li>${L('Ara dosyalar (_work) ve indirilen PDF / HTML çıktıları')}</li>
         <li>${L('50 MB üstü dosyalar')}</li>
-        <li>${WEB ? L('Erişim anahtarı (yalnız bu tarayıcıda saklanır)') : L('Erişim anahtarı (yalnız bu bilgisayarda saklanır)')}</li></ul></div></div>
+        <li>${WEB ? L('Erişim anahtarı (DOCX ana ekranındaki ortak anahtar; yalnız bu tarayıcıda saklanır)') : L('Erişim anahtarı (yalnız bu bilgisayarda saklanır)')}</li></ul></div></div>
       <div class="db-card"><h2>${L('Kayıt nasıl çalışır')}</h2><ul>
         <li>${WEB ? L('Her değişiklik önce bu tarayıcıya (cihazda) yazılır; internet kesilse de kaybolmaz, bağlantı gelince gönderilir.') : L('Her değişiklik önce bu bilgisayardaki proje klasörüne yazılır; internet kesilse de kaybolmaz.')}</li>
         <li>${L('Değişenler birkaç saniye içinde, ayrıca dakikada bir tek commit olarak depoya gönderilir; depodaki yenilikler aynı anda alınır.')}</li>
         <li>${L('İki bilgisayarda aynı dosya değişirse yeni olan asıl dosya olur, eskisi yanında .catisma-<tarih> adıyla saklanır. Silme ile düzenleme karşılaşırsa düzenleme kalır.')}</li>
         <li>${L('Eski sürümler GitHub\'daki commit geçmişinden alınabilir.')}</li></ul></div>`;
-    if (state.dbForm || !s.connected) {
+    if (WEB && !s.connected) {
+      box.innerHTML = keyCard(s) + synced;
+      return;
+    }
+    if (state.dbForm || !s.connected) {   // yalnız masaüstü (kendi anahtarı bu bilgisayarda: %LOCALAPPDATA%\LayoutX)
       box.innerHTML = `<div class="db-card">
         <h2>${L('Verileriniz nerede dursun?')}</h2>
         <p>${L('Özel bir GitHub deposu veritabanı olur: ücretsizdir, her kayıt geçmişte durur, her bilgisayardan erişilir.')}</p>
         <ol>
           <li><a href="https://github.com/new?name=${esc(VERI_DEPOSU.split('/').pop())}&amp;visibility=private" target="_blank" rel="noopener">${L('Özel depo oluşturun')}</a> ${L('({r} oluşturduysanız geçin).', { r: VERI_DEPOSU.split('/').pop() })}</li>
           <li><a href="https://github.com/settings/personal-access-tokens/new?name=LayoutX%20veri&amp;description=LayoutX%20veri%20deposu&amp;contents=write&amp;expires_in=365" target="_blank" rel="noopener">${L('Erişim anahtarı oluşturun')}</a>. ${L('"Only select repositories" altında yalnız bu depoyu seçin; Contents: Read and write.')}</li>
-          <li>${WEB ? L('Anahtarı aşağıya yapıştırıp Bağlan deyin. Anahtar yalnız bu tarayıcıda saklanır, başka yere gönderilmez; yalnız bu depoya izinli olmalıdır.') : L('Anahtarı aşağıya yapıştırıp Bağlan deyin. Anahtar yalnız bu bilgisayarda saklanır, depoya ve tarayıcıya gitmez.')}</li>
+          <li>${L('Anahtarı aşağıya yapıştırıp Bağlan deyin. Anahtar yalnız bu bilgisayarda saklanır, depoya ve tarayıcıya gitmez.')}</li>
         </ol>
         <form id="dbForm" class="db-form">
           <div class="field"><label for="dbRepo">${L('Depo (kullanıcı/depo)')}</label><input id="dbRepo" class="field-input" value="${esc(s.repo || VERI_DEPOSU)}" autocomplete="off" spellcheck="false"></div>
@@ -247,6 +267,7 @@ const LayoutApp = (() => {
     box.innerHTML = `<div class="db-card">
         <h2><span class="db-dot ${lvl}"></span>${L('GitHub deposu')}: ${esc(s.repo)}${s.klasor ? ` / ${esc(s.klasor)}` : ''}</h2>
         <p>${L('Özel depo. Projeler bu depodan her bilgisayara gelir; değişiklikler kendiliğinden gönderilir.')}</p>
+        ${WEB ? `<p>${L('Anahtar: DOCX ana ekranındaki ortak anahtar (Veri bağlantısı); değiştirmek ya da yenilemek için oraya gidin.')}</p>` : ''}
         <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
         ${s.error ? `<p class="err">${esc(s.error)}</p>` : ''}
         ${(s.skipped || []).length ? `<p>${L('Depoya alınmayan büyük dosyalar (bilgisayarda kalır):')} ${esc(s.skipped.join(', '))}</p>` : ''}
@@ -254,11 +275,13 @@ const LayoutApp = (() => {
         <div class="insp-actions">
           <button type="button" class="btn btn-primary" id="dbSync"${s.busy ? ' disabled' : ''}>${s.busy ? L('Eşitleniyor…') : L('Şimdi eşitle')}</button>
           <a class="btn" href="https://github.com/${esc(s.repo)}${s.klasor ? `/tree/HEAD/${esc(s.klasor)}` : ''}" target="_blank" rel="noopener" style="text-decoration:none">${L('GitHub\'da aç')}</a>
-          <button type="button" class="btn" id="dbChange">${L('Depoyu ya da anahtarı değiştir')}</button>
-          <button type="button" class="btn btn-danger" id="dbOff">${L('Bağlantıyı kaldır')}</button>
+          ${WEB ? `<a class="btn" href="${DOCX_HOME}" target="_top" style="text-decoration:none">${L('DOCX ana ekranını aç')}</a>`
+    : `<button type="button" class="btn" id="dbChange">${L('Depoyu ya da anahtarı değiştir')}</button>
+          <button type="button" class="btn btn-danger" id="dbOff">${L('Bağlantıyı kaldır')}</button>`}
         </div>
       </div>${synced}`;
     $('dbSync').addEventListener('click', syncNow);
+    if (WEB) return;
     $('dbChange').addEventListener('click', () => { state.dbForm = true; renderDb(); });
     $('dbOff').addEventListener('click', async () => {
       const ok = await confirmBox(t_('Bağlantıyı kaldır'), t_('Bu bilgisayar depoyla eşitlenmeyi bırakır ve erişim anahtarı silinir. Proje dosyaları ve depodaki veriler silinmez.'), t_('Bağlantıyı kaldır'));
@@ -375,44 +398,17 @@ const LayoutApp = (() => {
     loadIssueCounts();
   }
 
-  /** Web sürümü ilk açılış: veritabanına (docx-veri/layoutx) bağlanmadan proje yoktur; anahtar burada girilir */
-  function drawConnectCard(list) {
-    const L = (x, p) => esc(t_(x, p));
-    list.innerHTML = `<div class="db-card connect-card">
-        <h2>${L('Veritabanına bağlanın')}</h2>
-        <p>${L('Projeler GitHub\'daki özel {r} deposunda durur. Bu deponun erişim anahtarını bir kez girin; anahtar yalnız bu tarayıcıda saklanır.', { r: VERI_YERI })}</p>
-        <form id="ccForm" class="db-form">
-          <div class="field"><label for="ccToken">${L('Erişim anahtarı')} · ${esc(VERI_YERI)}</label><input id="ccToken" class="field-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required></div>
-          <div class="insp-actions"><button type="submit" class="btn btn-primary" id="ccGo">${L('Bağlan')}</button>
-            <button type="button" class="btn" id="ccMore">${L('Ayrıntılar / başka depo')}</button></div>
-        </form>
-        <div class="field-help" id="ccResult"><a href="https://github.com/settings/personal-access-tokens/new?name=LayoutX%20veri&amp;description=LayoutX%20veri%20deposu&amp;contents=write&amp;expires_in=365" target="_blank" rel="noopener">${L('Erişim anahtarı oluşturun')}</a> · ${L('"Only select repositories" altında yalnız bu depoyu seçin; Contents: Read and write.')}</div>
-      </div>`;
-    $('ccMore').addEventListener('click', () => selectHomeTab('db'));
-    $('ccForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      $('ccGo').disabled = true;
-      $('ccResult').className = 'field-help';
-      $('ccResult').textContent = t_('Deneniyor…');
-      try {
-        await connectDb(DB_REPO, $('ccToken').value);
-        drawCards();
-      } catch (err) {
-        $('ccGo').disabled = false;
-        $('ccResult').className = 'field-help warn';
-        $('ccResult').textContent = err.message;
-      }
-    });
-    setTimeout(() => { if ($('ccToken')) $('ccToken').focus(); }, 50);
-  }
-
   function drawCards() {
     const list = $('projectList');
     const q = ascii($('projSearch').value).toLowerCase().trim();
     const rows = state.projects.filter((p) => !q || ascii([p.name, p.meta.seri_no, S.txt(p.meta.musteri), p.meta.model].join(' ')).toLowerCase().includes(q));
     if (!state.projects.length) {
       const db = state.db || {};
-      if (WEB && !db.connected) return drawConnectCard(list);
+      // web: ortak anahtar yok ya da geçersiz → DOCX ana ekranına yönlendirme (yeni proje yine bu tarayıcıda açılabilir)
+      if (WEB && (!db.connected || (db.auth && !db.last))) {
+        list.innerHTML = keyCard(db, 'connect-card');
+        return;
+      }
       if (db.connected && (db.busy || !db.last)) {
         list.innerHTML = `<div class="home-empty">${esc(t_('Projeler depodan alınıyor… ({r})', { r: db.repo }))}</div>`;
         return;
@@ -2004,6 +2000,13 @@ const LayoutApp = (() => {
     bind();
     // Yer imi / doğrudan bağlantı: ?p=<proje>&s=<bölüm>&tab=edit|checks&mode=picker&studio=1&pdf=1 · ?new=1 · ?sablon=1 · ?ui=en
     const q = new URLSearchParams(location.search);
+    // DOCX ana ekranında ortak anahtar girildi / değişti / silindi (başka sekme ya da DOCX çerçevesi): hemen yeniden bağlanılır
+    if (WEB) {
+      window.addEventListener('storage', (e) => {
+        if (e.key !== null && e.key !== 'docx_github') return;
+        LayoutWeb.Sync.keyChanged().then(onDbStatus).catch(() => { /* durum bir sonraki yoklamada gelir */ });
+      });
+    }
     autoDb();
     await renderProjects();
     if (q.get('db') === '1') selectHomeTab('db');

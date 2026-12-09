@@ -213,8 +213,8 @@ const BomxApp = (() => {
     if (status.state === 'ok') authShown = false;
     if (status.state === 'error' && status.auth && !authShown) {
       authShown = true;
-      U.toast('GitHub anahtarı geçersiz ya da süresi dolmuş. Kayıtlar bu bilgisayarda bekliyor.', 'error', {
-        action: { label: 'Anahtarı yenile', run: () => BomxSetup.show({ reason: 'auth', onCancel: () => {} }) },
+      U.toast(`${BomxBoot.MESAJ.anahtarGecersiz}. Kayıtlar bu bilgisayarda bekliyor.`, 'error', {
+        action: { label: 'DOCX ana ekranı', run: () => BomxBoot.openDocxHome() },
         ms: 15000
       });
     }
@@ -437,14 +437,11 @@ const BomxApp = (() => {
     root.innerHTML = `<div class="setup-inner"><div class="setup-card"><h2>Veritabanı açılamadı</h2>
       <p>${U.esc(error && error.message ? error.message : String(error))}</p>
       <p class="field-help">Tarayıcı veritabanı (IndexedDB) kapalı olabilir: gizli pencerede ya da site verileri engelliyken program çalışmaz. Chrome veya Edge'in normal penceresinde açın.</p>
-      <div class="actions"><button type="button" class="btn btn-primary" onclick="location.reload()">Yeniden dene</button>
-      <button type="button" class="btn" id="fatalSetup">Bağlantı ayarları</button></div></div></div>`;
-    U.$('fatalSetup').addEventListener('click', () => BomxSetup.show({ reason: 'change' }));
+      <div class="actions"><button type="button" class="btn btn-primary" onclick="location.reload()">Yeniden dene</button></div></div></div>`;
   }
 
   function bindGlobalKeys() {
     document.addEventListener('keydown', (e) => {
-      if (BomxSetup.isOpen()) return;
       const modal = U.topModal();
       if (modal) {
         if (e.key === 'Escape') {
@@ -477,11 +474,15 @@ const BomxApp = (() => {
   }
 
   async function boot() {
+    // Kurulum ekranı yok: ortak anahtar varsa depoya, yoksa bu tarayıcının veritabanına açılır
     const settings = BomxBoot.settings();
-    if (!settings.mode) {
-      BomxSetup.show({ reason: 'first' });
-      return;
-    }
+    // DOCX ana ekranında anahtar girilince, yenilenince ya da silinince açık liste kaydedilip yeniden bağlanılır
+    BomxBoot.onSharedKeyChange(async () => {
+      try {
+        if (state.store) await BomxEditor.flush();
+      } catch { /* kayıt cihazda bekler */ }
+      location.reload();
+    });
     const b = U.busy(settings.mode === 'github' ? 'Veritabanı açılıyor, depo ile eşitleniyor…' : 'Veritabanı açılıyor…');
     try {
       state.db = await BomxBoot.ready();

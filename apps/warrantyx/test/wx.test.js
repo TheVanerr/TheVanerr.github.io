@@ -454,6 +454,135 @@ test('açık depoya bağlanılmaz: müşteri verisi yalnız özel depoda durur',
   assert.equal((await remote.info()).private, false);
 });
 
+/* ─── Bağlantı: yalnız DOCX ana ekranındaki ortak anahtar ── */
+
+/** wx-boot.js'i tarayıcı yerine sahte pencere, localStorage ve bellekteki veritabanıyla açar.
+    docx: DOCX'in ortak anahtar kaydı, eski: eski sürümün wx_ayarlar kaydı, surum: yayın damgası (boşsa dosyadan açılmış) */
+function bootAc({ docx, eski, surum = '' } = {}) {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const store = new Map();
+  if (docx !== undefined) store.set('docx_github', JSON.stringify(docx));
+  if (eski !== undefined) store.set('wx_ayarlar', JSON.stringify(eski));
+  const localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  const meta = { content: surum, dataset: {} };
+  const window = { addEventListener() {} };
+  const document = { querySelector: () => meta, getElementById: () => null, addEventListener() {}, visibilityState: 'visible' };
+  const ctx = {
+    window,
+    document,
+    localStorage,
+    navigator: {},
+    WxDb: Object.assign({}, WxDb, { indexedDbLocal: () => WxDb.memoryLocal() }),
+    WxGitHub,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    // Testte ağa çıkılmaz: istek olursa hata verir
+    fetch: () => Promise.reject(new Error('ağ yok'))
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'ortak', 'wx-boot.js'), 'utf8'), ctx);
+  return { WxBoot: window.WxBoot, store };
+}
+
+const ORNEK_BELGE = WxKayit.encode(WxKayit.belgeNormalize({ seriNo: '0699051', model: 'M200' }));
+const ORTAK = { token: 'ortak-anahtar', kullanici: 'ornek', bitis: '2027-12-01', kayit: '2026-12-01T09:00:00.000Z' };
+
+test('ortak anahtar varsa eski "yerel" ayarı ne olursa olsun docx-veri/warrantyx ortak anahtarla açılır', () => {
+  for (const eski of [{ mode: 'yerel' }, { mode: 'github', repo: 'TheVanerr/warrantyx-veri', token: 'eski-kendi-anahtari' }, { mode: 'github', repo: 'baska/depo', token: 'x', klasor: 'y' }, undefined]) {
+    for (const surum of ['', 'abc1234']) {
+      const { WxBoot, store } = bootAc({ docx: ORTAK, eski, surum });
+      const s = WxBoot.settings();
+      assert.equal(s.mode, 'github', JSON.stringify(eski));
+      assert.equal(s.repo, 'TheVanerr/docx-veri');
+      assert.equal(s.klasor, 'warrantyx');
+      assert.equal(s.token, 'ortak-anahtar', 'yalnız ortak anahtar kullanılır');
+      assert.equal(WxBoot.VERI_YERI, 'TheVanerr/docx-veri/warrantyx');
+      assert.equal(store.has('wx_ayarlar'), false, 'eski kendi anahtarı bu tarayıcıda kalmaz');
+      assert.equal(store.get('docx_github'), JSON.stringify(ORTAK), 'DOCX\'in ortak anahtarına dokunulmaz');
+    }
+  }
+});
+
+test('ortak anahtar yoksa: uyarı verilir, program hata atmaz; kopyada yerel mod, yayında açılmaz', async () => {
+  assert.equal(
+    bootAc().WxBoot.ANAHTAR_YOK,
+    'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda.'
+  );
+  // Dosyadan ya da yerel sunucudan açılan kopya: eski kendi anahtarı olsa da kullanılmaz, kayıtlar bu tarayıcıda bekler
+  for (const docx of [undefined, {}, { token: '' }, 'bozuk']) {
+    const { WxBoot } = bootAc({ docx, eski: { mode: 'github', repo: 'TheVanerr/warrantyx-veri', token: 'eski-kendi-anahtari' } });
+    const s = WxBoot.settings();
+    assert.equal(s.mode, 'yerel');
+    assert.equal(s.anahtarYok, true);
+    assert.equal(s.token, undefined, 'eski kendi anahtarı kullanılmaz');
+    const db = await WxBoot.ready();
+    assert.equal(db.status().mode, 'local');
+    await db.write(WxKayit.belgeYolu('0699051'), ORNEK_BELGE);
+    assert.equal((await db.list()).filter((r) => r.dirty).length, 1, 'kayıt anahtar gelince gönderilmek üzere bekler');
+    const { text, cls } = WxBoot.statusText(db.status());
+    assert.match(text, /^Veri bağlantısı yok/);
+    assert.equal(cls, 'warn');
+  }
+  // Yayın: program açılmaz (app.js "Veri bağlantısı yok" ekranını gösterir), hata da atmaz
+  const { WxBoot } = bootAc({ eski: { mode: 'yerel' }, surum: 'abc1234' });
+  assert.equal(WxBoot.PUBLISHED, true);
+  assert.equal(WxBoot.settings().mode, '');
+  assert.equal(WxBoot.settings().anahtarYok, true);
+  // DOCX ana ekranı: sitede /docx/index.html, program /docx/apps/warrantyx/ altında
+  assert.equal(new URL(WxBoot.DOCX_ANA_EKRAN, 'https://thevanerr.github.io/docx/apps/warrantyx/index.html').href, 'https://thevanerr.github.io/docx/index.html');
+});
+
+test('ortak anahtar geçersiz, süresi dolmuş ya da depoya erişimsizse DOCX ana ekranına yönlendiren hata', async () => {
+  const { WxBoot } = bootAc({ docx: ORTAK });
+  const MESAJ = "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı";
+  assert.equal(WxGitHub.ANAHTAR_GECERSIZ, MESAJ);
+  const hub = createFakeGitHub({ name: 'docx-veri' });
+  const yanlis = [
+    { token: 'suresi-dolmus', repo: hub.id, fetchFn: hub.fetchFn }, // 401
+    { token: hub.token, repo: 'ben/erisimsiz', fetchFn: hub.fetchFn }, // 404
+    { token: hub.token, repo: hub.id, fetchFn: async () => ({ ok: false, status: 403, json: async () => ({ message: 'Resource not accessible' }), headers: { get: () => null } }) }
+  ];
+  for (const r of yanlis) {
+    const db = WxDb.createDb({ local: WxDb.memoryLocal(), remote: WxGitHub.createRemote(Object.assign({ klasor: 'warrantyx', readme: README }, r)), flushMs: 3600000 });
+    await db.write(WxKayit.belgeYolu('0699051'), ORNEK_BELGE);
+    const st = await db.sync();
+    assert.equal(st.state, 'error');
+    assert.equal(st.auth, true);
+    assert.equal(st.error, MESAJ);
+    assert.deepEqual({ ...WxBoot.statusText(st) }, { text: MESAJ, cls: 'err' });
+    assert.equal(st.pending, 1, 'kayıt bu cihazda bekler');
+  }
+  // Anahtar düzelince hata kalkar
+  const db = WxDb.createDb({ local: WxDb.memoryLocal(), remote: WxGitHub.createRemote({ repo: hub.id, token: hub.token, fetchFn: hub.fetchFn, klasor: 'warrantyx', readme: README }), flushMs: 3600000 });
+  await db.write(WxKayit.belgeYolu('0699051'), ORNEK_BELGE);
+  const st = await db.sync();
+  assert.equal(st.state, 'ok', st.error);
+  assert.equal(st.auth, false);
+});
+
+test('programda ayrı anahtar girme, depo seçme ve yerel moda geçme yeri yok', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const oku = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+  const app = oku('codes/app.js');
+  const html = oku('index.html');
+  for (const yasak of ['name="token"', 'name="repo"', 'connectGitHub', 'useLocal', 'WxBoot.disconnect', 'data-local', 'data-connect', 'dbShowConnect', 'dbDisconnect', 'dbConnect', 'personal-access-tokens']) {
+    assert.ok(!app.includes(yasak), `app.js: ${yasak}`);
+    assert.ok(!html.includes(yasak), `index.html: ${yasak}`);
+  }
+  const { WxBoot } = bootAc({ docx: ORTAK });
+  for (const ad of ['connectGitHub', 'useLocal', 'disconnect', 'DEFAULT_REPO']) assert.equal(WxBoot[ad], undefined, ad);
+  // DOCX'te anahtar girilince ya da değişince program yeniden bağlanır
+  assert.ok(app.includes("addEventListener('storage'"));
+  assert.ok(app.includes('WxBoot.ORTAK_ANAHTAR'));
+});
+
 /* ─── Hız: az istek, dosyalar birlikte iner ─────────────── */
 
 /** Depoya giden istekler sırayla: "GET /branches/main" gibi; kimlikler # olur */

@@ -1,9 +1,9 @@
 /* BOMX hizmet çalışanı (PWA): program dosyaları cihazda saklanır, bağlantı yokken de açılır.
    Önce ağ: internet varken her dosya yeni sürümüyle gelir ve saklanır; ağ yoksa ya da geç kalırsa saklanan sürüm.
-   Veri (bomx-veri deposu, api.github.com) buradan geçmez: başka adresin isteğine dokunulmaz.
+   Veri (docx-veri deposu, api.github.com) buradan geçmez: başka adresin isteğine dokunulmaz.
    Aynı adreste (thevanerr.github.io) başka programlar da durur: önbellek adı "bomx-program-" ile başlar,
    eski sürüm silinirken yalnız bu adlar silinir. */
-const CACHE = 'bomx-program-v1';
+const CACHE = 'bomx-program-v2';
 const PREFIX = 'bomx-program-';
 const NETWORK_WAIT = 4000;
 
@@ -22,7 +22,6 @@ const FILES = [
   'codes/reports.js',
   'codes/ui/util.js',
   'codes/ui/grid.js',
-  'codes/ui/setup.js',
   'codes/ui/library.js',
   'codes/ui/home.js',
   'codes/ui/editor.js',

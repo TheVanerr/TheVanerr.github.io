@@ -132,7 +132,7 @@ test('hız sınırı ve geçersiz anahtar anlaşılır yazılır, kayıt cihazda
   const denied = await wrong.sync();
   assert.equal(denied.state, 'error');
   assert.equal(denied.auth, true, 'anahtar sorunu ayrıca işaretlenir');
-  assert.match(denied.error, /anahtarı geçersiz/);
+  assert.match(denied.error, /ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı/);
   hub.hooks.fail = (method) => (method === 'POST' ? { status: 403, json: { message: 'Resource not accessible by personal access token' }, headers: {} } : null);
   await db.write('b.json', text('2'));
   assert.match((await db.sync()).error, /yazma izni yok/);
@@ -153,7 +153,7 @@ test('anahtarın sahibi bulunur: depo adı yalnız "bomx-veri" yazılabilir', as
   const hub = createFakeGitHub({ owner: 'TheVanerr', name: 'bomx-veri' });
   const me = await BomxGitHub.whoAmI(hub.token, hub.fetchFn);
   assert.equal(me.login, 'TheVanerr');
-  await assert.rejects(() => BomxGitHub.whoAmI('yanlis', hub.fetchFn), /anahtarı geçersiz/);
+  await assert.rejects(() => BomxGitHub.whoAmI('yanlis', hub.fetchFn), /ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı/);
 });
 
 /* ─── İki cihaz ─────────────────────────────────────────── */

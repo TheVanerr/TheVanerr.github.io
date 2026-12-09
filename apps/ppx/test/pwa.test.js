@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 
 const PpxKabuk = require('../pwa/ppx-kabuk.js');
@@ -86,52 +87,82 @@ function repoFiles() {
 }
 const programFiles = () => new Map([...repoFiles()].filter(([p]) => PpxKabuk.isProgramFile(p)));
 
+/** DOCX kabuğunun ortak anahtarı (kabuk/anahtar.js yazar): P&PX yalnız bunu kullanır */
+const docxKey = (token) => JSON.stringify({ token, kullanici: 'ben', bitis: 0, kayit: 0 });
+
+/** Site ben.github.io/P-PX/: veri deposu sitenin sahibinin ortak deposu (ben/docx-veri). key: false → DOCX'te ortak
+    anahtar girilmemiş; metin → o anahtar; yoksa veri deposunun geçerli anahtarı. */
 function setup(options) {
   const opts = options || {};
-  const data = createFakeGitHub(Object.assign({ owner: 'ben', name: 'veri' }, opts.data));
-  data.handle('PUT', '/repos/ben/veri/contents/README.md', { content: Buffer.from('# veri').toString('base64'), message: 'ilk' }, { Authorization: `Bearer ${data.token}` });
+  const data = createFakeGitHub(Object.assign({ owner: 'ben', name: 'docx-veri' }, opts.data));
+  data.handle('PUT', `/repos/${data.id}/contents/README.md`, { content: Buffer.from('# veri').toString('base64'), message: 'ilk' }, { Authorization: `Bearer ${data.token}` });
   const code = createFakeGitHub({ owner: 'ben', name: 'P-PX', isPrivate: false });
   code.publish('main', repoFiles());
   const fetchFn = (url, init) => (url.includes('/repos/ben/P-PX') ? code : data).fetchFn(url, init);
   const caches = fakeCaches();
-  const storage = fakeStorage(opts.storage);
+  const key = opts.key === false ? {} : { docx_github: docxKey(typeof opts.key === 'string' ? opts.key : data.token) };
+  const storage = fakeStorage(Object.assign(key, opts.storage));
   const indexedDB = fakeIndexedDb();
   const shell = PpxKabuk.createShell({ scope: SCOPE, program: opts.program || PROGRAM, caches, storage, fetchFn, indexedDB });
   const both = (fn) => { fn(data); fn(code); };
   return { data, code, both, caches, storage, indexedDB, shell };
 }
 
-const settingsOf = (storage) => JSON.parse(storage.getItem('ppx_ayarlar') || '{}');
 const programCaches = async (caches) => (await caches.keys()).filter((k) => k.startsWith('ppx-program-'));
 const serve = (caches, url, mode) => PpxKabuk.serveProgram(caches, SCOPE, { url, mode: mode || 'no-cors' });
 const fail = (status, message, headers) => () => ({ status, json: { message }, headers: headers || {} });
 
-/* ─── Ortak veri deposu (docx-veri) ─────────────────────── */
+/* ─── Yalnız DOCX'in ortak anahtarı ─────────────────────── */
 
-test('kabuk: eski ppx-veri ayarı ve ortak depo adı docx-veri/ppx klasörüne çevrilir; başka depo olduğu gibi kalır', () => {
-  const old = setup({ storage: { ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/ppx-veri', token: 'k' }) } });
-  assert.deepEqual(old.shell.settings(), { mode: 'github', repo: 'ben/docx-veri', klasor: 'ppx', token: 'k' });
-  const shared = setup({ storage: { ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/docx-veri', token: 'k' }) } });
-  assert.equal(shared.shell.settings().klasor, 'ppx', 'ortak depo klasörsüz açılmaz');
-  const other = setup({ storage: { ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/veri', token: 'k' }) } });
-  assert.deepEqual(other.shell.settings(), { mode: 'github', repo: 'ben/veri', token: 'k' });
-});
-
-test('kabuk: DOCX ortak anahtarı varken depo hiç girilmemişse sitenin sahibinin ortak deposu kullanılır; yerel mod korunur', () => {
-  const s = setup({ storage: { docx_github: JSON.stringify({ token: 'ortak' }) } });
-  assert.deepEqual(s.shell.settings(), { mode: 'github', repo: 'ben/docx-veri', klasor: 'ppx', token: 'ortak' });
-  assert.equal(s.shell.hasKey(), true);
-  const yerel = setup({ storage: { docx_github: JSON.stringify({ token: 'ortak' }), ppx_ayarlar: JSON.stringify({ mode: 'yerel' }) } });
-  assert.deepEqual(yerel.shell.settings(), { mode: 'yerel' });
-});
-
-test('kabuk: girişte eski depo ya da ortak depo yazılırsa ortak deponun ppx/ klasörüne bağlanılır', async () => {
-  for (const typed of ['ben/ppx-veri', 'ben/docx-veri']) {
-    const s = setup({ data: { name: 'docx-veri' } });
-    const res = await s.shell.login(typed, s.data.token);
-    assert.equal(res.state, 'ready', `${typed}: ${res.error}`);
-    assert.deepEqual(settingsOf(s.storage), { mode: 'github', repo: 'ben/docx-veri', token: s.data.token, klasor: 'ppx' }, typed);
+test('kabuk: yalnız DOCX ortak anahtarı kullanılır; eski kayıtlı ayar (yerel mod, kendi anahtarı, ppx-veri) yok sayılır', () => {
+  const olds = [
+    { mode: 'yerel' },
+    { mode: 'github', repo: 'ben/ppx-veri', token: 'kendi-anahtari' },
+    { mode: 'github', repo: 'baskasi/veri', token: 'kendi-anahtari' },
+    { repo: 'ben/docx-veri' }
+  ];
+  for (const old of olds) {
+    const s = setup({ key: 'ortak', storage: { ppx_ayarlar: JSON.stringify(old) } });
+    assert.deepEqual(s.shell.settings(), { mode: 'github', repo: 'ben/docx-veri', klasor: 'ppx', token: 'ortak' }, JSON.stringify(old));
+    assert.equal(s.shell.hasKey(), true);
   }
+  // Ortak anahtar yoksa eski kendi anahtarı da kullanılmaz
+  const none = setup({ key: false, storage: { ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/docx-veri', token: 'kendi-anahtari' }) } });
+  assert.deepEqual(none.shell.settings(), {});
+  assert.equal(none.shell.hasKey(), false);
+  // Bozuk ya da boş ortak anahtar yok sayılır
+  for (const raw of ['{bozuk', JSON.stringify({ token: '' }), JSON.stringify({ token: 42 }), 'null']) {
+    assert.equal(setup({ key: false, storage: { docx_github: raw } }).shell.hasKey(), false, raw);
+  }
+});
+
+test('kabuk: ortak anahtar yoksa ağa gidilmez, program inmez; giriş ekranı DOCX\'e yönlendirir (anahtar sormaz)', async () => {
+  const s = setup({ key: false, storage: { ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/docx-veri', token: 'kendi-anahtari' }) } });
+  const res = await s.shell.start();
+  assert.equal(res.state, 'login');
+  assert.equal(res.error, undefined);
+  assert.equal(s.data.stats.get + s.code.stats.get, 0);
+  assert.deepEqual(await programCaches(s.caches), []);
+  assert.equal(s.shell.login, undefined, 'giriş ekranında anahtar girilmez');
+
+  const shell = fs.readFileSync(path.join(ROOT, 'pwa/index.html'), 'utf8');
+  assert.doesNotMatch(shell, /<input|<form|id="token"|id="repo"|shell\.login/);
+  assert.match(shell, /P&amp;PX, DOCX'in ortak anahtarıyla açılır: bu cihazda DOCX'i açıp ana ekrandaki Veri bağlantısına anahtarı girin, sonra buraya dönün\./);
+  assert.match(shell, /<a class="button primary" id="docx" href="\/docx\/#ana"/);
+  // Sitede /docx/ (https://<sahip>.github.io/docx/), bilgisayardaki deneme sunucusunda sitenin kökü
+  assert.match(shell, /\$\('docx'\)\.href = new URL\(\/\\\.github\\\.io\$\/i\.test\(location\.hostname\) \? '\/docx\/#ana' : '\/#ana', location\.origin\)\.href;/);
+  assert.match(shell, /id="retryKey">Yeniden dene</);
+  // DOCX'te anahtar girilince (storage olayı) beklemeden devam edilir
+  assert.match(shell, /window\.addEventListener\('storage', \(e\) => \{\s*if \(e\.key !== null && e\.key !== PpxKabuk\.SHARED_KEY\) return;\s*if \(!\$\('login'\)\.hidden && shell\.hasKey\(\)\) retry\(\);/);
+  assert.equal(PpxKabuk.SHARED_KEY, 'docx_github');
+});
+
+test('kabuk: ortak anahtarla açılış: veri deposu sitenin sahibinin docx-veri deposu, ayar yazılmaz', async () => {
+  const s = setup({ storage: { ppx_ayarlar: JSON.stringify({ mode: 'yerel' }) } });
+  const res = await s.shell.start();
+  assert.equal(res.state, 'ready', res.error);
+  assert.ok(s.data.stats.get > 0, 'veri deposuna erişim denetlendi');
+  assert.equal(s.storage.getItem('docx_github'), docxKey(s.data.token));
 });
 
 /* ─── Kapı ──────────────────────────────────────────────── */
@@ -146,35 +177,40 @@ test('kabuk: cihazda program yokken app/ altında hiçbir şey sunulmaz, sayfa a
   assert.equal(await script.text(), '');
 });
 
-test('kabuk: geçersiz anahtar, erişimsiz ve herkese açık depo kabul edilmez; hiçbir şey saklanmaz, program inmez', async () => {
-  const { data, code, caches, storage, shell } = setup();
-  let res = await shell.login('ben/veri', 'yanlis');
+test('kabuk: geçersiz ortak anahtar, erişimsiz ve herkese açık depo kabul edilmez; program inmez, ortak anahtar silinmez', async () => {
+  const KEY_INVALID = /DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı/;
+  const wrong = setup({ key: 'yanlis' });
+  let res = await wrong.shell.start();
   assert.equal(res.state, 'login');
-  assert.match(res.error, /geçersiz/);
-  res = await shell.login('baskasi/depo', data.token);
-  assert.match(res.error, /bulunamadı/);
-  res = await shell.login('depo-adi-yok', data.token);
-  assert.match(res.error, /kullanici\/depo/);
-  // Herkese açık program deposu veri deposu yerine girilirse
-  res = await shell.login('ben/P-PX', data.token);
-  assert.match(res.error, /herkese açık/);
-  assert.deepEqual(await caches.keys(), []);
-  assert.deepEqual(settingsOf(storage), {});
-  assert.equal(code.stats.blobGets, 0);
+  assert.match(res.error, KEY_INVALID);
+  assert.deepEqual(await programCaches(wrong.caches), []);
+  assert.equal(wrong.code.stats.blobGets, 0);
+  assert.equal(wrong.storage.getItem('docx_github'), docxKey('yanlis'), 'ortak anahtar DOCX\'indir, burada silinmez');
+
+  // Anahtarın veri deposuna erişimi yok (başka depoya izinli) ya da okuma izni yok
+  for (const [status, message] of [[404, 'Not Found'], [403, 'Resource not accessible by personal access token']]) {
+    const s = setup();
+    s.data.hooks.fail = fail(status, message);
+    res = await s.shell.start();
+    assert.equal(res.state, 'login', String(status));
+    assert.match(res.error, KEY_INVALID, String(status));
+    assert.equal(s.code.stats.blobGets, 0);
+  }
 
   const open = setup({ data: { isPrivate: false } });
-  res = await open.shell.login('ben/veri', open.data.token);
+  res = await open.shell.start();
+  assert.equal(res.state, 'login');
   assert.match(res.error, /herkese açık/);
-  assert.deepEqual(settingsOf(open.storage), {});
+  assert.equal(open.code.stats.blobGets, 0);
 });
 
 test('kabuk: girişte program P-PX main\'den iner; sayfalar, betikler ve logolar doğru türle app/ altından sunulur', async () => {
-  const { data, code, caches, storage, shell } = setup();
+  const { data, code, caches, storage, shell } = setup({ key: ` ${createFakeGitHub().token} ` });
   const progress = [];
-  const res = await shell.login('https://github.com/ben/veri.git', ` ${data.token} `, (p) => progress.push(p));
+  const res = await shell.start((p) => progress.push(p));
   assert.equal(res.state, 'ready', res.error);
-  // Anahtar programla ortak yere yazılır; depo adı GitHub'daki yazımıyla
-  assert.deepEqual(settingsOf(storage), { mode: 'github', repo: 'ben/veri', token: data.token });
+  // Kabuk ayar yazmaz: program da ortak anahtarı DOCX'in kaydından okur
+  assert.equal(storage.getItem('ppx_ayarlar'), null);
   const files = programFiles();
   assert.equal(progress.at(-1).done, files.size);
   // Aynı içerik (iki programdaki yazı tipleri) bir kez iner
@@ -212,8 +248,8 @@ test('kabuk: girişte program P-PX main\'den iner; sayfalar, betikler ve logolar
 });
 
 test('kabuk: program deposundaki müşteri verisi, testler, araçlar, belgeler ve kabuk inmez', async () => {
-  const { data, caches, shell } = setup();
-  await shell.login('ben/veri', data.token);
+  const { caches, shell } = setup();
+  await shell.start();
   const all = [...repoFiles().keys()];
   const skipped = all.filter((p) => !PpxKabuk.isProgramFile(p));
   for (const p of ['P-IDX/ML/kayitlar/kodlar.json', 'P-IDX/ML/KODListesi.csv', 'test/ppx.test.js', 'pwa/index.html', 'README.md', 'package.json', 'P-IDX/tools/veri-surumu.js', 'P-IDX/P&ID/codes/engine/test/engine.test.js']) {
@@ -228,7 +264,7 @@ test('kabuk: program deposundaki müşteri verisi, testler, araçlar, belgeler v
 
 test('kabuk: program değişmediyse açılış iki küçük istektir; main\'e push edilince yalnız değişen dosya iner', async () => {
   const { data, code, caches, shell } = setup();
-  await shell.login('ben/veri', data.token);
+  await shell.start();
   const first = await shell.installed();
 
   const before = { data: data.stats.get, code: code.stats.get };
@@ -260,7 +296,7 @@ test('kabuk: program değişmediyse açılış iki küçük istektir; main\'e pu
 
 test('kabuk: yeni sürümde program deposuna dal, ağaç ve değişen dosyalar sorulur; commit ayrıca sorulmaz', async () => {
   const s = setup();
-  await s.shell.login('ben/veri', s.data.token);
+  await s.shell.start();
   const files = new Map(repoFiles());
   files.set('ortak/yeni.js', Buffer.from('// dal yanıtı yeter'));
   const sha = s.code.publish('main', files, 'Yeni sürüm\n\nayrıntı');
@@ -282,7 +318,7 @@ test('kabuk: yeni sürümde program deposuna dal, ağaç ve değişen dosyalar s
   assert.match(res.program.at, /^\d{4}-\d{2}-\d{2}T/);
 });
 
-test('kabuk: anahtar geçersizleşince ya da veri deposuna erişim kalkınca program cihazdan silinir, anahtar unutulur, depo adı kalır', async () => {
+test('kabuk: ortak anahtar geçersizleşince ya da veri deposuna erişim kalkınca program cihazdan silinir; ortak anahtar silinmez, DOCX\'te yenilenince yeniden açılır', async () => {
   const cases = [
     ['anahtar silindi', (s) => s.both((h) => { h.hooks.fail = fail(401, 'Bad credentials'); })],
     ['veri deposu anahtardan çıkarıldı', (s) => { s.data.hooks.fail = fail(404, 'Not Found'); }],
@@ -290,32 +326,34 @@ test('kabuk: anahtar geçersizleşince ya da veri deposuna erişim kalkınca pro
   ];
   for (const [label, revoke] of cases) {
     const s = setup();
-    await s.shell.login('ben/veri', s.data.token);
+    await s.shell.start();
     revoke(s);
     const res = await s.shell.start();
     assert.equal(res.state, 'login', label);
-    assert.ok(res.error, label);
+    assert.match(res.error, /DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı/, label);
     assert.deepEqual(await programCaches(s.caches), [], label);
     assert.equal(await s.shell.installed(), null, label);
-    assert.deepEqual(settingsOf(s.storage), { repo: 'ben/veri' }, label);
+    assert.equal(s.storage.getItem('docx_github'), docxKey(s.data.token), label);
     assert.equal((await serve(s.caches, `${SCOPE}app/index.html`, 'navigate')).status, 302, label);
-    // Anahtar olmadan açılış ağa gitmeden giriş ister
-    const gets = s.data.stats.get + s.code.stats.get;
-    assert.equal((await s.shell.start()).state, 'login', label);
-    assert.equal(s.data.stats.get + s.code.stats.get, gets, label);
+    // DOCX'te anahtar yenilenince (erişim geri geldi) giriş ekranı yeniden dener, program yeniden iner
+    s.both((h) => { h.hooks.fail = null; });
+    const again = await s.shell.start();
+    assert.equal(again.state, 'ready', label);
+    assert.equal((await serve(s.caches, `${SCOPE}app/index.html`, 'navigate')).status, 200, label);
   }
 });
 
 test('kabuk: program deposuna erişilemezse (özel yapıldı) cihazdaki program açılır, anahtar korunur', async () => {
   const { data, code, storage, shell } = setup();
-  await shell.login('ben/veri', data.token);
+  await shell.start();
   code.hooks.fail = fail(404, 'Not Found');
   const res = await shell.start();
   assert.equal(res.state, 'ready');
   assert.match(res.warning, /Program deposuna \(ben\/P-PX\) erişilemiyor/);
-  assert.equal(settingsOf(storage).token, data.token);
+  assert.equal(shell.settings().token, data.token);
+  assert.equal(storage.getItem('docx_github'), docxKey(data.token));
 
-  const fresh = setup({ storage: { ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/veri', token: 'anahtar' }) } });
+  const fresh = setup();
   fresh.code.hooks.fail = fail(404, 'Not Found');
   const first = await fresh.shell.start();
   assert.equal(first.state, 'error');
@@ -324,7 +362,7 @@ test('kabuk: program deposuna erişilemezse (özel yapıldı) cihazdaki program 
 
 test('kabuk: GitHub hız sınırı ve sunucu hatası programı silmez', async () => {
   const { data, caches, shell } = setup();
-  await shell.login('ben/veri', data.token);
+  await shell.start();
   data.hooks.fail = fail(403, 'API rate limit exceeded', { 'x-ratelimit-remaining': '0' });
   assert.equal((await shell.start()).state, 'ready');
   data.hooks.fail = fail(502, 'Bad gateway');
@@ -336,13 +374,13 @@ test('kabuk: GitHub hız sınırı ve sunucu hatası programı silmez', async ()
 
 test('kabuk: internet yokken cihazdaki program açılır; ilk açılışta internet gerekir', async () => {
   const s = setup();
-  await s.shell.login('ben/veri', s.data.token);
+  await s.shell.start();
   s.both((h) => { h.hooks.network = true; });
   let res = await s.shell.start();
   assert.equal(res.state, 'ready');
   assert.match(res.warning, /İnternet/);
 
-  const fresh = setup({ storage: { ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/veri', token: 'anahtar' }) } });
+  const fresh = setup();
   fresh.both((h) => { h.hooks.network = true; });
   res = await fresh.shell.start();
   assert.equal(res.state, 'error');
@@ -350,8 +388,8 @@ test('kabuk: internet yokken cihazdaki program açılır; ilk açılışta inter
 });
 
 test('kabuk: bozuk ya da yarım indirme kullanılmaz, eski program yerinde kalır', async () => {
-  const { data, code, caches, shell } = setup();
-  await shell.login('ben/veri', data.token);
+  const { code, caches, shell } = setup();
+  await shell.start();
   const files = new Map(repoFiles());
   files.set('index.html', Buffer.from('<!DOCTYPE html><p>YENI-SURUM</p>'));
   code.publish('main', files);
@@ -370,11 +408,13 @@ test('kabuk: bozuk ya da yarım indirme kullanılmaz, eski program yerinde kalı
   assert.match(await (await serve(caches, `${SCOPE}app/index.html`, 'navigate')).text(), /YENI-SURUM/);
 });
 
-test('kabuk: çıkış programı, anahtarı, programların tarayıcıya yazdıklarını ve veri kopyasını siler', async () => {
-  const { data, caches, storage, indexedDB, shell } = setup({ storage: { pidx_pano: '[]', pidx_dock: '{}', baska_site: 'kalir' } });
-  await shell.login('ben/veri', data.token);
+test('kabuk: çıkış programı, programların tarayıcıya yazdıklarını ve veri kopyasını siler; DOCX\'in ortak anahtarı kalır', async () => {
+  const old = JSON.stringify({ mode: 'github', repo: 'ben/ppx-veri', token: 'kendi-anahtari' });
+  const { data, caches, storage, indexedDB, shell } = setup({ storage: { pidx_pano: '[]', pidx_dock: '{}', baska_site: 'kalir', ppx_ayarlar: old } });
+  await shell.start();
   await shell.logout();
-  assert.deepEqual(settingsOf(storage), { repo: 'ben/veri' });
+  assert.equal(storage.getItem('docx_github'), docxKey(data.token), 'ortak anahtar DOCX\'indir, çıkışta silinmez');
+  assert.equal(storage.getItem('ppx_ayarlar'), null, 'eski kendi anahtarı silinir');
   assert.equal(storage.getItem('pidx_pano'), null);
   assert.equal(storage.getItem('pidx_dock'), null);
   assert.equal(storage.getItem('baska_site'), 'kalir');
@@ -401,7 +441,7 @@ test('kabuk: programın deposu GitHub Pages adresinden anlaşılır, sayfada yaz
 test('kabuk: program sitenin deposundaki klasörden iner; eski kaynaktan kurulmuş cihaz geçer, depoya başka şey gelince inmez, klasör değişince yalnız değişen iner', async () => {
   const s = setup();
   // Eski kaynaktan (ayrı P-PX deposu) kurulmuş cihaz
-  await s.shell.login('ben/veri', s.data.token);
+  await s.shell.start();
   const site = createFakeGitHub({ owner: 'ben', name: 'ben.github.io', isPrivate: false });
   const inFolder = (files, extra) => new Map([...[...files].map(([p, b]) => [`apps/ppx/${p}`, b]),
     ...Object.entries(extra || {}).map(([p, t]) => [p, Buffer.from(t)])]);
@@ -460,7 +500,7 @@ test('kabuk: program sitenin deposundaki klasörden iner; eski kaynaktan kurulmu
 
 test('kabuk: kaynak kaydı değişip commit aynı kalırsa da dosyalar yeniden inmez, eski önbellek okunmadan silinmez', async () => {
   const s = setup();
-  await s.shell.login('ben/veri', s.data.token);
+  await s.shell.start();
   const before = await s.shell.installed();
   // Cihazdaki kayıt başka kaynak yazıyor, sürüm (commit) bugünküyle aynı
   const durum = await s.caches.open('ppx-kabuk-durum');
@@ -666,7 +706,7 @@ test('hız: yeni cihazda ilk eşitleme dosyaları birlikte indirir, içerik ayne
 
 test('kabuk: iki sekme aynı anda açılınca yeni sürümü yalnız biri indirir; uygulama programın deposunu cihazdaki kayıttan bilir', async () => {
   const s = setup();
-  await s.shell.login('ben/veri', s.data.token);
+  await s.shell.start();
   const files = new Map(repoFiles());
   files.set('ortak/yeni.js', Buffer.from('// iki sekme'));
   s.code.publish('main', files);
@@ -725,7 +765,7 @@ async function dropSource(caches) {
 
 test('eski giriş ekranıyla kurulmuş cihaz: uygulama içi denetim depoyu site adresinden bulur, yeni sürümü indirir, kaydı tamamlar', async () => {
   const s = setup();
-  await s.shell.login('ben/veri', s.data.token);
+  await s.shell.start();
   await dropSource(s.caches);
   const files = new Map(repoFiles());
   files.set('ortak/yeni.js', Buffer.from('// eski kayıtlı cihaza da gelir'));
@@ -741,7 +781,7 @@ test('eski giriş ekranıyla kurulmuş cihaz: uygulama içi denetim depoyu site 
 
 test('eski kayıtlı cihazda değişiklik yoksa da kayıt tamamlanır; giriş ekranı o cihazı bir kez tam denetimden geçirir', async () => {
   const s = setup();
-  await s.shell.login('ben/veri', s.data.token);
+  await s.shell.start();
   await dropSource(s.caches);
   const app = PpxKabuk.createShell({ scope: SCOPE, caches: s.caches, storage: s.storage, fetchFn: (u, i) => (u.includes('/repos/ben/P-PX') ? s.code : s.data).fetchFn(u, i) });
   const res = await app.start();
@@ -759,7 +799,7 @@ test('doğrudan bağlantı (DOCX Makine sayfası): giriş ekranı yalnız ac ve 
   assert.equal((shell.match(/location\.replace\(shell\.appUrl \+ ileri\)/g) || []).length, 2);
   const boot = fs.readFileSync(path.join(ROOT, 'ortak/ppx-boot.js'), 'utf8');
   assert.match(boot, /const q = new URLSearchParams\(location\.hash\.slice\(1\)\);\s*const hedef = \{ pid: pidUrl, pnomatik: pnxUrl \}\[q\.get\('ac'\)\]/);
-  assert.match(boot, /if \(active && !locked\) \{/);
+  assert.match(boot, /if \(!locked\) \{\s*const yalin/);
   assert.match(boot, /window\.addEventListener\('hashchange', dogrudan\);/);
   for (const p of ['P-IDX/P&ID/codes/engine/app.js', 'PNOMATIKX/PNOMATIK/codes/engine/app.js']) {
     const app = fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -779,4 +819,190 @@ test('güncelleme zinciri tarayıcı önbelleğine takılmaz; ana ekran sürüm�
   assert.match(launcher, /id="checkUpdate"/);
   assert.match(launcher, /Program sürümü: \$\{info\.sha\.slice\(0, 7\)\}/);
   assert.match(launcher, /Program güncellemesi denetlenemedi: /);
+});
+
+/* ─── Açılış (ortak/ppx-boot.js): yalnız DOCX'in ortak anahtarı ── */
+
+const BOOT_SOURCE = fs.readFileSync(path.join(ROOT, 'ortak/ppx-boot.js'), 'utf8');
+
+/** ppx-boot.js sayfadaki gibi çalıştırılır (tarayıcı parçaları sahte). Ağ yalnız verilen sahte depoya gider.
+    url: sayfanın adresi (varsayılan: bilgisayarda dosyadan açılan ana ekran); pwa: hizmet çalışanı sayfayı sunuyor */
+function bootPage(options) {
+  const o = options || {};
+  const url = o.url || 'file:///C:/DolfinX/docx/apps/ppx/index.html';
+  const page = new URL(url);
+  const events = {};
+  const domReady = [];
+  const out = { replaced: [], reloads: 0, remotes: [] };
+  const element = () => ({ style: {}, setAttribute() {}, appendChild() {}, addEventListener() {}, remove() {} });
+  const document = {
+    currentScript: { src: new URL('ortak/ppx-boot.js', new URL('.', url)).href },
+    documentElement: { style: {} },
+    body: null,
+    head: element(),
+    createElement: element,
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (type, fn) => { if (type === 'DOMContentLoaded') domReady.push(fn); },
+    visibilityState: 'visible'
+  };
+  const location = {
+    href: page.href, protocol: page.protocol, hostname: page.hostname, pathname: page.pathname, hash: page.hash, origin: page.origin,
+    replace: (u) => out.replaced.push(u),
+    reload: () => { out.reloads += 1; }
+  };
+  const fetchFn = o.hub ? o.hub.fetchFn : () => Promise.reject(new Error('Bu denemede ağ yok'));
+  const local = o.local || PpxDb.memoryLocal();
+  const win = {
+    PPX_LAUNCHER: o.launcher !== false,
+    document,
+    location,
+    localStorage: o.storage || fakeStorage(),
+    sessionStorage: fakeStorage(),
+    navigator: o.pwa ? { serviceWorker: { controller: {} } } : {},
+    URL,
+    URLSearchParams,
+    console,
+    setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 10)),
+    setInterval: () => 0,
+    addEventListener: (type, fn) => { (events[type] = events[type] || []).push(fn); },
+    PpxDb: Object.assign({}, PpxDb, { indexedDbLocal: () => local }),
+    PpxFs,
+    PpxGitHub: {
+      createRemote: (opts) => {
+        out.remotes.push(opts);
+        return PpxGitHub.createRemote(Object.assign({}, opts, { fetchFn }));
+      }
+    }
+  };
+  win.window = win;
+  vm.runInNewContext(BOOT_SOURCE, win);
+  return Object.assign(out, {
+    win,
+    boot: win.PpxBoot,
+    storage: win.localStorage,
+    local,
+    /** Sayfa yüklendi: durum yazısı, gezinme ve ortak anahtar dinleyicisi kurulur */
+    loaded() {
+      document.body = element();
+      for (const fn of domReady.splice(0)) fn();
+    },
+    /** Başka sekmede (DOCX ana ekranı) localStorage değişti */
+    storageEvent(key) {
+      for (const fn of events.storage || []) fn({ key });
+    }
+  });
+}
+
+test('açılış: ortak anahtar varken eski ayar (yerel mod, kendi anahtarı, ppx-veri) yok sayılır; docx-veri ppx/ ortak anahtarla', async () => {
+  const olds = [
+    { mode: 'yerel' },
+    { mode: 'github', repo: 'ben/ppx-veri', token: 'kendi-anahtari' },
+    { mode: 'github', repo: 'baskasi/veri', token: 'kendi-anahtari' }
+  ];
+  for (const old of olds) {
+    const storage = fakeStorage({ docx_github: docxKey('ortak'), ppx_ayarlar: JSON.stringify(old) });
+    const page = bootPage({ storage });
+    const s = page.boot.settings();
+    assert.equal(s.mode, 'github', JSON.stringify(old));
+    assert.match(s.repo, /^[^/]+\/docx-veri$/);
+    assert.equal(s.klasor, 'ppx');
+    assert.equal(s.token, 'ortak');
+    // Eski kendi bağlantı ayarı (içindeki kendi anahtarı) tarayıcıda bırakılmaz
+    assert.equal(storage.getItem('ppx_ayarlar'), null);
+    assert.equal(storage.getItem('docx_github'), docxKey('ortak'));
+    assert.equal(page.win.__PPX, page.boot, 'programlar ortak veritabanıyla açılır');
+  }
+  // Depo bağlantısı ortak anahtarla, docx-veri'nin ppx/ klasörüne
+  const hub = createFakeGitHub({ owner: 'ornek', name: 'yok' });
+  const page = bootPage({ storage: fakeStorage({ docx_github: docxKey('ortak'), ppx_ayarlar: JSON.stringify({ mode: 'yerel' }) }), hub });
+  await page.boot.ready();
+  assert.equal(page.remotes.length, 1);
+  assert.equal(page.remotes[0].token, 'ortak');
+  assert.equal(page.remotes[0].klasor, 'ppx');
+  assert.match(page.remotes[0].repo, /\/docx-veri$/);
+  assert.equal(page.boot.db().status().mode, 'cloud');
+});
+
+test('açılış: ortak anahtar yoksa ana ekran bu tarayıcının veritabanıyla açılır; kayıtlar bekler, anahtar girilince docx-veri/ppx klasörüne gider', async () => {
+  const local = PpxDb.memoryLocal();
+  const storage = fakeStorage({ ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/ppx-veri', token: 'kendi-anahtari' }) });
+  const offline = bootPage({ storage, local });
+  // Sayfanın nesnesi başka bağlamdan: alanlar karşılaştırılır
+  assert.deepEqual(JSON.parse(JSON.stringify(offline.boot.settings())), { mode: 'yerel' });
+  assert.equal(offline.boot.locked, false);
+  assert.equal(offline.win.__PPX, offline.boot, 'program sayfaları da aynı veritabanını kullanır, klasör sorulmaz');
+  const root = await offline.boot.ready();
+  assert.ok(root, 'ana ekran açılır');
+  assert.deepEqual(offline.remotes, [], 'eski kendi anahtarıyla bağlanılmaz');
+  assert.equal(offline.boot.db().status().mode, 'local');
+  assert.deepEqual(offline.replaced, []);
+  await offline.boot.db().write('P&ID/projects/A/proje.json', text('{"ad":"A"}'));
+  assert.deepEqual((await offline.boot.db().listPaths()).map((r) => [r.path, r.dirty]), [['P&ID/projects/A/proje.json', true]]);
+  // Uyarı ve DOCX ana ekranının adresi (depoda apps/ppx'in iki üstü; sitede /docx/)
+  assert.equal(offline.boot.MESAJ.anahtarYok, 'Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin; o zamana kadar kayıtlar yalnız bu tarayıcıda.');
+  assert.equal(offline.boot.docxHome, 'file:///C:/DolfinX/docx/index.html#ana');
+  assert.equal(bootPage({ url: 'http://localhost:8080/docx/apps/ppx/index.html' }).boot.docxHome, 'http://localhost:8080/docx/index.html#ana');
+
+  // DOCX'te ortak anahtar girildi: aynı veritabanındaki kayıtlar ortak deponun ppx/ klasörüne gönderilir
+  const probe = bootPage({ storage: fakeStorage({ docx_github: docxKey('x') }) }).boot.settings().repo.split('/');
+  const hub = createFakeGitHub({ owner: probe[0], name: probe[1], token: 'ortak' });
+  const online = bootPage({ storage: fakeStorage({ docx_github: docxKey('ortak') }), local, hub });
+  await online.boot.ready();
+  const s = await online.boot.db().sync();
+  assert.equal(s.state, 'ok', s.error);
+  assert.equal(s.pending, 0);
+  assert.equal(str(hub.files().get('ppx/P&ID/projects/A/proje.json')), '{"ad":"A"}');
+});
+
+test('açılış: ortak anahtar geçersizse (401/403/404) DOCX\'e yönlendiren uyarı; DOCX\'te anahtar değişince ana ekran yeniden bağlanır', () => {
+  const page = bootPage({ storage: fakeStorage() });
+  const { keyProblem, MESAJ } = page.boot;
+  for (const code of [401, 403, 404]) assert.equal(keyProblem({ state: 'error', code }), true, String(code));
+  assert.equal(keyProblem({ state: 'error', code: 0 }), false, 'hız sınırı ya da başka hata');
+  assert.equal(keyProblem({ state: 'offline', code: 0 }), false);
+  assert.equal(keyProblem(null), false);
+  assert.equal(MESAJ.anahtarGecersiz, "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı");
+
+  page.loaded();
+  page.storageEvent('baska_anahtar');
+  assert.equal(page.reloads, 0);
+  page.storage.setItem('docx_github', docxKey('yeni'));
+  page.storageEvent('docx_github');
+  assert.equal(page.reloads, 1, 'ana ekran yeni anahtarla yeniden bağlanır');
+});
+
+test('açılış: web uygulamasında ortak anahtarsız sayfa giriş ekranına döner; DOCX ana ekranı sitede /docx/', () => {
+  const url = 'https://ben.github.io/P-PX/app/index.html';
+  const none = bootPage({ url, pwa: true, storage: fakeStorage({ ppx_ayarlar: JSON.stringify({ mode: 'github', repo: 'ben/docx-veri', token: 'kendi-anahtari' }) }) });
+  assert.equal(none.boot.pwa, true);
+  assert.equal(none.boot.locked, true);
+  assert.deepEqual(none.replaced, ['https://ben.github.io/P-PX/']);
+  const withKey = bootPage({ url, pwa: true, storage: fakeStorage({ docx_github: docxKey('ortak') }) });
+  assert.equal(withKey.boot.locked, false);
+  assert.equal(withKey.boot.docxHome, 'https://ben.github.io/docx/#ana');
+  // Sitede program sayfası doğrudan açılmaz (DOCX'in iframe'i de sitede /P-PX/ adresini açar)
+  const exposed = bootPage({ url: 'https://ben.github.io/docx/apps/ppx/index.html', storage: fakeStorage({ docx_github: docxKey('ortak') }) });
+  assert.equal(exposed.boot.locked, true);
+  assert.deepEqual(exposed.replaced, ['https://ben.github.io/docx/apps/ppx/pwa/']);
+});
+
+test('ana ekran: kendi anahtarını ya da depoyu girme, yerel moda geçme düğmesi yok; uyarı DOCX ana ekranına götürür', () => {
+  const launcher = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.doesNotMatch(launcher, /<input type="(text|password)"|id="token"|id="repo"|id="localOnly"|id="showConnect"|id="connect"|connectGitHub|useLocal|PpxBoot\.disconnect/);
+  assert.match(launcher, /<div class="panel" id="veriBaglantisi" role="status" hidden>/);
+  assert.match(launcher, /<a id="docxHome" href="\.\.\/\.\.\/index\.html#ana" target="_top">/);
+  assert.match(launcher, /\$\('docxHome'\)\.href = PpxBoot\.docxHome;/);
+  assert.match(launcher, /PpxBoot\.keyProblem\(status\)/);
+  assert.match(launcher, /invalid \? PpxBoot\.MESAJ\.anahtarGecersiz : PpxBoot\.MESAJ\.anahtarYok/);
+  // Çıkış yalnız web uygulamasında
+  assert.match(launcher, /\$\('disconnect'\)\.hidden = !pwa;/);
+  assert.doesNotMatch(BOOT_SOURCE, /saveSettings|connectGitHub|useLocal|disconnect:|\/ppx-veri'/);
+  for (const dir of ['P-IDX', 'PNOMATIKX']) {
+    const files = execFileSync('git', ['ls-files', '-z', dir], { cwd: ROOT }).toString('utf8').split('\0').filter((p) => /\.(js|html)$/.test(p));
+    for (const p of files) {
+      assert.doesNotMatch(fs.readFileSync(path.join(ROOT, p), 'utf8'), /PpxBoot\.(connectGitHub|useLocal|disconnect)|ppx_ayarlar/, p);
+    }
+  }
 });

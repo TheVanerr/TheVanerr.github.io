@@ -1,7 +1,7 @@
 /* GitHub Pages yayını için site klasörünü hazırlar. .github/workflows/yayin.yml her gönderimde çalıştırır.
    Yalnız programın dosyaları kopyalanır ve sürüm damgası basılır:
    - index.html'deki <meta name="wx-surum"> yayın sürümünü (commit) taşır. Program yayında olduğunu buradan anlar:
-     anahtar ister, yerel mod ve depo seçimi yoktur. Dosyadan açılan kopyada damga boştur.
+     DOCX'teki ortak anahtar yoksa açılmaz, yerel mod yoktur. Dosyadan açılan kopyada damga boştur.
    - Her script ve stil adresine ?v=<içerik özeti> eklenir. Değişen dosyanın adresi değişir, tarayıcı eskisini
      önbellekten getirmez; değişmeyen dosya (ör. 1,9 MB yazı tipi) her yayında yeniden inmez.
    - sw.js'e sürüm ve çevrimdışı için saklanacak dosyaların listesi yazılır.

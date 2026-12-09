@@ -4,20 +4,22 @@ Dolfin endüstriyel parça yıkama makineleri için garanti belgesi ve CE uygunl
 
 ## Başlatma
 
-Program iki yoldan açılır, ikisi de aynı `docx-veri/warrantyx/` klasörüne bağlanır:
+Program iki yoldan açılır, ikisi de aynı `docx-veri/warrantyx/` klasörüne bağlanır. Anahtar yalnız DOCX ana ekranındaki **Veri bağlantısı**na girilen ortak GitHub anahtarıdır (bütün DOCX uygulamaları onu kullanır). WarrantyX ayrıca anahtar ya da depo sormaz; anahtar girilince, değişince ya da silinince açık program kendiliğinden yeniden bağlanır.
 
-- **Yayındaki adres:** <https://thevanerr.github.io/docx/#warrantyx> (DOCX içinde) (Chrome veya Edge). Kurulum gerekmez, her zaman son sürüm açılır. Uygulama olarak da yüklenebilir (aşağıda). Program yalnız `docx-veri` deposuna erişimi olan bir erişim anahtarıyla açılır (DOCX ana ekranındaki ortak anahtar varsa ayrıca sorulmaz). Anahtar bu bilgisayarda bir kez girilir. Yerel mod ve depo seçimi yoktur.
-- **Dosyadan:** `index.html` dosyasına çift tıklanır. Geliştirme ve internetsiz deneme içindir. Bu yolda yerel mod ve depo seçimi vardır.
+- **Yayındaki adres:** <https://thevanerr.github.io/docx/#warrantyx> (DOCX içinde) (Chrome veya Edge). Kurulum gerekmez, her zaman son sürüm açılır. Uygulama olarak da yüklenebilir (aşağıda). Ortak anahtar yoksa program açılmaz, "Veri bağlantısı yok" der ve DOCX ana ekranına yönlendirir. Yerel mod yoktur.
+- **Dosyadan ya da yerel sunucudan:** `index.html` açılır. Geliştirme ve internetsiz deneme içindir. Ortak anahtar yoksa yerel modda açılır ("Veri bağlantısı yok: … o zamana kadar kayıtlar yalnız bu tarayıcıda"); anahtar girilince bekleyen kayıtlar depoya gönderilir.
+
+Ortak anahtar geçersizse ya da süresi dolmuşsa program "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı" der; kayıtlar bu bilgisayarda bekler, anahtar yenilenince gönderilir. Eski sürümlerde programa ayrıca girilen anahtar ve yerel mod ayarı artık kullanılmaz, açılışta bu tarayıcıdan silinir.
 
 ### Uygulama olarak yükleme
 
-Yayındaki program bir web uygulamasıdır (PWA). Yüklenince masaüstünde ve başlat menüsünde kendi simgesiyle durur, adres çubuğu olmayan kendi penceresinde açılır. Bağlantıyı bilen herkes yükleyebilir. Belgeleri görmek için yine anahtar gerekir.
+Yayındaki program bir web uygulamasıdır (PWA). Yüklenince masaüstünde ve başlat menüsünde kendi simgesiyle durur, adres çubuğu olmayan kendi penceresinde açılır. Bağlantıyı bilen herkes yükleyebilir. Belgeleri görmek için yine DOCX'teki ortak anahtar gerekir.
 
 - **Chrome / Edge (Windows):** Ana ekrandaki **Uygulama olarak yükle** düğmesi ya da adres çubuğunun sağındaki yükle simgesi. Görev çubuğundaki simgeye sağ tıklayınca **Yeni Garanti Belgesi** kısayolu çıkar.
 - **Android (Chrome):** Menü (⋮) → **Uygulamayı yükle** ya da **Ana ekrana ekle**.
-- **iPhone / iPad (Safari):** Paylaş → **Ana Ekrana Ekle**. iPhone'da ana ekrandaki uygulamanın saklama alanı Safari'den ayrıdır, anahtar uygulamada bir kez daha girilir.
+- **iPhone / iPad (Safari):** Paylaş → **Ana Ekrana Ekle**. iPhone'da ana ekrandaki uygulamanın saklama alanı Safari'den ayrıdır; ortak anahtarı orada da DOCX ana ekranından bir kez girmek gerekebilir.
 
-Windows ve Android'de yüklenen uygulama tarayıcıyla aynı saklama alanını kullanır, anahtar yeniden sorulmaz. Arayüz bilgisayar ekranı için tasarlandı; telefonda açılır ama düzenleyici dar ekranda sıkışık durur.
+Windows ve Android'de yüklenen uygulama tarayıcıyla aynı saklama alanını kullanır, DOCX'teki ortak anahtarı doğrudan görür. Arayüz bilgisayar ekranı için tasarlandı; telefonda açılır ama düzenleyici dar ekranda sıkışık durur.
 
 ### Yayın ve güncelleme
 
@@ -36,21 +38,11 @@ Bir kez yapılacak ayar: depo **Settings → General → Change visibility → P
 
 ### Başka kullanıcıya anahtar verme
 
-Her kişiye ayrı anahtar oluşturun (adı örneğin `WarrantyX - Ahmet`). Her anahtar yalnız `docx-veri` deposuna, *Contents: Read and write* izniyle verilir. Biri ayrılınca GitHub → Settings → Personal access tokens altından yalnız onun anahtarı silinir, diğerleri çalışmaya devam eder. Ortak kullanılan bilgisayarda iş bitince Veritabanı sekmesinden **Bağlantıyı kaldır** denir.
+Her kişiye ayrı anahtar oluşturun (adı örneğin `DOCX - Ahmet`). Her anahtar yalnız `docx-veri` deposuna, *Contents: Read and write* izniyle verilir ve kişi onu DOCX ana ekranındaki **Veri bağlantısı**na girer; WarrantyX dahil bütün DOCX uygulamaları onu kullanır. Biri ayrılınca GitHub → Settings → Personal access tokens altından yalnız onun anahtarı silinir, diğerleri çalışmaya devam eder. Ortak kullanılan bilgisayarda iş bitince anahtar DOCX ana ekranındaki Veri bağlantısından kaldırılır.
 
-### İlk kurulum (dosyadan)
+Depo boşsa sorun değildir: program bağlanınca `warrantyx/README.md` yazar, ilk garanti belgesiyle birlikte `ayarlar.json` ve `belgeler/` klasörü oluşur.
 
-İlk açılışta ekrandaki üç adımı izleyin (yaklaşık 3 dakika):
-
-1. **Özel depo oluşturun.** Bağlantı adı (`docx-veri`) ve görünürlüğü (Private) hazır getirir. Depoyu boş bırakıp "Create repository" deyin.
-2. **Erişim anahtarı oluşturun.** "Repository access" altında *Only select repositories* seçip `docx-veri` deposunu işaretleyin. *Contents: Read and write* izni hazır gelir. "Generate token" deyin.
-3. **Anahtarı yapıştırıp Bağlan deyin.** Anahtar yalnız bu tarayıcıda saklanır.
-
-Depo boşsa sorun değildir: program bağlanınca `README.md` yazar, ilk garanti belgesiyle birlikte `ayarlar.json` ve `belgeler/` klasörü oluşur.
-
-GitHub'a bağlanmadan denemek için **Şimdilik yalnız bu bilgisayarda kullan** seçilir. Sonradan Veritabanı sekmesinden bağlanınca yapılanlar depoya gönderilir.
-
-Başka bir bilgisayarda yayındaki adresi açıp anahtarı girmek yeterlidir, belgeler kendiliğinden gelir. Program klasörünü kopyalamak gerekmez.
+Başka bir bilgisayarda DOCX'i açıp ana ekrandaki Veri bağlantısına anahtarı girmek yeterlidir, belgeler kendiliğinden gelir. Program klasörünü kopyalamak gerekmez.
 
 ## Kullanım
 
@@ -133,7 +125,7 @@ Seri No değişince dosya da yeni adla yazılır, eskisi silinir. Eski sürümle
 
 | Yol | İçerik |
 |---|---|
-| `index.html` | Program: ilk kurulum, garanti ve CE belgeleri, ayarlar, veritabanı, düzenleyici |
+| `index.html` | Program: "Veri bağlantısı yok" ekranı, garanti ve CE belgeleri, ayarlar, veritabanı, düzenleyici |
 | `codes/app.js` | Arayüz, kayıt, PDF akışı |
 | `codes/belge.js`, `codes/belge.css` | Belge motoru: kapak, antetli sayfalar, sayfalama, garanti belgesi |
 | `codes/ce.js`, `codes/ce.css` | CE belgesi: taranmış belgenin düzeni (ölçü tablosu), CE işareti (vektör), imza |
@@ -141,7 +133,7 @@ Seri No değişince dosya da yeni adla yazılır, eskisi silinir. Eski sürümle
 | `codes/kayit.js` | Belge ve ayar şeması, depo yolları, dosya adı |
 | `codes/pdf.js`, `codes/pdf-dom.js` | Vektörel PDF motoru (P&ID'den; JPEG görsel ve `object-fit: cover` eki, ileride fotoğraf için) |
 | `codes/tema.css` | Arayüz teması (koyu tema, Dolfin kırmızısı) |
-| `ortak/` | Veritabanı (`wx-db.js`), GitHub bağlantısı (`wx-github.js`), açılış ve bağlantı (`wx-boot.js`) |
+| `ortak/` | Veritabanı (`wx-db.js`), GitHub bağlantısı (`wx-github.js`), açılış ve DOCX'teki ortak anahtarla bağlantı (`wx-boot.js`) |
 | `assets/` | Dolfin logosu, yazı tipleri (OFL lisanslı: Carlito, Selawik, Caladea, Barlow) ve gömülü kopyaları; imza yoktur |
 | `tools/gomulu-uret.js` | `assets/gomulu-*.js` üreticisi |
 | `tools/imza-ayir.py` | İmza sayfasını tek tek saydam PNG imzalara ayırır (`imzalar/`, depoya gitmez) |
@@ -155,7 +147,7 @@ Seri No değişince dosya da yeni adla yazılır, eskisi silinir. Eski sürümle
 
 ## Sınırlar
 
-- **Erişim anahtarı** yalnız bu tarayıcıda saklanır. Dosyadan açılan programda bilgisayardaki başka bir yerel HTML dosyası da onu okuyabilir. Yayındaki programda anahtarı yalnız `thevanerr.github.io` altındaki sayfalar okuyabilir, yani sizin diğer yayındaki araçlarınız. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır. Süresi dolunca Veritabanı sekmesinden yenilenir.
+- **Erişim anahtarı** DOCX'in ortak anahtarıdır, yalnız bu tarayıcıda saklanır (`docx_github`). Dosyadan açılan programda bilgisayardaki başka bir yerel HTML dosyası da onu okuyabilir. Yayındaki programda anahtarı yalnız `thevanerr.github.io` altındaki sayfalar okuyabilir, yani sizin diğer yayındaki araçlarınız. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır. Süresi dolunca DOCX ana ekranındaki Veri bağlantısından yenilenir.
 - **Yayındaki kod açıktır:** Program dosyaları ve garanti şartlarının metni herkesçe görülebilir. Bu metin zaten her belgede basılıdır. Müşteri, makine ve belge bilgileri yalnız özel depodadır.
 - **Özel depo zorunlu:** Herkese açık depoya bağlanılmaz, çünkü müşteri verisi içerir.
 - **Yasal metin:** Türkçe metin ve onay sayısı eski garanti belgesinden olduğu gibi alındı. Metin 4077 sayılı Kanun'a ve Sanayi ve Ticaret Bakanlığı'na atıf yapıyor; bu kanun 2014'te 6502 sayılı Tüketicinin Korunması Hakkında Kanun ile değişti. Güncellenmesi gerekiyorsa `codes/metin.js` içinde değiştirilir.
@@ -166,4 +158,4 @@ Seri No değişince dosya da yeni adla yazılır, eskisi silinir. Eski sürümle
 npm test
 ```
 
-Kayıt modeli, üç dilin metin yapısı, boş veri deposuna ilk yazma, ortak depoda (`docx-veri`) yalnız `warrantyx/` klasörünün okunup yazılması, iki bilgisayar arası eşitleme, PDF'e JPEG gömme, yayın sitesinin hazırlanması (içerik özetleri, her dosyanın sitede olması, `sw.js` dosya listesi) ve manifest simgeleri denenir. CE belgesi için: kayıt biçimi ve depo yolu, PDF dosya adı, TR, EN ve DE metninin yapısı ve satır sayıları (TR'de EN ile aynı), imza kuralı (2000 belgede art arda aynı imza yok, her imza kullanılır, "Başka imza" komşu belgelerinkini vermez), imza PNG'sinin iki bilgisayar arasında bozulmadan taşınması ve imzaların yayındaki siteye girmemesi.
+Kayıt modeli, üç dilin metin yapısı, bağlantının yalnız DOCX'teki ortak anahtardan çıkması (eski kendi anahtarı ve yerel mod ayarı yok sayılır; anahtar yoksa uyarı, geçersizse DOCX'e yönlendiren hata), boş veri deposuna ilk yazma, ortak depoda (`docx-veri`) yalnız `warrantyx/` klasörünün okunup yazılması, iki bilgisayar arası eşitleme, PDF'e JPEG gömme, yayın sitesinin hazırlanması (içerik özetleri, her dosyanın sitede olması, `sw.js` dosya listesi) ve manifest simgeleri denenir. CE belgesi için: kayıt biçimi ve depo yolu, PDF dosya adı, TR, EN ve DE metninin yapısı ve satır sayıları (TR'de EN ile aynı), imza kuralı (2000 belgede art arda aynı imza yok, her imza kullanılır, "Başka imza" komşu belgelerinkini vermez), imza PNG'sinin iki bilgisayar arasında bozulmadan taşınması ve imzaların yayındaki siteye girmemesi.

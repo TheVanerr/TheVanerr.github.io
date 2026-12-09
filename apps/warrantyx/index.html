@@ -22,7 +22,7 @@
 </head>
 <body>
 
-  <!-- ── İlk kurulum: veritabanı bağlantısı ── -->
+  <!-- ── Veri bağlantısı yok: yayında ortak anahtar (DOCX ana ekranı → Veri bağlantısı) girilmeden program açılmaz ── -->
   <section id="setup" class="setup hidden">
     <div class="setup-inner">
       <div class="setup-brand">
@@ -55,6 +55,7 @@
       <button type="button" class="home-tab" data-tab="ayarlar">Ayarlar</button>
       <button type="button" class="home-tab" data-tab="veritabani">Veritabanı</button>
     </nav>
+    <div id="baglantiUyari" class="baglanti-uyari" role="status" hidden></div>
 
     <div id="pageBelgeler" class="home-page">
       <div class="home-tools" id="docTools">
@@ -89,13 +90,10 @@
             <button type="button" class="btn" id="dbSync">Şimdi eşitle</button>
             <button type="button" class="btn" id="dbBackup">Yedek indir</button>
             <button type="button" class="btn" id="dbRestore">Yedekten yükle</button>
-            <button type="button" class="btn" id="dbShowConnect">GitHub deposuna bağla</button>
-            <button type="button" class="btn btn-danger" id="dbDisconnect" hidden>Bağlantıyı kaldır</button>
             <input type="file" id="dbRestoreFile" accept=".json,application/json" hidden>
           </div>
           <div class="result" id="dbResult" role="status"></div>
         </div>
-        <div class="card hidden" id="dbConnect"></div>
         <div class="card">
           <div class="card-head"><h2>Depodaki düzen</h2><span>Her kayıt GitHub geçmişinde durur</span></div>
           <pre class="repo-tree">docx-veri/warrantyx/         ortak veri deposunda WarrantyX'in klasörü

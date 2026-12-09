@@ -2164,10 +2164,6 @@ const LAYOUT_DICT = {
 "Connect to the GitHub repository in the Database tab",
 "Im Reiter Datenbank mit dem GitHub-Repository verbinden"
 ],
-"Anahtarı aşağıya yapıştırıp Bağlan deyin. Anahtar yalnız bu tarayıcıda saklanır, başka yere gönderilmez; yalnız bu depoya izinli olmalıdır.": [
-"Paste the token below and press Connect. The token is stored only in this browser and is never sent anywhere else; it should have access to this repository only.",
-"Token unten einfügen und auf Verbinden klicken. Der Token wird nur in diesem Browser gespeichert und nirgendwohin gesendet; er sollte nur Zugriff auf dieses Repository haben."
-],
 "Bu bilgisayara ya da telefona uygulama olarak yükler (PWA)": [
 "Installs as an app on this computer or phone (PWA)",
 "Als App auf diesem Computer oder Telefon installieren (PWA)"
@@ -2288,14 +2284,6 @@ const LAYOUT_DICT = {
 "Template not found",
 "Vorlage nicht gefunden"
 ],
-"Ayrıntılar / başka depo": [
-"Details / other repository",
-"Details / anderes Repository"
-],
-"Erişim anahtarı (yalnız bu tarayıcıda saklanır)": [
-"Access token (stored only in this browser)",
-"Zugriffstoken (nur in diesem Browser gespeichert)"
-],
 "Her değişiklik önce bu tarayıcıya (cihazda) yazılır; internet kesilse de kaybolmaz, bağlantı gelince gönderilir.": [
 "Every change is first written to this browser (on the device); it is not lost if the internet drops and is sent once the connection is back.",
 "Jede Änderung wird zuerst in diesem Browser (auf dem Gerät) gespeichert; sie geht bei Internetausfall nicht verloren und wird gesendet, sobald die Verbindung wieder steht."
@@ -2304,17 +2292,9 @@ const LAYOUT_DICT = {
 "Fetching projects from the repository… ({r})",
 "Projekte werden aus dem Repository geladen… ({r})"
 ],
-"Projeler GitHub'daki özel {r} deposunda durur. Bu deponun erişim anahtarını bir kez girin; anahtar yalnız bu tarayıcıda saklanır.": [
-"Projects are stored in the private GitHub repository {r}. Enter this repository's access token once; the token is stored only in this browser.",
-"Die Projekte liegen im privaten GitHub-Repository {r}. Geben Sie den Zugriffstoken dieses Repositorys einmal ein; er wird nur in diesem Browser gespeichert."
-],
 "STEP dosyaları: web sürümünde okunmaz; görünümler masaüstünde üretilip depodan hazır gelir.": [
 "STEP files: not read in the web version; the views are generated on the desktop and arrive ready from the repository.",
 "STEP-Dateien: werden in der Webversion nicht gelesen; die Ansichten werden am Desktop erzeugt und kommen fertig aus dem Repository."
-],
-"Veritabanına bağlanın": [
-"Connect to the database",
-"Mit der Datenbank verbinden"
 ],
 "Besleme sistemi": [
 "Supply system",
@@ -2335,5 +2315,33 @@ const LAYOUT_DICT = {
 "Tek fazlı beslemede kablo 3 damarlıdır (L + N + PE).": [
 "With a single-phase supply the cable has 3 cores (L + N + PE).",
 "Bei einphasiger Versorgung ist die Zuleitung 3-adrig (L + N + PE)."
+],
+"DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı": [
+"The shared key in DOCX is invalid or has expired: DOCX home screen → Data connection",
+"Der gemeinsame Schlüssel in DOCX ist ungültig oder abgelaufen: DOCX-Startseite → Datenverbindung"
+],
+"Veri bağlantısı yok: DOCX ana ekranındaki Veri bağlantısına GitHub anahtarını girin.": [
+"No data connection: enter the GitHub key under Data connection on the DOCX home screen.",
+"Keine Datenverbindung: Geben Sie den GitHub-Schlüssel unter Datenverbindung auf der DOCX-Startseite ein."
+],
+"Veri bağlantısı": [
+"Data connection",
+"Datenverbindung"
+],
+"Projeler ortak özel {r} deposunda durur; LayoutX ayrı anahtar istemez. Anahtar yokken projeler bu tarayıcıda kalır, anahtar girilince kendiliğinden eşitlenir.": [
+"Projects are stored in the shared private repository {r}; LayoutX needs no key of its own. Without the key, projects stay in this browser and are synchronised automatically once the key is entered.",
+"Die Projekte liegen im gemeinsamen privaten Repository {r}; LayoutX braucht keinen eigenen Schlüssel. Ohne Schlüssel bleiben die Projekte in diesem Browser und werden automatisch synchronisiert, sobald der Schlüssel eingegeben ist."
+],
+"DOCX ana ekranını aç": [
+"Open the DOCX home screen",
+"DOCX-Startseite öffnen"
+],
+"Erişim anahtarı (DOCX ana ekranındaki ortak anahtar; yalnız bu tarayıcıda saklanır)": [
+"Access token (the shared key from the DOCX home screen; stored only in this browser)",
+"Zugriffstoken (gemeinsamer Schlüssel der DOCX-Startseite; nur in diesem Browser gespeichert)"
+],
+"Anahtar: DOCX ana ekranındaki ortak anahtar (Veri bağlantısı); değiştirmek ya da yenilemek için oraya gidin.": [
+"Key: the shared key on the DOCX home screen (Data connection); go there to change or renew it.",
+"Schlüssel: der gemeinsame Schlüssel auf der DOCX-Startseite (Datenverbindung); dort ändern oder erneuern."
 ]
 };

@@ -175,33 +175,31 @@
     return test || yerelSunucu(s && s.api) || 'https://api.github.com';
   }
 
-  /** Kabuktaki ortak GitHub anahtarı (kabuk/anahtar.js yazar); varsa uygulamaların kendi anahtarının yerine geçer */
+  /** Kabuktaki ortak GitHub anahtarı (kabuk/anahtar.js yazar); bütün uygulamalar bunu kullanır */
   const ortakAnahtar = () => String(ayarOku('docx_github').token || '');
 
   function depoAyari(k, meta) {
     const ortak = ortakAnahtar();
+    // Uygulamaların kendi anahtarı yok: yalnız DOCX'in ortak anahtarı (yoksa depo okunmaz)
+    if (!ortak) return null;
     let repo = '';
     let token = '';
     let klasor = '';
     let s = null;
     if (k.ayar) {
       s = ayarOku(k.ayar);
-      if (s.mode === 'yerel' || (!ortak && s.mode !== 'github')) return null;
-      repo = s.repo || (ortak ? k.eskiDepo : '');
-      token = ortak || s.token || '';
+      // Uygulamanın eski ayarı (yerel mod, kendi anahtarı) yok sayılır: uygulama da ortak depoya bağlanır
+      repo = s.repo || k.eskiDepo;
+      token = ortak;
       klasor = s.klasor || '';
     } else if (k.metaAyar) {
       // Bağlantı uygulamanın kendi veritabanında (LAYOUTX); uygulama bu tarayıcıda hiç açılmadıysa ortak anahtarla
-      // eski depo adından gidilir (taşındıysa ortak depoya çevrilir). Bağlantı kaldırıldıysa (yerel) okunmaz.
-      if (meta && meta.yerel) return null;
+      // eski depo adından gidilir (taşındıysa ortak depoya çevrilir).
       if (meta && meta.repo) {
         repo = meta.repo;
-        token = ortak || meta.token || '';
         klasor = meta.klasor || '';
-      } else if (ortak) {
-        repo = k.eskiDepo;
-        token = ortak;
-      } else return null;
+      } else repo = k.eskiDepo;
+      token = ortak;
     } else return null;
     if (k.tasindi && (!repo || repo === k.eskiDepo)) {
       repo = ORTAK_DEPO;

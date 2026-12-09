@@ -117,6 +117,8 @@
       pending: 0,
       lastSync: null,
       error: '',
+      /** Son eşitlemede anahtar reddedildi (geçersiz, süresi dolmuş ya da erişimsiz) */
+      auth: false,
       changed: []
     };
     let timer = null;
@@ -398,11 +400,11 @@
         try {
           await lock(() => exchange(changed));
           const pending = (await local.all()).filter((r) => r.dirty).length;
-          emit({ state: 'ok', pending, lastSync: now(), error: '', changed });
+          emit({ state: 'ok', pending, lastSync: now(), error: '', auth: false, changed });
           if (pending) schedule();
         } catch (e) {
           await refreshPending();
-          emit({ state: e && e.offline ? 'offline' : 'error', error: (e && e.message) || 'Eşitleme hatası', changed });
+          emit({ state: e && e.offline ? 'offline' : 'error', error: (e && e.message) || 'Eşitleme hatası', auth: !!(e && e.auth), changed });
           schedule(Math.max(RETRY_MS, (e && e.retryAfterMs) || 0));
         }
         return Object.assign({}, status);
