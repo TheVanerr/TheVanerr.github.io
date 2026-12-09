@@ -21,14 +21,15 @@ const DXExport = (() => {
 
   /* PDF adı (DOCX ortak kuralı): "<proje klasörü> USER MANUAL.pdf" — dil, Rev, alt çizgi yok.
      Klasör adının sonundaki sıra eki (-01 … -09) atılır. Klasör adında 7 haneli seri yoksa (model şablonu,
-     deneme klasörü) ad [seri, müşteri, model] alanlarından kurulur (boş olan atlanır). Seçilen diller tek
+     deneme klasörü) ad [seri, firma kodu, model] alanlarından kurulur (boş olan atlanır; firma kodu
+     web/data-file.js > firmaKodu: en çok 6 harf, Türkçe harfsiz). Seçilen diller tek
      dosyada birleştiği için dil eki yoktur. Windows'ta yasak karakterler "-" olur, boşluklar korunur. */
   const PDF_DOC_NAME = 'USER MANUAL';
   const winName = (s) => String(s == null ? '' : s).replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/\s+/g, ' ').trim();
   function pdfBaseName(opts = {}) {
     const dir = DXBackend.guideDirName(opts.guideId).replace(/-0[1-9]$/, '');
     if (/(^|\D)\d{7}(\D|$)/.test(dir)) return winName(dir);
-    const parts = [opts.seri, opts.musteri, opts.model].map(winName).filter(Boolean);
+    const parts = [winName(opts.seri), DXDataFile.firmaKodu(opts.musteri), winName(opts.model)].filter(Boolean);
     return parts.length ? parts.join('-') : (winName(dir) || 'DocumentX');
   }
   function pdfFileName(opts = {}) {

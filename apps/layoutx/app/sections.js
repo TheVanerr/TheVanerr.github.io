@@ -77,7 +77,7 @@ const LayoutSections = (() => {
         ] },
         { k: 'heading', text: 'Belge' },
         { k: 'text', path: 'makine.proje', label: 'Proje adı (belge başlığı)' },
-        { k: 'text', path: 'makine.dosya_adi', label: 'Dosya adı (HTML / PDF)', help: '<seri no>-<MÜŞTERİ>-<MODEL>-Layout, boşluklar tire.', derive: 'dosya_adi' },
+        { k: 'text', path: 'makine.dosya_adi', label: 'Dosya adı (HTML / PDF)', help: '<seri no>-<FİRMA KODU>-<MODEL>-Layout, boşluklar tire.', derive: 'dosya_adi' },
         { k: 'text', path: 'makine.kaynak_step', label: 'Kaynak model (STEP)' },
         { k: 'heading', text: 'Revizyonlar' },
         {

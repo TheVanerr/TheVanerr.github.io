@@ -598,7 +598,9 @@ const BomxPanels = (() => {
 
   function projectInspector(p) {
     const totals = M.projectTotals(p);
-    const nameDiffers = M.projectId(p.seriNo, p.musteri, p.model) !== p.id;
+    // Ad seri no-firma kodu-model kuralıyla kurulur (müşteri alanı belgede olduğu gibi kalır)
+    const expectedId = M.projectId(p.seriNo, p.musteri, p.model);
+    const nameDiffers = expectedId !== p.id;
     const revs = p.revizyonlar.slice().reverse();
     return `
       <div class="insp-head"><div class="insp-icon">BOM</div><div><div class="insp-title">${esc(p.id)}</div><div class="insp-sub">Proje bilgileri · tabloda kalem seçince kalem bilgileri görünür</div></div></div>
@@ -608,7 +610,7 @@ const BomxPanels = (() => {
       </div>
       <div class="insp-section">Proje</div>
       <div class="field-row three">${field('ipSeri', 'Seri no', p.seriNo)}${field('ipMusteri', 'Müşteri', p.musteri)}${field('ipModel', 'Model', p.model)}</div>
-      ${nameDiffers ? `<div class="field-help warn">Proje adı bu bilgilerden farklı. <button type="button" class="btn btn-xs" id="ipRename">Proje adını güncelle</button></div>` : ''}
+      ${nameDiffers ? `<div class="field-help warn">Proje adı bu bilgilerden farklı${expectedId ? ` (olması gereken: ${esc(expectedId)})` : ''}. <button type="button" class="btn btn-xs" id="ipRename">Proje adını güncelle</button></div>` : ''}
       <div class="field"><label for="ipAciklamaSabit">Açıklama</label><input id="ipAciklamaSabit" class="field-input" value="${esc(M.docText('tr').descValue)}" disabled>
         <p class="field-help">Belgede sabit, dile göre çevrilir: EN ${esc(M.docText('en').descValue)} · DE ${esc(M.docText('de').descValue)}</p></div>
       <div class="field-row">${select('ipDurum', 'Durum', M.STATUSES.map((s) => [s.id, s.label]), p.durum)}${select('ipFirma', 'Belge anteti', M.BRAND_IDS.map((b) => [b, b]), p.firma)}</div>

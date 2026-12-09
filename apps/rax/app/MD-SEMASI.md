@@ -298,9 +298,9 @@ Rapora girmez; çalışma notları, veri kaynakları için.
 ## Klasörler ve dosya adları
 
 ```
-projects/<no>-<MÜŞTERİ>-<MODEL>/        models/<AİLE>/<MODEL>/              (şablon, tur: model)
+projects/<no>-<FİRMA>-<MODEL>/          models/<AİLE>/<MODEL>/              (şablon, tur: model)
   00-proje.md … 07-sonuc.md               00-model.md … 07-sonuc.md, foto/
-  foto/      genel, panel, detay          raporlar/<no>-<MÜŞTERİ>/          (birim, tur: birim)
+  foto/      genel, panel, detay          raporlar/<no>-<FİRMA>/            (birim, tur: birim)
   kurulum/   test kurulumu (Ek B)            rapor.md  (ölçümler, validasyon sonuçları)
   olcum/     ölçüm ekranları (Ek C)           olcum/ gurultu/ termal/ kurulum/ cikti/
                                               sablon/  (yayında dondurulan şablon kopyası)

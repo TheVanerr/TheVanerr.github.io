@@ -402,7 +402,8 @@ const DXBackend = (() => {
 
   async function createProject(name, modelRaw, langsRaw) {
     try {
-      const nameTrim = String(name || '').trim();
+      // "<seri>-<firma>-<model>" adında firma koda iner (web/data-file.js > projeAdiKodla; klasör, proje_adi ve DATA adı bundan)
+      const nameTrim = DXDataFile.projeAdiKodla(name);
       const model = String(modelRaw || '').toLowerCase().trim();
       if (!nameTrim) return { ok: false, error: 'Proje adi bos olamaz.' };
       if (!model) return { ok: false, error: 'Model secilmedi.' };

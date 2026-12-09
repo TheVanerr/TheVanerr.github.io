@@ -110,6 +110,15 @@
 
   const bosluk = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
+  /** Firma kodu (klasör ve PDF adlarındaki FİRMA): büyük harf, Türkçe harf İngilizce harfe, yalnız harf ve rakam,
+      en çok 6 karakter ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Uygulamaların yeni proje adları da bu kuralla. */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
   /** "<seri>-<FİRMA>-<MODEL>" → { firma, model }; biçim farklıysa boş */
   function adCoz(ad, sonEk) {
     const m = String(ad || '').match(/^\s*[0-9]{7}\s*-\s*([^-]+?)\s*-\s*(.+?)\s*$/);
@@ -297,7 +306,7 @@
       out.push({
         seri: m.seri,
         model: oyla(modeller),
-        firma: oyla(firmalar),
+        firma: oyla(firmalar.map(firmaKodu)), // eski yazımlar (ORNEKFIRMA, Ornekf) aynı koda düşer
         belgeler: m.belgeler,
         turler,
         bekleyen: m.belgeler.filter((b) => b.bekliyor).length,
@@ -361,6 +370,6 @@
 
   return {
     GRUPLAR, TURLER, TUR, KURALLAR, seriBul, adCoz, icerikCoz, eslestir, seriIcerikGerekir, icerikOkunur, birlestir, topla, sirala, ara, oyla,
-    dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan
+    dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan, firmaKodu, FIRMA_EN
   };
 });

@@ -72,3 +72,19 @@ test('bloktan önceki @ satırı yok sayılır', () => {
   assert.strictEqual(blocks.A.entries.length, 1);
   assert.strictEqual(blocks.A.entries[0].i18n, undefined);
 });
+
+test('firma kodu: büyük harf, Türkçe harf İngilizceye, yalnız harf ve rakam, en çok 6; proje adında kod', () => {
+  const { firmaKodu, projeAdiKodla } = require('../../web/data-file');
+  assert.strictEqual(firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.strictEqual(firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.strictEqual(firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.strictEqual(firmaKodu('çiğdem'), 'CIGDEM');
+  assert.strictEqual(firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.strictEqual(firmaKodu('ırmak'), 'IRMAK');
+  assert.strictEqual(firmaKodu('Âlîûs'), 'ALIUS');
+  assert.strictEqual(firmaKodu(''), '');
+  assert.strictEqual(projeAdiKodla('1234567-Örnek Firma-KNV 40'), '1234567-ORNEKF-KNV 40');
+  assert.strictEqual(projeAdiKodla('1234567-ORNEKF-KNV-40'), '1234567-ORNEKF-KNV-40', 'kodlu ad değişmez');
+  assert.strictEqual(projeAdiKodla(' kbn '), 'kbn', 'şablon / deneme adı olduğu gibi');
+  assert.strictEqual(projeAdiKodla('1234567-&&-KNV'), '1234567-&&-KNV', 'koddan bir şey kalmazsa olduğu gibi');
+});

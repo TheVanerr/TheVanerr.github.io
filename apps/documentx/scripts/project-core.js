@@ -14,6 +14,8 @@ const yaml = (() => {
 })();
 
 const MODEL_IDS = ['kbn', 'knv', 'lym', 'mst', 'pyt', 'rts', 'ult', 'vdl'];
+// Firma kodu kuralı uygulamayla aynı yerden (codes/web/data-file.js > projeAdiKodla, firmaKodu)
+const { projeAdiKodla } = require(path.join(ROOT, 'codes', 'web', 'data-file.js'));
 
 function slugify(name) {
   return String(name).trim().replace(/\s+/g, '-');
@@ -118,7 +120,8 @@ function copyTemplateTree(templateDir, destDir, dataName) {
  */
 function createProject(root, name, modelRaw, langsRaw) {
   root = root || ROOT;
-  const nameTrim = String(name || '').trim();
+  // "<seri>-<firma>-<model>" adında firma koda iner: "1234567-Örnek Firma-KNV 40" → "1234567-ORNEKF-KNV 40"
+  const nameTrim = projeAdiKodla(name);
   const model = String(modelRaw || '').toLowerCase().trim();
 
   if (!nameTrim) return { ok: false, error: 'Proje adi bos olamaz.' };

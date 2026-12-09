@@ -6,7 +6,8 @@
 //   <klasör>/kaynak/<dosya adı>.pdf  EPLAN'dan gelen Türkçe şema (Yeniden çevir bunu kullanır)
 //   <klasör>/<çıktı adı>.pdf         son kaydedilen çıktılar (kapaklı, çevrilmiş)
 //   <klasör>/surumler/<YYYY-AA-GG SS.DD.ss>/...  yerine yenisi gelen çıktılar ve kaynaklar (kaynak/ alt klasöründe); son SURUM_SAYISI kadarı kalır
-// Klasör adı "<seri>-<FİRMA>-<MODEL>" (dosya adından; sondaki ELECTRICAL SCHEMATIC, ELEKTRİK ŞEMASI, (FINAL) düşer).
+// Klasör adı "<seri>-<FİRMA KODU>-<MODEL>" (dosya adından; sondaki ELECTRICAL SCHEMATIC, ELEKTRİK ŞEMASI, (FINAL) düşer; yeni
+// klasörde firma koda iner: firmaKodu). Eski adlı klasörler olduğu gibi okunur ve seri ya da adla bulunur.
 // depo: projeler kökünde dosya deposu {list(önek), read, write, readJson, writeJson, remove}; ELECTRICX'te yerel-yetenek.js'in
 // "projeler" yeteneği, komut satırında aynı yetenek klasör üstünde.
 (function () {
@@ -43,6 +44,25 @@
     return bosluk(s).replace(/[. ]+$/, "") || "Adsız şema";
   }
 
+  /**
+   * Firma kodu: büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9, en çok 6 karakter
+   * ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Asıl tanım DOCX'te `kabuk/makine-cekirdek.js` > `firmaKodu`;
+   * bu yerel kopya onunla (ve KUTU / ETIKET'in kullandığı ortak/ex-aktar.js'teki kopyayla) aynı kalmalı.
+   */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
+  /** Yeni klasör adı: "<seri>-<firma>-<model>" biçimindeyse firma koda iner, değilse ad olduğu gibi kalır */
+  function kodla(ad) {
+    const m = String(ad || "").match(/^\s*([0-9]{7})\s*-\s*([^-]+?)\s*-\s*(.+?)\s*$/);
+    if (!m || !firmaKodu(m[2])) return ad;
+    return `${m[1]}-${firmaKodu(m[2])}-${bosluk(m[3])}`;
+  }
+
   /** "<seri>-<FİRMA>-<MODEL>" → {seri, firma, model}; biçim farklıysa yalnız seri (varsa) */
   function adCoz(klasor) {
     const m = String(klasor || "").match(/^\s*([0-9]{7})\s*-\s*([^-]+?)\s*-\s*(.+?)\s*$/);
@@ -52,18 +72,20 @@
 
   /**
    * Dosya adından proje klasörü. mevcut: [{klasor, seri}] (listele sonucu).
-   * Adda seri varsa ve o seride tek proje varsa o proje; yoksa sadeleştirilmiş ad.
+   * Adda seri varsa ve o seride tek proje varsa o proje (eski adlı da olsa); aynı seride birden çok proje varsa adı
+   * tutan (eski yazımı ya da firma kodlusu); yoksa sadeleştirilmiş ad, firması koda inmiş (kodla).
    */
   function klasorAdi(dosyaAdi, mevcut) {
     const s = sade(dosyaAdi);
+    const k = kodla(s);
     const seri = seriBul(s);
     if (seri) {
       const ayni = (mevcut || []).filter((p) => (p.seri || seriBul(p.klasor)) === seri);
       if (ayni.length === 1) return ayni[0].klasor;
-      const tam = ayni.find((p) => p.klasor === s);
+      const tam = ayni.find((p) => p.klasor === s) || ayni.find((p) => p.klasor === k);
       if (tam) return tam.klasor;
     }
-    return s;
+    return k;
   }
 
   /** Sürüm klasörünün adı: yerel saatle "YYYY-AA-GG SS.DD.ss" */
@@ -270,7 +292,7 @@
   const ayriMi = (p) => (p.ayar && p.ayar.ayri != null ? !!p.ayar.ayri : (p.ciktilar || []).length > 1);
 
   window.ProjeKayit = {
-    AZAMI, SURUM_SAYISI, sha256, sade, seriBul, adCoz, klasorAdi, damga, ayarYap,
+    AZAMI, SURUM_SAYISI, sha256, sade, seriBul, firmaKodu, kodla, adCoz, klasorAdi, damga, ayarYap,
     listele, oku, dosyalar, bul, kaynakKoy, ciktiKoy, sil, kaynakOku, dosyaOku: bytes, ayriMi,
   };
 })();

@@ -17,6 +17,28 @@
   const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
   const DATA_DIRS = [['KUTU', 'projeler'], ['KUTU', 'kaynaklar'], ['ETIKET', 'projeler'], ['SEMA', 'hafiza'], ['SEMA', 'ayarlar'], ['SEMA', 'projeler']];
 
+  /* ─── Makine proje adı: "<seri>-<FİRMA KODU>-<MODEL>" (KUTU ve ETIKET; SEMA'da proje-kayit.js'teki kopya) ─── */
+
+  /**
+   * Firma kodu: büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9, en çok 6 karakter
+   * ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Asıl tanım DOCX'te `kabuk/makine-cekirdek.js` > `firmaKodu`;
+   * bu yerel kopya onunla aynı kalmalı (sayfalar dosyadan açıldığı için kabuktan yüklenmez).
+   */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
+  /** "<seri>-<firma>-<model>" biçimindeki adın firmasını koda çevirir; başka biçimdeki ad olduğu gibi kalır.
+      Yeni yazılan adlar için; eski adlı kayıtlar okunurken çevrilmez. */
+  function makineAdiKodla(ad) {
+    const m = String(ad || '').match(/^\s*([0-9]{7})\s*-\s*([^-]+?)\s*-\s*(.+?)\s*$/);
+    if (!m || !firmaKodu(m[2])) return String(ad || '').trim();
+    return `${m[1]}-${firmaKodu(m[2])}-${m[3].replace(/\s+/g, ' ')}`;
+  }
+
   /** Depoda yalnız README varsa veri aktarılmamış sayılır */
   const hasProgramData = (records) => records.some((r) => /^(KUTU|ETIKET|SEMA)\//.test(r.path));
 
@@ -94,5 +116,5 @@
     return result;
   }
 
-  return { importFolder, findSources, hasProgramData, IMPORT_RULES, MAX_IMPORT_BYTES };
+  return { importFolder, findSources, hasProgramData, IMPORT_RULES, MAX_IMPORT_BYTES, firmaKodu, makineAdiKodla };
 });

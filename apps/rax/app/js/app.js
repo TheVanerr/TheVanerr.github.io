@@ -1567,23 +1567,38 @@
   }
 
   /* ─── Yeni proje / yeni makine raporu ───────────────────── */
-  const slug = (s) => String(s || '').trim().toLocaleUpperCase('tr').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').slice(0, 40);
+  // Yeni klasör adı RaUtil.klasorAdi: "<iş no>-<FİRMA KODU>-<MODEL>" (firma kodu: büyük harf, Türkçe harfsiz, en çok 6)
+  const { firmaKodu, klasorAdi } = root.RaUtil;
+  /** Firma kodu kutusu: yazarken koda iner, altında klasör adı görünür */
+  const firmaKutusu = (input, onizle) => {
+    const yaz = () => { const k = firmaKodu(input.value); if (input.value !== k) input.value = k; onizle(); };
+    input.addEventListener('input', yaz);
+    onizle();
+  };
   function newProjectDialog() {
     modal(`<h2>Yeni proje</h2><p>projects klasöründe md iskeleti ve fotoğraf klasörleri oluşturulur. Ölçümleri, fotoğrafları ve makine bilgilerini Claude'a verin; proje md dosyalarını o yazar.</p>
-      <div class="field-row"><div class="field"><label>Proje / iş no</label><input class="field-input" id="npNo" placeholder="0499051"></div><div class="field"><label>Müşteri (kısa)</label><input class="field-input" id="npCu" placeholder="ACME"></div></div>
+      <div class="field-row"><div class="field"><label>Proje / iş no</label><input class="field-input" id="npNo" placeholder="0499051"></div><div class="field"><label>Firma kodu</label><input class="field-input" id="npCu" placeholder="ORNEKF" autocomplete="off"></div></div>
       <div class="field"><label>Model</label><input class="field-input" id="npMo" placeholder="KBN 2B 1200"></div>
+      <div class="hint" id="npDir"></div>
       <div class="modal-actions"><button type="button" class="btn" data-x>Vazgeç</button><button type="button" class="btn btn-primary" id="npGo">Oluştur</button></div>`, (box, close) => {
       box.querySelector('[data-x]').onclick = close;
+      const onizle = () => {
+        const ad = klasorAdi(box.querySelector('#npNo').value, box.querySelector('#npCu').value, box.querySelector('#npMo').value);
+        box.querySelector('#npDir').innerHTML = `${ad ? `Klasör: <b>projects/${esc(ad)}</b> · ` : ''}Firma kodu en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF).`;
+      };
+      firmaKutusu(box.querySelector('#npCu'), onizle);
+      box.querySelector('#npNo').addEventListener('input', onizle);
+      box.querySelector('#npMo').addEventListener('input', onizle);
       box.querySelector('#npGo').onclick = async () => {
         const no = box.querySelector('#npNo').value.trim();
-        const cu = slug(box.querySelector('#npCu').value);
+        const cu = firmaKodu(box.querySelector('#npCu').value);
         const mo = box.querySelector('#npMo').value.trim();
         if (!no || !mo) { toast('Proje no ve model gerekli', true); return; }
-        const dir = `projects/${no}-${cu ? `${cu}-` : ''}${slug(mo)}`;
+        const dir = `projects/${klasorAdi(no, cu, mo)}`;
         try {
           if (await store.exists(`${dir}/00-proje.md`)) throw new Error('Bu klasörde proje zaten var');
           for (const sub of ['foto', 'kurulum', 'olcum', 'gurultu', 'termal', 'kaynak', 'cikti']) await store.mkdir(`${dir}/${sub}`);
-          await store.write(`${dir}/00-proje.md`, skeletonProject({ no, customer: box.querySelector('#npCu').value.trim(), model: mo }));
+          await store.write(`${dir}/00-proje.md`, skeletonProject({ no, customer: cu, model: mo }));
           close();
           await scan();
           renderHome();
@@ -1629,14 +1644,23 @@ hazirlayan: Fatih GÜRAL
     modal(`<h2>Yeni makine raporu — ${esc((model.meta || {}).model || model.name)}</h2>
       <p>Model şablonundan bu makine için rapor açılır. Sonra Ölçümler penceresinde LVD, gürültü ve termal ölçümleri girip fotoğrafları bırakın; rapor kurallarla otomatik oluşur.</p>
       <div class="field-row"><div class="field"><label>İş / seri no</label><input class="field-input" id="nuNo" placeholder="0499001"></div><div class="field"><label>Rapor tarihi</label><input class="field-input" id="nuDate" value="${todayStr()}"></div></div>
-      <div class="field"><label>Müşteri</label><input class="field-input" id="nuCu" placeholder="ACME GmbH"></div>
+      <div class="field"><label>Müşteri</label><input class="field-input" id="nuCu" placeholder="Örnek Firma GmbH"></div>
+      <div class="hint" id="nuDir"></div>
       <div class="modal-actions"><button type="button" class="btn" data-x>Vazgeç</button><button type="button" class="btn btn-primary" id="nuGo">Raporu aç</button></div>`, (box, close) => {
       box.querySelector('[data-x]').onclick = close;
+      // Klasör adında müşterinin firma kodu (raporda müşteri yazıldığı gibi kalır)
+      const onizle = () => {
+        const ad = klasorAdi(box.querySelector('#nuNo').value, box.querySelector('#nuCu').value);
+        box.querySelector('#nuDir').innerHTML = `${ad ? `Klasör: <b>raporlar/${esc(ad)}</b> · ` : ''}Klasör adında müşterinin firma kodu yazar: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF); raporda müşteri yazıldığı gibi kalır.`;
+      };
+      box.querySelector('#nuNo').addEventListener('input', onizle);
+      box.querySelector('#nuCu').addEventListener('input', onizle);
+      onizle();
       box.querySelector('#nuGo').onclick = async () => {
         const no = box.querySelector('#nuNo').value.trim();
         const cu = box.querySelector('#nuCu').value.trim();
         if (!no) { toast('İş no gerekli', true); return; }
-        const dir = `${model.path}/raporlar/${no}${cu ? `-${slug(cu)}` : ''}`;
+        const dir = `${model.path}/raporlar/${klasorAdi(no, cu)}`;
         try {
           if (await store.exists(`${dir}/rapor.md`)) throw new Error('Bu iş için rapor zaten var');
           for (const sub of ['olcum', 'gurultu', 'termal', 'kurulum', 'cikti']) await store.mkdir(`${dir}/${sub}`);

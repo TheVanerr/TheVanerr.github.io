@@ -53,7 +53,7 @@ test('proje açılır, kaydedilir, listelenir; aynı ad iki kez açılamaz', asy
   const { store } = fresh();
   const settings = M.normalizeSettings({ varsayilanBolumler: ['Elektrik', 'Mekanik'] });
   const p = await store.createProject({ seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B' }, settings);
-  assert.equal(p.id, '0699051-ÖRNEK-ULT M200 3B');
+  assert.equal(p.id, '0699051-ORNEK-ULT M200 3B');
   assert.deepEqual(p.bolumler.map((s) => s.ad), ['Elektrik', 'Mekanik']);
   assert.equal(p.rev, '00');
   assert.equal(p.revizyonlar[0].aciklama, 'İlk yayın');
@@ -120,18 +120,20 @@ test('kopyadan başlayan proje bölüm ve kalemleri yeni kimlikle alır', async 
 
 test('proje adı değişince revizyon dosyalarıyla birlikte taşınır', async () => {
   const { db, store } = fresh();
-  const p = await store.createProject({ seriNo: '0399067', musteri: 'BİRLİK', model: 'KBN 2B 1650' }, {});
+  const p = await store.createProject({ seriNo: '0399067', musteri: 'Örnek Firma', model: 'KBN 2B 1650' }, {});
   await store.saveRevision(p.id, p);
   const renamed = Object.assign(M.clone(p), { model: 'KBN 2B 1500' });
   const id = await store.renameProject(p.id, renamed);
-  assert.equal(id, '0399067-BİRLİK-KBN 2B 1500');
+  // Yeni ad firma kodunu yazar; müşteri alanı olduğu gibi kalır
+  assert.equal(id, '0399067-ORNEKF-KBN 2B 1500');
+  assert.equal((await store.readProject(id)).musteri, 'Örnek Firma');
   assert.deepEqual(await paths(db), [
-    'BOM/projeler/0399067-BİRLİK-KBN 2B 1500/proje.json',
-    'BOM/projeler/0399067-BİRLİK-KBN 2B 1500/revizyon/00.json'
+    'BOM/projeler/0399067-ORNEKF-KBN 2B 1500/proje.json',
+    'BOM/projeler/0399067-ORNEKF-KBN 2B 1500/revizyon/00.json'
   ]);
   assert.equal((await store.readProject(id)).model, 'KBN 2B 1500');
   const other = await store.createProject({ seriNo: '9', musteri: 'B', model: 'C' }, {});
-  await assert.rejects(() => store.renameProject(other.id, Object.assign(M.clone(other), { seriNo: '0399067', musteri: 'BİRLİK', model: 'KBN 2B 1500' })), /zaten var/);
+  await assert.rejects(() => store.renameProject(other.id, Object.assign(M.clone(other), { seriNo: '0399067', musteri: 'Örnek Firma', model: 'KBN 2B 1500' })), /zaten var/);
   assert.equal(await store.deleteProject(id), 2);
   assert.equal(await store.readProject(id), null);
 });

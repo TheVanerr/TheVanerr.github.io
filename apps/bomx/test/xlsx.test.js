@@ -9,7 +9,7 @@ const dec = new TextDecoder();
 
 function sampleProject() {
   return M.normalizeProject({
-    id: '0699051-ÖRNEK-ULT M200 3B', seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B', baslik: 'Yıkama & <Durulama>',
+    id: '0699051-ORNEK-ULT M200 3B', seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B', baslik: 'Yıkama & <Durulama>',
     rev: '01', notlar: 'Not satırı 1\nNot satırı 2',
     bolumler: [{ id: 's1', ad: 'Elektrik Panosu' }, { id: 's2', ad: 'Pnömatik' }],
     kalemler: [
@@ -40,7 +40,7 @@ test('malzeme listesi çalışma kitabı gerekli parçaları ve üç sayfayı i�
   assert.match(book, /_xlnm\.Print_Titles/);
   const sheet = dec.decode(files.get('xl/worksheets/sheet1.xml'));
   assert.match(sheet, /Yıkama &amp; &lt;Durulama&gt;/, 'özel karakterler kaçırılır');
-  assert.match(sheet, /0699051-ÖRNEK-ULT M200 3B · Endüstriyel Parça Yıkama Makinesi/, 'başlıkta sabit açıklama');
+  assert.match(sheet, /0699051-ORNEK-ULT M200 3B · Endüstriyel Parça Yıkama Makinesi/, 'başlıkta sabit açıklama');
   assert.match(dec.decode((await X.readZip(X.bomWorkbook(sampleProject(), { lang: 'en' }))).get('xl/worksheets/sheet1.xml')), /· Industrial Parts Washing Machine/, 'açıklama belgenin dilinde');
   for (const head of ['Fotoğraf', 'Stok Kodu', 'Tanım', 'Model Kodu', 'Adet', 'Açıklama']) assert.ok(sheet.includes(`>${head}<`), head);
   assert.match(sheet, /12,5 m/, 'adet dışı birim miktarın yanında yazar');

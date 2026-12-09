@@ -173,19 +173,19 @@ test('--koy: eksik terim kullanıcı hafızasına eklenince projeye uygulamanın
   assert.deepEqual(r3.ozet.proje.silinen.slice().sort(), [`SEMA/projeler/ornek-a/ornek-a ELECTRICAL SCHEMATIC DE.pdf`, `SEMA/projeler/ornek-a/ornek-a ELECTRICAL SCHEMATIC EN.pdf`].filter((y) => !r3.ozet.proje.yazilan.includes(y)));
 });
 
-test('--yine-de: eksik terim kaynak dilde kalır, projeye yazılır; --tek: bütün diller tek PDF; --proje: verilen klasör, dosya adı klasörden', async () => {
+test('--yine-de: eksik terim kaynak dilde kalır, projeye yazılır; --tek: bütün diller tek PDF; --proje: verilen klasör (yeni klasörde firma kodu), dosya adı klasörden', async () => {
   const veri = veriKlasoru('yine-de');
-  const r = await calistir(veri, PDF, '--tarih', TARIH, '--koy', '--yine-de', '--tek', '--ad', 'makine1', '--proje', '1234567-FIRMA-MAKINE 1');
+  const r = await calistir(veri, PDF, '--tarih', TARIH, '--koy', '--yine-de', '--tek', '--ad', 'makine1', '--proje', '1234567-Örnek Firma-MAKINE 1');
   assert.equal(r.kod, 0, r.hata);
   assert.equal(r.ozet.eksikler.length, 1);
-  assert.deepEqual(r.ozet.ciktilar.map((c) => [c.ad, c.sayfa]), [['1234567-FIRMA-MAKINE 1 ELECTRICAL SCHEMATIC.pdf', 10]]);
-  assert.equal(r.ozet.proje.klasor, '1234567-FIRMA-MAKINE 1');
+  assert.deepEqual(r.ozet.ciktilar.map((c) => [c.ad, c.sayfa]), [['1234567-ORNEKF-MAKINE 1 ELECTRICAL SCHEMATIC.pdf', 10]]);
+  assert.equal(r.ozet.proje.klasor, '1234567-ORNEKF-MAKINE 1');
   const k = json(veri, r.ozet.proje.kayit.yol);
-  assert.deepEqual([k.seri, k.firma, k.model], ['1234567', 'FIRMA', 'MAKINE 1']);
+  assert.deepEqual([k.seri, k.firma, k.model], ['1234567', 'ORNEKF', 'MAKINE 1']);
   assert.equal(k.ayar.ayri, false);
   assert.equal(k.ayar.ad, 'makine1');
   assert.equal(k.ciktilar.length, 1);
-  assert.ok(fs.existsSync(path.join(veri, 'electricx', 'SEMA', 'projeler', '1234567-FIRMA-MAKINE 1', '1234567-FIRMA-MAKINE 1 ELECTRICAL SCHEMATIC.pdf')));
+  assert.ok(fs.existsSync(path.join(veri, 'electricx', 'SEMA', 'projeler', '1234567-ORNEKF-MAKINE 1', '1234567-ORNEKF-MAKINE 1 ELECTRICAL SCHEMATIC.pdf')));
 });
 
 test('hatalı seçenekler: bilinmeyen dil, bozuk tarih, olmayan PDF çıkış kodu 1', async () => {

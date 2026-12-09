@@ -61,7 +61,7 @@ her dil kapağıyla TR → EN → DE sırasıyla **tek dosyada** arka arkaya gel
 - **Ana ekran:** `projects/` altındaki projeler kart olarak listelenir (seri no, model, müşteri; STEP, görünümler,
   pafta durumu, PDF sayısı ve eksik sayısı). Arama kutusu seri no / müşteri / model içinde arar.
 - **+ Yeni Proje:** kapak bilgileri (proje no, müşteri, model, tip, marka, hazırlayan, kontrol, onay, tarih, rev) girilir;
-  klasör `projects/<seri no>-<MÜŞTERİ>-<MODEL>` olarak açılır. Başlangıç verisi şablon ya da başka bir projenin kopyası
+  klasör `projects/<seri no>-<FİRMA KODU>-<MODEL>` olarak açılır (firma kodu: en çok 6 harf, Türkçe harfsiz). Başlangıç verisi şablon ya da başka bir projenin kopyası
   olabilir (kopyada metinler ve tablolar gelir, bağlantı noktaları yeni makinenin kutusuna oranlanır). STEP seçilirse
   boru hattı (STEP okuma, üçgenleme, VTK görünümler, geometri, önizleme) hemen başlar, günlük ekranda akar.
 - **Çalışma ekranı:** solda **Bölümler** (belgedeki sırayla; her satırda eksik / uyarı sayısı) ve **Dosyalar**; ortada

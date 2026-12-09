@@ -34,6 +34,7 @@ Kullanıcı «elektrik panosu malzeme listesi hazırla», «elektrik kutusu yap�
 
 ## PDF adları ve Toplu PDF
 
+- Makine proje klasörü (KUTU, SEMA, ETIKET'te makine adı) `<seri>-<FİRMA KODU>-<MODEL>`: firma kodu büyük harf, Türkçe harfsiz, yalnız A-Z 0-9, en çok 6 (ORNEKFIRMA → ORNEKF). Kopyalar `ortak/ex-aktar.js` > `firmaKodu` / `makineAdiKodla` (KUTU yeni proje, ETIKET Kaydet) ve `SEMA/uygulama/proje-kayit.js` > `firmaKodu` / `kodla` (yeni şema klasörü, `cevir.mjs --proje`); asıl tanım DOCX `kabuk/makine-cekirdek.js` > `firmaKodu`, `test/sema-proje.test.mjs` kopyaların aynılığını denetler. Eski adlı klasörler okunur ve bulunur, yeni adda kod yazılır.
 - PDF adı DOCX'in ortak biçiminde: `<proje klasörü> <BELGE ADI>.pdf` (`ELECTRICAL PANEL PARTS LIST`, `ELECTRICAL PANEL LABEL`, `ELECTRICAL SCHEMATIC`; dil ve rev eki yok; Şema'da yalnız dil başına ayrı dosyalarda sonda dil kodu). Adlar kökteki `kabuk/makine-cekirdek.js` > `TURLER` > `pdf` ile aynı kalmalı.
 - DOCX Toplu PDF kancası (`window.DocxPdf`, kök CLAUDE.md) üç programda: `KUTU/kutu.js` (paftayı yazdırma penceresi olmadan vektörel PDF'e çevirir: TR, EN, DE her biri bir sayfa; motor WarrantyX'inki, `apps/warrantyx/codes/pdf.js`, `pdf-dom.js`, `assets/fonts` çalışma anında yüklenir, yerleri ya da `PidPdfDom` arayüzü değişirse burayı da güncelle), `ETIKET/index.html` (bütün etiketler kendi dilleriyle) ve `SEMA/uygulama/arayuz/ana.js` (projenin kaynağı kayıtlı ayarıyla, kayıtlı diller tek PDF; kaynak yoksa kaydedilmiş çıktılar birleşir).
 

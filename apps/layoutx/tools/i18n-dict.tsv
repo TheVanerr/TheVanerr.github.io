@@ -26,7 +26,7 @@
 + Nokta	+ Point	+ Punkt
 + Nokta ekle	+ Add point	+ Punkt hinzufügen
 + Yeni Proje	+ New Project	+ Neues Projekt
-<seri no>-<MÜŞTERİ>-<MODEL>-Layout, boşluklar tire.	<serial no>-<CUSTOMER>-<MODEL>-Layout, spaces as hyphens.	<Serien-Nr.>-<KUNDE>-<MODELL>-Layout, Leerzeichen als Bindestrich.
+<seri no>-<FİRMA KODU>-<MODEL>-Layout, boşluklar tire.	<serial no>-<COMPANY CODE>-<MODEL>-Layout, spaces as hyphens.	<Serien-Nr.>-<FIRMENKÜRZEL>-<MODELL>-Layout, Leerzeichen als Bindestrich.
 ✓ Seçili kapak	✓ Selected cover	✓ Gewähltes Deckblatt
 3D izometrik görünüm ölçeksizdir ve STEP'ten otomatik üretilir.	The 3D isometric view is not to scale and is generated automatically from the STEP file.	Die 3D-Isometrie ist nicht maßstäblich und wird automatisch aus der STEP-Datei erzeugt.
 A3 yatay	A3 landscape	A3 quer
@@ -230,6 +230,7 @@ Kaynak model (STEP)	Source model (STEP)	Quellmodell (STEP)
 Kesit (mm²)	Cross-section (mm²)	Querschnitt (mm²)
 Kırmızı Bant	Red Band	Rotes Band
 Klasör	Folder	Ordner
+Klasör adında müşterinin firma kodu yazar: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF); belgede müşteri yazıldığı gibi kalır.	The folder name uses the customer's company code: at most 6 letters, no Turkish characters (ORNEKFIRMA → ORNEKF); the document keeps the customer name as entered.	Der Ordnername enthält das Firmenkürzel des Kunden: höchstens 6 Zeichen, ohne türkische Buchstaben (ORNEKFIRMA → ORNEKF); im Dokument bleibt der Kundenname wie eingegeben.
 Klasörü aç	Open folder	Ordner öffnen
 Kontrol	Checked	Geprüft
 Kontrol sistemi	Control system	Steuerung
@@ -257,6 +258,7 @@ Model	Model	Modell
 Model (STEP)	Model (STEP)	Modell (STEP)
 Model ve görünümler	Model and views	Modell und Ansichten
 müşteri	customer	Kunde
+Müşteriden firma kodu çıkmadı: harf ya da rakam gerekli	No company code could be derived from the customer: letters or digits required	Aus dem Kunden ergibt sich kein Firmenkürzel: Buchstaben oder Ziffern erforderlich
 Müşteri	Customer	Kunde
 Müşteri tahliye hattı	Customer drain line	Kundenseitige Ablaufleitung
 Müşteri tarafı koruma	Customer-side protection	Kundenseitige Absicherung

@@ -227,7 +227,8 @@ const BomxHome = (() => {
     const el = m.el;
     const updateId = () => {
       const id = M.projectId(el.querySelector('#npSeri').value, el.querySelector('#npMusteri').value, el.querySelector('#npModel').value);
-      el.querySelector('#npId').innerHTML = id ? `Proje adı: <b>${esc(id)}</b> · depoda <code>BOM/projeler/${esc(id)}/</code>` : 'Proje adı seri no-müşteri-model biçiminde olur (P&amp;PX ile aynı).';
+      el.querySelector('#npId').innerHTML = (id ? `Proje adı: <b>${esc(id)}</b> · depoda <code>BOM/projeler/${esc(id)}/</code>` : 'Proje adı seri no-firma kodu-model biçiminde olur (P&amp;PX ile aynı).')
+        + '<br>Firma kodu müşteriden çıkar: büyük harf, Türkçe harfsiz, en çok 6 harf (ORNEKFIRMA → ORNEKF); belgede müşteri yazıldığı gibi kalır.';
     };
     ['npSeri', 'npMusteri', 'npModel'].forEach((id) => el.querySelector(`#${id}`).addEventListener('input', updateId));
     el.querySelector('#npStart').addEventListener('change', () => {

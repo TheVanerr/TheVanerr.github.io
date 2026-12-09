@@ -24,7 +24,7 @@ Uygulama depodaki değişiklikleri 15 saniyede bir denetler (yalnız `rax/` klas
 
 1. **Model / proje seçin.** Üstteki kutuya yazın (`KBN`, `0399066`, `LYM` …) veya listeden seçin. Kartlara tıklayarak da açılır.
 2. **Raporu inceleyin.** Solda içindekiler, ortada A4 sayfalar, sağda özet (riskler, PL, ölçümler) ve **Kontrol** listesi. TR / EN / DE düğmeleri rapor dilini değiştirir.
-3. **PDF İndir.** Diller seçilir; PDF doğrudan İndirilenler'e iner ve belgenin `cikti/` klasörüne de kaydedilir. Yazdırma penceresi açılmaz, sayfalar vektördür, metin aranabilir. Dosya adı `<proje klasör adı> RISK ASSESSMENT REPORT.pdf` (LVD: `… LVD TEST REPORT.pdf`, klasörün `-01` eki atılır; makine raporunda `<iş>-<MÜŞTERİ>-<model>`); dil, rev ve doküman no adda yoktur.
+3. **PDF İndir.** Diller seçilir; PDF doğrudan İndirilenler'e iner ve belgenin `cikti/` klasörüne de kaydedilir. Yazdırma penceresi açılmaz, sayfalar vektördür, metin aranabilir. Dosya adı `<proje klasör adı> RISK ASSESSMENT REPORT.pdf` (LVD: `… LVD TEST REPORT.pdf`, klasörün `-01` eki atılır; makine raporunda `<iş>-<FİRMA KODU>-<model>`); dil, rev ve doküman no adda yoktur.
 4. **Kapak** düğmesiyle üç tasarımdan biri seçilir (Kırmızı Bant, Üst Bant, Köşe Blok).
 
 md dosyaları değiştiğinde açık rapor birkaç saniye içinde kendiliğinden yenilenir.
@@ -35,9 +35,9 @@ md dosyaları değiştiğinde açık rapor birkaç saniye içinde kendiliğinden
 
 | Klasör | İçerik | Kim yazar |
 |---|---|---|
-| `projects/<no>-<MÜŞTERİ>-<MODEL>/` | Projeye özel makinenin tam risk analizi (ör. 0399066) | Claude, verdiğiniz verilerle |
+| `projects/<no>-<FİRMA>-<MODEL>/` | Projeye özel makinenin tam risk analizi (ör. 0399066) | Claude, verdiğiniz verilerle |
 | `models/<AİLE>/<MODEL>/` | Standart modelin şablonu (ör. KBN 1B, LYM 1) | Claude, bir kez |
-| `models/<AİLE>/<MODEL>/raporlar/<no>-<MÜŞTERİ>/` | Standart modelden üretilen her makinenin raporu | Uygulama (Ölçümler penceresi) |
+| `models/<AİLE>/<MODEL>/raporlar/<no>-<FİRMA>/` | Standart modelden üretilen her makinenin raporu | Uygulama (Ölçümler penceresi) |
 
 **Projede:** Claude'a LVD ölçümlerini (R<sub>PE</sub>, yalıtım, gerilim dayanım), gürültü ve termal ölçümleri, fotoğrafları, elektrik şemasını ve makine bilgisini verin; md dosyalarını Claude yazar, rapor uygulamada hazır olur. Değişiklik için Claude'a söylemeniz yeterli.
 

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
@@ -52,6 +53,42 @@ test('klasör adı: uzantı ve belge türü eki düşer, seri tek projeyle eşle
   assert.equal(P.klasorAdi('1234567-FIRMA-MAKINE 1B.pdf', iki), '1234567-FIRMA-MAKINE 1B');
   assert.equal(P.klasorAdi('taslak 1234567.pdf', iki), 'taslak 1234567');
   assert.match(P.damga('2026-01-02T03:04:05Z'), /^2026-01-0[12] \d{2}\.04\.05$/);
+});
+
+test('firma kodu: yeni klasörde firma koda iner (büyük harf, Türkçe harfsiz, yalnız harf-rakam, en çok 6); eski adlar bulunur', async () => {
+  assert.equal(P.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.equal(P.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.equal(P.firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.equal(P.firmaKodu('çiğdem'), 'CIGDEM');
+  assert.equal(P.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.equal(P.firmaKodu('ırmak'), 'IRMAK');
+  assert.equal(P.firmaKodu(''), '');
+  assert.equal(P.kodla('1234567 - Örnek Firma GmbH - MAKINE  1'), '1234567-ORNEKF-MAKINE 1');
+  assert.equal(P.kodla('ornek-a'), 'ornek-a', 'başka biçimdeki ad olduğu gibi');
+  assert.equal(P.klasorAdi('1234567-Örnek Firma-MAKINE 1 ELECTRICAL SCHEMATIC.pdf', []), '1234567-ORNEKF-MAKINE 1');
+  // Eski adlı proje: seri tek projeyle eşleşir; aynı seride birden çok projede eski yazımı da kodlusu da bulunur
+  const eski = [{ klasor: '1234567-ORNEKFIRMA-MAKINE 1', seri: '1234567' }];
+  assert.equal(P.klasorAdi('1234567-ORNEKFIRMA-MAKINE 1.pdf', eski), '1234567-ORNEKFIRMA-MAKINE 1');
+  const iki = eski.concat([{ klasor: '1234567-ORNEKF-MAKINE 2', seri: '1234567' }]);
+  assert.equal(P.klasorAdi('1234567-ORNEKFIRMA-MAKINE 1.pdf', iki), '1234567-ORNEKFIRMA-MAKINE 1');
+  assert.equal(P.klasorAdi('1234567-ORNEKFIRMA-MAKINE 2.pdf', iki), '1234567-ORNEKF-MAKINE 2');
+  assert.equal(P.klasorAdi('1234567-ORNEKFIRMA-MAKINE 3.pdf', iki), '1234567-ORNEKF-MAKINE 3');
+  // Kaynak bırakılınca kurulan proje kodlu adla, kayıttaki firma da kod
+  const d = bellekDepo();
+  const r = await P.kaynakKoy({ depo: d, ad: '7654321-Örnek Firma GmbH-MAKINE 2 ELECTRICAL SCHEMATIC.pdf', bayt: bayt('%PDF k'), ayar: { ad: 'makine2', tarih: '2026-01-02', diller: ['EN'], tasarim: TAS } });
+  assert.equal(r.klasor, '7654321-ORNEKF-MAKINE 2');
+  assert.equal((await d.readJson('7654321-ORNEKF-MAKINE 2/proje.json')).firma, 'ORNEKF');
+});
+
+test('firma kodu: ortak/ex-aktar.js (KUTU, ETIKET) ile SEMA kopyası aynı', () => {
+  const A = createRequire(import.meta.url)('../ortak/ex-aktar.js');
+  for (const s of ['ORNEKFIRMA GmbH', 'ORNEKF.GMBH', 'Örnekçi', 'Öz Şahin', 'ırmak', 'Âlîûs', '', 'A1 B2']) assert.equal(A.firmaKodu(s), P.firmaKodu(s), s);
+  assert.equal(A.makineAdiKodla('1234567 - Örnek Firma GmbH - MAKINE  1'), '1234567-ORNEKF-MAKINE 1');
+  assert.equal(A.makineAdiKodla('1234567-ORNEKF-MAKINE 1'), '1234567-ORNEKF-MAKINE 1');
+  assert.equal(A.makineAdiKodla('Yeni proje'), 'Yeni proje');
+  assert.equal(A.makineAdiKodla('1234567-&&-MAKINE'), '1234567-&&-MAKINE', 'koddan bir şey kalmazsa ad olduğu gibi');
+  const kod = (src) => /const FIRMA_HARF[\s\S]*?\n {2}\}\n/.exec(src.replace(/\r\n/g, '\n'))[0].replace(/"/g, "'");
+  assert.equal(kod(fs.readFileSync(path.join(KOK, 'ortak', 'ex-aktar.js'), 'utf8')), kod(fs.readFileSync(path.join(KOK, 'SEMA', 'uygulama', 'proje-kayit.js'), 'utf8')));
 });
 
 test('kaynak: proje kurulur, aynı kaynak ve ayar yeniden yazılmaz, aynı içerik başka adla aynı projeye gider', async () => {

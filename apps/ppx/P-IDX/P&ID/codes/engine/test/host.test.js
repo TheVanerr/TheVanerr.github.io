@@ -154,6 +154,19 @@ test('ad: Windows sondaki nokta ve boşluğu kabul etmez', () => {
   assert.equal(Host.safeMachineFileName('kodlar'), 'kodlar_makine.json');
 });
 
+test('firma kodu: büyük harf, Türkçe harf İngilizceye, yalnız harf ve rakam, en çok 6 karakter', () => {
+  assert.equal(Host.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.equal(Host.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.equal(Host.firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.equal(Host.firmaKodu('çiğdem'), 'CIGDEM');
+  assert.equal(Host.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.equal(Host.firmaKodu('ırmak'), 'IRMAK');
+  assert.equal(Host.firmaKodu('Âlîûs'), 'ALIUS');
+  assert.equal(Host.firmaKodu(''), '');
+  assert.equal(Host.projectIdOf('1234567', 'Örnek Firma', 'MAKINE 1'), '1234567-ORNEKF-MAKINE 1');
+  assert.equal(Host.projectIdOf('1234567', '&&', 'MAKINE 1'), '', 'koddan bir şey kalmazsa ad yok');
+});
+
 test('PDF adı: proje klasörü + İngilizce belge adı; dil eki yok, alt çıktı eki sonda (DOCX ortak kuralı)', () => {
   const meta = { seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1' };
   assert.equal(Host.EXPORT_SUFFIX, 'P&ID DIAGRAM');
@@ -163,6 +176,7 @@ test('PDF adı: proje klasörü + İngilizce belge adı; dil eki yok, alt çıkt
   assert.equal(Host.pdfBaseName(null, meta), '1234567-FIRMA-MAKINE 1', 'proje yoksa (örnek) alanlardan');
   assert.equal(Host.pdfBaseName('makine1', meta), '1234567-FIRMA-MAKINE 1', 'klasör adında seri yoksa alanlardan');
   assert.equal(Host.pdfBaseName(null, { seriNo: '1234567', model: 'M' }), '1234567-M', 'boş alan atlanır');
+  assert.equal(Host.pdfBaseName(null, { seriNo: '1234567', musteri: 'Örnek Firma', model: 'M' }), '1234567-ORNEKF-M', 'alanlardan kurulan adda firma kodu');
   assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1'), '1234567-FIRMA-MAKINE 1 P&ID DIAGRAM.pdf');
   assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1', 'COVER'), '1234567-FIRMA-MAKINE 1 P&ID DIAGRAM COVER.pdf');
   assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1', 'DESCRIPTION'), '1234567-FIRMA-MAKINE 1 P&ID DIAGRAM DESCRIPTION.pdf');
@@ -273,12 +287,15 @@ test('kod silme: başka anlamı kalan kod makinede durur, son satır silinince �
 test('proje-makine eşleşmesi: bağlantı, seri no, aynı seri noda müşteri ve model', () => {
   const list = [
     machine({ id: 'a', seriNo: '111', firma: 'F', model: 'M' }),
-    machine({ id: 'x1', seriNo: 'XXX', firma: 'SKT', model: 'RTS' }),
-    machine({ id: 'x2', seriNo: 'XXX', firma: 'AMERİKA', model: 'KBN' })
+    machine({ id: 'x1', seriNo: 'XXX', firma: 'BASKAFIRMA', model: 'RTS' }),
+    machine({ id: 'x2', seriNo: 'XXX', firma: 'ÖRNEK FİRMA GmbH', model: 'KBN' })
   ];
   assert.equal(Host.findMachine(list, { makineId: 'x2', seriNo: '111' }).id, 'x2');
   assert.equal(Host.findMachine(list, { makineId: 'silinmiş', seriNo: '111' }).id, 'a');
-  assert.equal(Host.findMachine(list, { seriNo: 'xxx', musteri: 'amerika', model: 'kbn' }).id, 'x2');
+  assert.equal(Host.findMachine(list, { seriNo: 'xxx', musteri: 'örnek firma gmbh', model: 'kbn' }).id, 'x2');
+  // Firma kodla karşılaştırılır: eski yazımlı makine kaydı yeni kodlu projeyle eşleşir
+  assert.equal(Host.findMachine(list, { seriNo: 'XXX', musteri: 'ORNEKF', model: 'KBN' }).id, 'x2');
+  assert.equal(Host.findMachine(list, { seriNo: 'XXX', musteri: 'Başka Firma', model: 'RTS' }).id, 'x1');
   assert.equal(Host.findMachine(list, { seriNo: 'XXX', musteri: 'yok', model: 'yok' }), null);
   assert.equal(Host.findMachine(list, { seriNo: '' }), null);
 });
@@ -288,12 +305,14 @@ test('proje: oluşturma, listeleme, kaydetme ve makine bağlantısı', async (t)
   const missing = await store.engine.createProject({ seriNo: '', musteri: 'a', model: 'b' });
   assert.equal(missing.ok, false);
 
-  const res = await store.engine.createProject({ seriNo: '0399053', musteri: 'AKDENİZ', model: 'KBN. ', makineId: 'm1' });
+  const res = await store.engine.createProject({ seriNo: '0399053', musteri: 'Örnek Firma GmbH', model: 'KBN. ', makineId: 'm1' });
   assert.equal(res.ok, true);
-  assert.equal(res.id, '0399053-AKDENİZ-KBN');
+  assert.equal(res.id, '0399053-ORNEKF-KBN');
+  assert.equal(JSON.parse(read(root, `P&ID/projects/${res.id}/proje.json`)).musteri, 'Örnek Firma GmbH', 'antette müşteri yazıldığı gibi');
+  assert.equal((await store.engine.createProject({ seriNo: '0399054', musteri: '&&', model: 'KBN' })).ok, false, 'firma kodu boş');
   const dir = `P&ID/projects/${res.id}`;
   for (const sub of ['elektrik', 'layout', 'plc', 'step', 'pid/cikti']) assert.ok(has(root, `${dir}/${sub}/.gitkeep`));
-  assert.equal((await store.engine.createProject({ seriNo: '0399053', musteri: 'AKDENİZ', model: 'KBN' })).ok, false);
+  assert.equal((await store.engine.createProject({ seriNo: '0399053', musteri: 'Örnek Firma GmbH', model: 'KBN' })).ok, false);
 
   const opened = await store.engine.readProject(res.id);
   assert.equal(opened.drawing, null);
@@ -435,17 +454,17 @@ test('hata mesajı: açık dosya ve izin hataları anlaşılır', () => {
 
 test('proje adı: klasör yeni ada taşınır, dosyalar ve bilgiler korunur, bağlı pnömatik proje güncellenir', async (t) => {
   const { root, store } = setup(t);
-  const created = await store.engine.createProject({ seriNo: '0399067', musteri: 'BİRLİK', model: 'KBN 2B 1650' });
+  const created = await store.engine.createProject({ seriNo: '0399067', musteri: 'Örnek Firma', model: 'KBN 2B 1650' });
   const oldId = created.id;
   write(root, `P&ID/projects/${oldId}/pid/cizim.json`, '{"schema":1,"sheets":[]}\n');
   write(root, `P&ID/projects/${oldId}/elektrik/sema.pdf`, Buffer.from([7, 8, 9]));
   // Aynı veritabanında duran, bu P&ID projesine bağlı pnömatik proje
-  write(root, 'PNOMATIK/projects/0399067-BİRLİK-KBN 2B 1650/proje.json', JSON.stringify({ seriNo: '0399067', pidProje: oldId }));
+  write(root, 'PNOMATIK/projects/0399067-ORNEKF-KBN 2B 1650/proje.json', JSON.stringify({ seriNo: '0399067', pidProje: oldId }));
   write(root, 'PNOMATIK/projects/BASKA/proje.json', JSON.stringify({ seriNo: '1', pidProje: 'baska' }));
 
-  const res = await store.engine.renameProject({ id: oldId, seriNo: '0399067', musteri: 'BİRLİK', model: 'KBN 2B 1500' });
+  const res = await store.engine.renameProject({ id: oldId, seriNo: '0399067', musteri: 'Örnek Firma', model: 'KBN 2B 1500' });
   assert.ok(res.ok, res.error);
-  assert.equal(res.id, '0399067-BİRLİK-KBN 2B 1500');
+  assert.equal(res.id, '0399067-ORNEKF-KBN 2B 1500');
   assert.ok(!has(root, `P&ID/projects/${oldId}`), 'eski klasör kalmaz');
   assert.equal(read(root, `P&ID/projects/${res.id}/pid/cizim.json`), '{"schema":1,"sheets":[]}\n');
   assert.deepEqual([...fs.readFileSync(path.join(root, 'P&ID', 'projects', res.id, 'elektrik', 'sema.pdf'))], [7, 8, 9]);
@@ -454,7 +473,7 @@ test('proje adı: klasör yeni ada taşınır, dosyalar ve bilgiler korunur, ba�
   assert.equal(meta.model, 'KBN 2B 1500');
   assert.equal(meta.hazirlayan, 'Fatih GÜRAL', 'diğer bilgiler korunur');
   assert.equal(res.relinked, 1);
-  assert.equal(JSON.parse(read(root, 'PNOMATIK/projects/0399067-BİRLİK-KBN 2B 1650/proje.json')).pidProje, res.id);
+  assert.equal(JSON.parse(read(root, 'PNOMATIK/projects/0399067-ORNEKF-KBN 2B 1650/proje.json')).pidProje, res.id);
   assert.equal(JSON.parse(read(root, 'PNOMATIK/projects/BASKA/proje.json')).pidProje, 'baska');
   assert.equal((await store.engine.listProjects()).projects.map((p) => p.id).join(), res.id);
 
@@ -462,9 +481,9 @@ test('proje adı: klasör yeni ada taşınır, dosyalar ve bilgiler korunur, ba�
   await store.engine.createProject({ seriNo: '1', musteri: 'A', model: 'B' });
   const clash = await store.engine.renameProject({ id: res.id, seriNo: '1', musteri: 'A', model: 'B' });
   assert.ok(!clash.ok && /zaten var/.test(clash.error));
-  const caseOnly = await store.engine.renameProject({ id: res.id, seriNo: '0399067', musteri: 'BİRLİK', model: 'kbn 2B 1500' });
+  const caseOnly = await store.engine.renameProject({ id: res.id, seriNo: '0399067', musteri: 'Örnek Firma', model: 'kbn 2B 1500' });
   assert.ok(caseOnly.ok, caseOnly.error);
-  assert.ok(fs.readdirSync(path.join(root, 'P&ID', 'projects')).includes('0399067-BİRLİK-kbn 2B 1500'));
+  assert.ok(fs.readdirSync(path.join(root, 'P&ID', 'projects')).includes('0399067-ORNEKF-kbn 2B 1500'));
   assert.ok(!fs.readdirSync(path.join(root, 'P&ID', 'projects')).some((n) => n.startsWith('.ad-')), 'geçici klasör kalmaz');
   assert.ok(!(await store.engine.renameProject({ id: 'yok', seriNo: '1', musteri: 'A', model: 'C' })).ok);
 });

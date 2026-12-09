@@ -568,7 +568,7 @@
     const w = pencere(`<h2>Yeni proje</h2>
       <form id="yeniForm" class="yeni-grid">
         <div class="field"><label for="ySeri">Seri no</label><input id="ySeri" class="field-input" placeholder="0399073" autocomplete="off" data-ilk></div>
-        <div class="field"><label for="yFirma">Firma</label><input id="yFirma" class="field-input" placeholder="FİRMA" autocomplete="off"></div>
+        <div class="field"><label for="yFirma">Firma kodu</label><input id="yFirma" class="field-input" placeholder="ORNEKF" autocomplete="off" style="text-transform:uppercase" title="Firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)"><span class="field-label">En çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)</span></div>
         <div class="field"><label for="yModel">Makine modeli (R1.0)</label><select id="yModel" class="field-input">${M.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} · ${esc(m.tag)}</option>`).join('')}</select></div>
         <div class="field"><label for="yBoy">Makine adı</label><input id="yBoy" class="field-input" placeholder="1850" autocomplete="off"></div>
         <div class="field"><label for="yPano">Pano ölçüsü, mm (R1.1)</label><input id="yPano" class="field-input" placeholder="1000x1200" autocomplete="off" required></div>
@@ -597,6 +597,13 @@
     }
     q('yModel').addEventListener('change', modelYaz);
     modelYaz();
+    // Firma kodu yazarken düzelir: büyük harf, Türkçe harfsiz, en çok 6 (ExAktar.firmaKodu); proje adı
+    // "<seri>-<FİRMA KODU>-<MODEL>". maxlength konmaz: yapıştırılan uzun ad ("Örnek Firma GmbH") önce kesilip yanlış koda inerdi.
+    q('yFirma').addEventListener('input', () => {
+      const f = q('yFirma');
+      const kod = ExAktar.firmaKodu(f.value);
+      if (f.value !== kod) f.value = kod;
+    });
 
     q('yVazgec').addEventListener('click', w.kapat);
     q('yeniForm').addEventListener('submit', async (e) => {
@@ -606,7 +613,7 @@
         q('yHata').hidden = false;
       };
       const seri = q('ySeri').value.trim();
-      const firma = q('yFirma').value.trim();
+      const firma = ExAktar.firmaKodu(q('yFirma').value);
       const tur = M.find((x) => x.id === q('yModel').value);
       const model = [tur ? tur.name : '', q('yBoy').value.trim()].filter(Boolean).join(' ');
       const pano = q('yPano').value.trim().replace(/\s*[×X]\s*/g, 'x');

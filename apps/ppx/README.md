@@ -77,6 +77,7 @@ Katalogları programın klasöründe düzenleyin; depoda elle yapılan değişik
 - Değişenler en geç 1 dakikada bir, sayfadan çıkarken ve sayfa açılırken tek commit olarak depoya gönderilir. Ana ekrandaki **Şimdi eşitle** beklemeden gönderir.
 - Sayfa kapanırken gönderim yarım kalırsa kayıt cihazda bekler, sonraki açılışta gider. Hemen başka bilgisayara geçecekseniz önce eşitleyin.
 - İki cihazda aynı dosya değişirse yeni olan asıl dosya olur, eskisi yanında `.catisma-<tarih>` adıyla saklanır. Silme ile düzenleme karşılaşırsa düzenleme kalır.
+- Proje (klasör) adı `<seri>-<FİRMA KODU>-<model>`: firma kodu müşteriden çıkar (büyük harf, Türkçe harf İngilizceye, yalnız A-Z 0-9, en çok 6: ORNEKFIRMA → ORNEKF; `host.js` > `firmaKodu` / `projectIdOf`, iki programda aynı, asıl tanım DOCX `kabuk/makine-cekirdek.js` > `firmaKodu`). Antette müşteri yazıldığı gibi kalır; eski adlı projeler açılır, makine kaydı firma koduyla eşleşir.
 - Depoda dosyalar programdaki gibi durur (`P&ID/projects/...`, `ML/kayitlar/...`). Eski bir sürüm GitHub'daki geçmişten alınabilir. Ana ekrandaki **Yedek indir** de tüm veriyi tek dosyaya alır.
 - Ortak veri deposu: program yalnız `docx-veri` içindeki `ppx/` klasörünü okur ve yazar (`ortak/ppx-boot.js` > `VERI`; giriş ekranında `pwa/ppx-kabuk.js` > `VERI`, sahip site adresinden). Anahtar her zaman DOCX kabuğundaki ortak anahtardır (`docx_github`).
 

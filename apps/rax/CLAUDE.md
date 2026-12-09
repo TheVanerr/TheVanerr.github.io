@@ -5,7 +5,8 @@ Dolfin (CNK Elektronik Makine San. A.Ş.) endüstriyel parça yıkama makineleri
 - md biçimi: [app/MD-SEMASI.md](app/MD-SEMASI.md) — yazmadan önce oku, birebir uy.
 - Kurallar ve eşikler: [app/KURALLAR.md](app/KURALLAR.md).
 - LVD test raporu (elektriksel güvenlik, EN 60204-1 Bölüm 18) biçimi: [app/LVD-SEMASI.md](app/LVD-SEMASI.md) — risk analizinden ayrı modül ve klasör (`lvd/`).
-- PDF adı (DOCX ortak kuralı, `RaUtil.pdfBase` / `pdfName`): `<proje klasör adı> RISK ASSESSMENT REPORT.pdf`, `… LVD TEST REPORT.pdf` (LVD klasörünün `-01` eki atılır; makine raporu `<iş>-<MÜŞTERİ>-<model klasörü>`); dil, rev, doküman no yok. DOCX Toplu PDF kancası `window.DocxPdf` (`app/js/docx-pdf.js`, sayfa `app/index.html?docx-pdf=1`): düğmeyle aynı üretim (`RaApp.pdfFor`, `RaLvdApp.pdfFor`), belgenin bütün dilleri tek PDF'te, indirmez / yazmaz. PDF üretimi değişirse ikisi de denenir.
+- PDF adı (DOCX ortak kuralı, `RaUtil.pdfBase` / `pdfName`): `<proje klasör adı> RISK ASSESSMENT REPORT.pdf`, `… LVD TEST REPORT.pdf` (LVD klasörünün `-01` eki atılır; makine raporu `<iş>-<FİRMA KODU>-<model klasörü>`); dil, rev, doküman no yok.
+- Klasör adlarındaki firma kodu (`RaUtil.firmaKodu`, yeni klasör `RaUtil.klasorAdi`): büyük harf, Türkçe harf İngilizceye, yalnız A-Z 0-9, en çok 6 (ORNEKFIRMA → ORNEKF; asıl tanım DOCX `kabuk/makine-cekirdek.js` > `firmaKodu`). md'deki `musteri:` tam adı taşır; eski adlı klasörler olduğu gibi okunur. DOCX Toplu PDF kancası `window.DocxPdf` (`app/js/docx-pdf.js`, sayfa `app/index.html?docx-pdf=1`): düğmeyle aynı üretim (`RaApp.pdfFor`, `RaLvdApp.pdfFor`), belgenin bütün dilleri tek PDF'te, indirmez / yazmaz. PDF üretimi değişirse ikisi de denenir.
 - Tam örnek proje: veri deposundaki `rax/CLAUDE.md`'de yazılı (açık depoya seri no ve müşteri adı yazılmaz) · tam örnek model şablonu: `models/KBN/KBN 1B/`.
 
 ## Depolar
@@ -42,7 +43,7 @@ Göndermeden önce deponun gizli olduğunu doğrula — oturumsuz istek **404** 
 
 Kullanıcı verir: LVD ölçümleri (R<sub>PE</sub>, yalıtım, gerilim dayanım — değer, saat, nokta), gürültü ölçümleri, termal ölçümler (testo `.bmt` veya değerler), fotoğraflar, elektrik şeması, makine bilgisi / kılavuz.
 
-1. Klasör: `projects/<iş no>-<MÜŞTERİ KISA>-<MODEL>/` (ör. `0399066-FIRMA-KBN 1B 1500`). Alt klasörler: `foto/` (genel, panel, detay), `kurulum/` (test kurulumu, Ek B), `olcum/` (ölçüm ekranları), `gurultu/`, `termal/` (`.bmt`), `kaynak/` (şema, kılavuz; rapora girmez), `cikti/`.
+1. Klasör: `projects/<iş no>-<FİRMA KODU>-<MODEL>/` (ör. `1234567-ORNEKF-KBN 1B 1500`). Alt klasörler: `foto/` (genel, panel, detay), `kurulum/` (test kurulumu, Ek B), `olcum/` (ölçüm ekranları), `gurultu/`, `termal/` (`.bmt`), `kaynak/` (şema, kılavuz; rapora girmez), `cikti/`.
 2. Ölçüm fotoğraflarını adlandırma kuralıyla koy: `PE 1.jpg` …, `L1-L2 ISO.jpg`, `L1-L2 FLASH.jpg`, `GURULTU 1.jpg`. Fotoğraflara bakarak ekrandaki değeri ve saati oku; kullanıcının verdiği değerle çelişirse sor.
 3. `.bmt` varsa `node app/araclar/termal-incele.mjs "<klasör>/termal" --cikti <scratchpad>` ile önizlemeleri üret, görüntülere bakıp işaretçileri (alan / nokta / çıplak sac / HS) piksel koordinatıyla yaz.
 4. md dosyalarını yaz (`00-proje.md` … `07-sonuc.md`). En yakın model şablonundan veya tam örnek projeden başla; makineye göre her satırı yeniden değerlendir, kopyalayıp bırakma.
@@ -58,7 +59,7 @@ Kullanıcı rapor no, rev, tarih, hazırlayan / kontrol eden / onaylayan (unvanl
 
 ### C) Model şablonu yazmak (`models/<AİLE>/<MODEL>/`)
 
-Ön bilgi `tur: model` (iş no, müşteri, tarih yok). Ölçüme bağlı tehlikelerde (`ölçüm: elektrik | gürültü | termal`) **ölçülen değer yazma** ve `risk:` yazma; kurallar her makinenin ölçümünden yazar. Validasyon sonuçları boş; elektrik / gürültü tablolarında ölçüm noktası açıklamaları var, değerler boş; termografide yöntem, sınır, malzeme var, `## D-x` yok. İş numarası gereken yerde `{{no}}`. Her makinenin raporu `raporlar/<iş no>-<MÜŞTERİ>/rapor.md` (uygulamanın Ölçümler penceresi yazar).
+Ön bilgi `tur: model` (iş no, müşteri, tarih yok). Ölçüme bağlı tehlikelerde (`ölçüm: elektrik | gürültü | termal`) **ölçülen değer yazma** ve `risk:` yazma; kurallar her makinenin ölçümünden yazar. Validasyon sonuçları boş; elektrik / gürültü tablolarında ölçüm noktası açıklamaları var, değerler boş; termografide yöntem, sınır, malzeme var, `## D-x` yok. İş numarası gereken yerde `{{no}}`. Her makinenin raporu `raporlar/<iş no>-<FİRMA KODU>/rapor.md` (uygulamanın Ölçümler penceresi yazar).
 
 **Şablonu değiştirirken** (içerik, tehlike, SF, ölçüm noktası …) ön bilgideki `sablon rev`'i bir artır (`00` → `01`) ve değişikliği üç dilde yap. Dondurulmamış makine raporları (`sablon/` yok) değişikliği kendiliğinden alır. Dondurulmuş raporlar kendi `raporlar/<iş>/sablon/` kopyasını kullanır; bu kopyaya dokunma. Kullanıcı isterse uygulamada **Güncel şablonla yeni revizyon aç** der. Değişiklikten sonra kullanıcıya hangi dondurulmuş raporların eski şablonda kaldığını söyle (`ls -d models/<AİLE>/<MODEL>/raporlar/*/sablon`).
 
@@ -68,7 +69,7 @@ Kullanıcı uygulamada yapar (**+ Yeni makine raporu** → Ölçümler → Yayı
 
 ### E) LVD test raporu (`lvd/`)
 
-Elektriksel güvenlik test raporu; EN 60204-1:2018 Bölüm 18 (§18.1 a–h: gözle kontrol, R<sub>PE</sub>, Test 2 / Z<sub>s</sub>, yalıtım direnci, gerilim testi, artık gerilim, koruma iletkeni akımı §8.2.6, fonksiyon testleri). Risk analizinden **ayrı**: `lvd/<iş no>-<MÜŞTERİ KISA>-<MODEL>/lvd.md` + `olcum/`, `foto/`, `kurulum/`, `cikti/`. LVD işinde risk analizi dosyalarına (`projects/`, `models/`) **yazılmaz**; gerekli veri `risk analizi:` bağlantısıyla okunur ve LVD klasörüne kopyalanır.
+Elektriksel güvenlik test raporu; EN 60204-1:2018 Bölüm 18 (§18.1 a–h: gözle kontrol, R<sub>PE</sub>, Test 2 / Z<sub>s</sub>, yalıtım direnci, gerilim testi, artık gerilim, koruma iletkeni akımı §8.2.6, fonksiyon testleri). Risk analizinden **ayrı**: `lvd/<iş no>-<FİRMA KODU>-<MODEL>/lvd.md` + `olcum/`, `foto/`, `kurulum/`, `cikti/`. LVD işinde risk analizi dosyalarına (`projects/`, `models/`) **yazılmaz**; gerekli veri `risk analizi:` bağlantısıyla okunur ve LVD klasörüne kopyalanır.
 
 1. Kullanıcı raporu çoğunlukla uygulamada açar (ana ekran **LVD Testleri** ya da risk analizinde **LVD** düğmesi) ve fotoğrafları toplu bırakır. Claude'a değer okumayı bırakırsa: çek, `lvd.md`'yi [app/LVD-SEMASI.md](app/LVD-SEMASI.md) biçiminde düzenle.
 2. Ölçüm fotoğraflarına bakarak ekrandaki değeri ve saati oku (`PE 1`, `VD 1`, `L1-PE ISO`, `L1-PE FLASH`, `KACAK 1`, `ARTIK 1`, `ZS 1`, `GUC 1`); kullanıcının verdiği değerle çelişirse sor. Test cihazının gösterdiği uygulanan test akımı / gerilimini de yaz (R<sub>PE</sub>: `I`, `U` sütunları; ISO ve HV: `U`) — tolerans dışıysa test uygun değil sayılır. Çalışma testi (aktif test) için güç analizörü değerleri: U, I, cos φ, P (kW), S (kVA), Q (kVAR) ve nominal gerilim. Etiket / pano fotoğraflarından makine ve besleme bilgilerini (gerilim, akım, kısa devre dayanımı, IP) oku.

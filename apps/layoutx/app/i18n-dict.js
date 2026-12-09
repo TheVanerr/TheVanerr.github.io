@@ -112,9 +112,9 @@ const LAYOUT_DICT = {
 "+ New Project",
 "+ Neues Projekt"
 ],
-"<seri no>-<MÜŞTERİ>-<MODEL>-Layout, boşluklar tire.": [
-"<serial no>-<CUSTOMER>-<MODEL>-Layout, spaces as hyphens.",
-"<Serien-Nr.>-<KUNDE>-<MODELL>-Layout, Leerzeichen als Bindestrich."
+"<seri no>-<FİRMA KODU>-<MODEL>-Layout, boşluklar tire.": [
+"<serial no>-<COMPANY CODE>-<MODEL>-Layout, spaces as hyphens.",
+"<Serien-Nr.>-<FIRMENKÜRZEL>-<MODELL>-Layout, Leerzeichen als Bindestrich."
 ],
 "✓ Seçili kapak": [
 "✓ Selected cover",
@@ -928,6 +928,10 @@ const LAYOUT_DICT = {
 "Folder",
 "Ordner"
 ],
+"Klasör adında müşterinin firma kodu yazar: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF); belgede müşteri yazıldığı gibi kalır.": [
+"The folder name uses the customer's company code: at most 6 letters, no Turkish characters (ORNEKFIRMA → ORNEKF); the document keeps the customer name as entered.",
+"Der Ordnername enthält das Firmenkürzel des Kunden: höchstens 6 Zeichen, ohne türkische Buchstaben (ORNEKFIRMA → ORNEKF); im Dokument bleibt der Kundenname wie eingegeben."
+],
 "Klasörü aç": [
 "Open folder",
 "Ordner öffnen"
@@ -1035,6 +1039,10 @@ const LAYOUT_DICT = {
 "müşteri": [
 "customer",
 "Kunde"
+],
+"Müşteriden firma kodu çıkmadı: harf ya da rakam gerekli": [
+"No company code could be derived from the customer: letters or digits required",
+"Aus dem Kunden ergibt sich kein Firmenkürzel: Buchstaben oder Ziffern erforderlich"
 ],
 "Müşteri": [
 "Customer",

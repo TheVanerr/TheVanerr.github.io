@@ -364,8 +364,11 @@ const LayoutApp = (() => {
   }
 
   const today = S.today;
-  const derivedName = (m) => safe(`${(m.seri_no || '').trim()}-${ascii(S.txt(m.musteri)).toUpperCase().trim()}-${(m.model || '').trim()}`);
-  const derivedFile = (m) => `${slug(`${m.seri_no || ''}-${ascii(S.txt(m.musteri)).toUpperCase()}-${m.model || ''}`)}-Layout`;
+  // Proje adı "<seri>-<FİRMA KODU>-<MODEL>": müşteri belgede yazıldığı gibi kalır, adda firma kodu (LayoutKaynak.firmaKodu:
+  // büyük harf, Türkçe harfsiz, en çok 6). Eski adlı projeler olduğu gibi açılır.
+  const firmaKodu = (m) => LayoutKaynak.firmaKodu(S.txt(m.musteri));
+  const derivedName = (m) => safe(`${(m.seri_no || '').trim()}-${firmaKodu(m)}-${(m.model || '').trim()}`);
+  const derivedFile = (m) => `${slug(`${m.seri_no || ''}-${firmaKodu(m)}-${m.model || ''}`)}-Layout`;
   const designName = () => t_((B.DESIGNS.find((d) => d.id === coverDesign()) || {}).name || '');
 
   /* ─────────────────────────── Ana ekran ─────────────────────────── */
@@ -499,7 +502,8 @@ const LayoutApp = (() => {
             <div class="field-help span2">${L('SolidWorks dışa aktarımlarında yukarı eksen genelde +Y\'dir. Operatör tarafı, yükleme kapağının baktığı eksendir; yanlışsa projede "Görünümler" ile düzeltilir.')}</div>
           </div>
         </details>
-        <div class="field span2"><label>${L('Klasör')}</label><div class="folder-preview" id="npFolder">projects/…</div></div>
+        <div class="field span2"><label>${L('Klasör')}</label><div class="folder-preview" id="npFolder">projects/…</div>
+          <div class="field-help">${L('Klasör adında müşterinin firma kodu yazar: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF); belgede müşteri yazıldığı gibi kalır.')}</div></div>
         <div class="progress span2 hidden" id="npProg"><div></div></div>
       </form>
       <div class="modal-actions"><span class="left" id="npStatus"></span><button type="button" class="btn" id="npCancel">${L('İptal')}</button><button type="submit" form="npForm" class="btn btn-primary" id="npGo">${L('Oluştur')}</button></div>`, 'wide');

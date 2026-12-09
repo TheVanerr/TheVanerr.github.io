@@ -189,6 +189,40 @@ def read(root, rel):
     return open(p, encoding="utf-8").read() if os.path.exists(p) else None
 
 
+def firma_kodu_testi(tmp, check):
+    """Yeni proje adı "<seri>-<FİRMA KODU>-<MODEL>": layout_app.firma_kodu ile web kopyası (belge/kaynak.js) aynı."""
+    import subprocess
+    import layout_app  # noqa: E402  (yalnız standart kütüphane; sunucu başlamaz)
+    ornek = {"ORNEKFIRMA GmbH": "ORNEKF", "ORNEKF.GMBH": "ORNEKF", "Örnekçi": "ORNEKC", "çiğdem": "CIGDEM",
+             "Öz Şahin": "OZSAHI", "ırmak": "IRMAK", "Âlîûs": "ALIUS", "A1 B2": "A1B2", "": ""}
+    check("firma kodu: büyük harf, Türkçe harfsiz, yalnız harf-rakam, en çok 6",
+          all(layout_app.firma_kodu(k) == v for k, v in ornek.items()) and layout_app.firma_kodu(None) == "")
+    kaynak = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "belge", "kaynak.js")
+    try:
+        js = subprocess.run(["node", "-e", "const K=require(process.argv[1]);process.stdout.write(JSON.stringify(JSON.parse(process.argv[2]).map(K.firmaKodu)))",
+                             kaynak, json.dumps(list(ornek))], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        check("firma kodu: web kopyası (belge/kaynak.js) aynı", json.loads(js.stdout) == list(ornek.values()))
+    except FileNotFoundError:
+        print("  (node yok: web kopyası karşılaştırılmadı)")
+    eski = layout_app.PROJECTS
+    layout_app.PROJECTS = os.path.join(tmp, "projeler-firma")
+    os.makedirs(layout_app.PROJECTS)
+    try:
+        ad = layout_app.create_project({"makine": {"seri_no": "1234567", "musteri": "Örnek Firma GmbH", "model": "MAKINE 1"}})
+        d = os.path.join(layout_app.PROJECTS, ad)
+        veri = json.load(open(os.path.join(d, "1234567-ornekf-makine-1-layout-veri.json"), encoding="utf-8"))
+        check("yeni proje: klasörde firma kodu, veri dosyası klasör adından, müşteri yazıldığı gibi",
+              ad == "1234567-ORNEKF-MAKINE 1" and veri["makine"]["musteri"] == "Örnek Firma GmbH"
+              and veri["makine"]["proje"] == ad and veri["makine"]["dosya_adi"] == "1234567-ORNEKF-MAKINE-1-Layout")
+        try:
+            layout_app.create_project({"makine": {"seri_no": "1234568", "musteri": "&&", "model": "M"}})
+            check("firma kodu boşsa proje açılmaz", False)
+        except ValueError:
+            check("firma kodu boşsa proje açılmaz", True)
+    finally:
+        layout_app.PROJECTS = eski
+
+
 def main():
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -415,6 +449,7 @@ def main():
     yanlis.state.update(dict(lc.state, klasor="layoutX", error=""))   # yanlış yazılmış klasör adı, dolu taban
     yanlis.sync()
     check("yanlış klasör adıyla da silinmez", read(D, V) == '{"rev": "ortak"}' and "bulunamadı" in (yanlis.state.get("error") or ""))
+    firma_kodu_testi(tmp, check)
     srv.shutdown()
     shutil.rmtree(tmp, ignore_errors=True)
     print("SONUÇ:", "hepsi geçti" if ok else "HATA VAR")

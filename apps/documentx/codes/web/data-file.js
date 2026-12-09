@@ -61,5 +61,25 @@
     return { blocks, order };
   }
 
-  return { DATA_NAME_RX, pickDataFile, parseData };
+  /* Proje (klasör) adındaki FİRMA bir firma kodudur: büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9,
+     en çok 6 karakter ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Asıl tanım DOCX'te kabuk/makine-cekirdek.js >
+     firmaKodu; bu kopya onunla aynı kalmalı. DATA dosyasının adı ("<proje adı> DATA") da proje adından gelir. */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
+  /* Yeni proje adı: "<seri>-<firma>-<model>" biçimindeyse firma koda iner ("1234567-Örnek Firma-KNV 40" →
+     "1234567-ORNEKF-KNV 40"); başka biçimdeki ad (model şablonu, deneme) olduğu gibi kalır. Yalnız yeni proje
+     kurarken kullanılır; eski adlı projeler olduğu gibi açılır. */
+  function projeAdiKodla(ad) {
+    const s = String(ad == null ? '' : ad).trim();
+    const m = s.match(/^([0-9]{7})\s*-\s*([^-]+?)\s*-\s*(.+)$/);
+    if (!m || !firmaKodu(m[2])) return s;
+    return `${m[1]}-${firmaKodu(m[2])}-${m[3].replace(/\s+/g, ' ')}`;
+  }
+
+  return { DATA_NAME_RX, pickDataFile, parseData, firmaKodu, projeAdiKodla };
 });

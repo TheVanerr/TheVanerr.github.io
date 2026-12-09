@@ -5,8 +5,9 @@ Her yeni yerleşim planı (layout) bu kurallarla üretilir. Bölüm sırası ve 
 
 ## 1. Klasör ve adlandırma
 
-- Proje klasörü: `LAYOUT/projects/<seri no>-<MÜŞTERİ>-<MODEL>/` (müşteri adı Türkçe karaktersiz büyük harf, örn.
-  `projects/0000000-MUSTERI-MODEL 2B 1500`). Uygulamada "+ Yeni Proje" kapak bilgilerinden klasörü kendisi açar.
+- Proje klasörü: `LAYOUT/projects/<seri no>-<FİRMA KODU>-<MODEL>/` (firma kodu müşteriden: büyük harf, Türkçe harfsiz,
+  yalnız A-Z 0-9, en çok 6 karakter; örn. `projects/0000000-ORNEKF-MODEL 2B 1500`; `layout_app.firma_kodu`, web
+  `belge/kaynak.js` > `firmaKodu`, asıl tanım DOCX `kabuk/makine-cekirdek.js` > `firmaKodu`). Belgede müşteri yazıldığı gibi kalır. Uygulamada "+ Yeni Proje" kapak bilgilerinden klasörü kendisi açar.
 - Klasör içeriği:
 
 | Dosya | İçerik |
@@ -21,7 +22,7 @@ Her yeni yerleşim planı (layout) bu kurallarla üretilir. Bölüm sırası ve 
 | `<PROJE>-Layout-TR-EN.pdf` | Uygulamadaki "PDF İndir" çıktısı (seçilen diller, her dil kapağıyla) |
 | `_work/` | Ara dosyalar (`model.brep`, `tris.npy`, `structure.json`); silinebilir |
 
-- `makine.dosya_adi` = `<seri no>-<MÜŞTERİ>-<MODEL>-Layout` (boşluklar tire).
+- `makine.dosya_adi` = `<seri no>-<FİRMA KODU>-<MODEL>-Layout` (boşluklar tire).
 - İlk yayın Rev **00**; her içerik değişikliğinde bir artar (01, 02 …). Tarih `gg.aa.yyyy`. Hazırlayan **Fatih GÜRAL**,
   Kontrol ve Onay **Furkan BIÇAK** (şablon varsayılanı).
 - Kapak / antet alanları (`makine`): `seri_no`, `musteri`, `model`, `tam_ad`, `firma` (DOLFIN · ENVA · VICO · KSYSTEM;

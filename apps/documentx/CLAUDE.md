@@ -14,6 +14,7 @@ Endüstriyel makine **kullanım kılavuzu** (EN ISO 20607 / ISO 12100) üreten r
 ## Klasör haritası
 
 - `projects/<proje>/` — her kılavuz kendi klasöründe tam içerik. Yazım kuralları: **`projects/CLAUDE.md`** (o klasörde çalışınca otomatik yüklenir).
+- Proje adı `<seri>-<FİRMA KODU>-<MODEL>`: yeni projede (uygulama ve `scripts/new-project.js`) firma koda iner, `codes/web/data-file.js` > `firmaKodu` / `projeAdiKodla` (büyük harf, Türkçe harfsiz, yalnız A-Z 0-9, en çok 6: ORNEKFIRMA → ORNEKF; asıl tanım DOCX `kabuk/makine-cekirdek.js` > `firmaKodu`). Klasör adı, `proje_adi` ve `<ad> DATA` bundan çıkar; eski adlı projeler olduğu gibi açılır.
 - `codes/` — tarayıcı uygulaması (`codes/index.html`; başlatıcı: kökteki **DocumentX** simgesi → `DocumentX.vbs`; simgeyi VBS oluşturur, git'e girmez). Geliştirme notları: **`codes/CLAUDE.md`** (otomatik yüklenir).
 - `templates/` — boş proje iskeleti; `base.yaml` bölüm sırası, `DATA` veri şablonu, `sozluk.yaml` ortak terim sözlüğü.
 - `scripts/` — yardımcı betikler (komutlar `projects/CLAUDE.md`'de).

@@ -708,8 +708,21 @@
 
   /* ─── Proje ───────────────────────────────────────────── */
 
+  /**
+   * Firma kodu (proje adındaki FİRMA): büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9, en çok 6 karakter
+   * ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Asıl tanım DOCX'te `kabuk/makine-cekirdek.js` > `firmaKodu`;
+   * bu yerel kopya onunla aynı kalmalı (uygulama dosyadan açıldığı için kabuktan yüklenmez).
+   */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
+  /** Proje (klasör) adı "<seri>-<FİRMA KODU>-<model>": müşteri alanı belgede olduğu gibi kalır, adda kodu yazar */
   function projectId(seriNo, musteri, model) {
-    const parts = [seriNo, musteri, model].map(sanitizeName);
+    const parts = [sanitizeName(seriNo), firmaKodu(musteri), sanitizeName(model)];
     if (parts.some((p) => !p)) return '';
     return parts.join('-');
   }
@@ -724,7 +737,7 @@
    */
   function pdfFileName(project) {
     const p = plainObject(project);
-    const fields = [p.seriNo, p.musteri, p.model].map(clean).filter(Boolean);
+    const fields = [clean(p.seriNo), firmaKodu(p.musteri), clean(p.model)].filter(Boolean);
     let base = clean(p.id);
     const seri = clean(p.seriNo);
     if (!base || (seri && !base.includes(seri))) base = fields.join('-');
@@ -2037,6 +2050,7 @@
     componentSearchText,
     categoryCounts,
     compareComponents,
+    firmaKodu,
     projectId,
     PDF_DOC_NAME,
     pdfFileName,

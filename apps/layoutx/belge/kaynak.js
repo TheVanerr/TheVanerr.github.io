@@ -11,6 +11,16 @@
   const LOGO_FILES = { DOLFIN: 'dolfin.png', ENVA: 'enva.svg', VICO: 'vico.png', KSYSTEM: 'ksystem.png' };
   const BRAND_COLORS = { DOLFIN: '#ff0000', ENVA: '#007938', VICO: '#C41E3A', KSYSTEM: '#1B04AE' };
 
+  /* Firma kodu (proje klasörü "<seri>-<FİRMA KODU>-<MODEL>"): büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9,
+     en çok 6 karakter ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Asıl tanım DOCX'te kabuk/makine-cekirdek.js >
+     firmaKodu; bu kopya (uygulama app.js ve web.js de bunu kullanır) ve masaüstündeki layout_app.py > firma_kodu onunla aynı kalmalı. */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
   /* Python html.escape(s, quote=True) ile aynı */
   const esc = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
@@ -631,15 +641,15 @@ ${js}
 `;
   }
 
-  /* Çıktı adı (uzantısız), DOCX'in ortak biçimi: "<proje klasörü> INSTALLATION LAYOUT". Klasör "<seri>-<MÜŞTERİ>-<MODEL>";
-     eski, yalnız modelle adlanmış klasörde ad seri, müşteri ve modelden kurulur. Dil ve bölüm seçimi adı değiştirmez. */
+  /* Çıktı adı (uzantısız), DOCX'in ortak biçimi: "<proje klasörü> INSTALLATION LAYOUT". Klasör "<seri>-<FİRMA KODU>-<MODEL>";
+     eski, yalnız modelle adlanmış klasörde ad seri, müşterinin firma kodu ve modelden kurulur. Dil ve bölüm seçimi adı değiştirmez. */
   const OUT_DOC = 'INSTALLATION LAYOUT';
   function outName(m) {
     m = m || {};
     let base = str(m.proje).trim();
     if (!/^\d{7}-/.test(base)) {
       const mus = isObj(m.musteri) ? l3(m.musteri)[0] : str(m.musteri);
-      base = [m.seri_no, mus, m.model].map((x) => str(x).trim()).filter(Boolean).join('-') || base || 'Layout';
+      base = [str(m.seri_no).trim(), firmaKodu(mus), str(m.model).trim()].filter(Boolean).join('-') || base || 'Layout';
     }
     return `${base} ${OUT_DOC}`.replace(/[\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim();
   }
@@ -647,5 +657,5 @@ ${js}
     return outName((data && data.makine) || {});
   }
 
-  return { build, source, fileName, OUT_DOC, LOGO_FILES, BRAND_COLORS, pyRound, tekFaz, akimKatsayi, dusumKatsayi, varsayilanGerilim };
+  return { build, source, fileName, firmaKodu, OUT_DOC, LOGO_FILES, BRAND_COLORS, pyRound, tekFaz, akimKatsayi, dusumKatsayi, varsayilanGerilim };
 });

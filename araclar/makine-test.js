@@ -19,6 +19,30 @@ test('seri numarası: 7 hane, başka rakama bitişik olmayan', () => {
   assert.strictEqual(C.seriBul('123456'), null);
 });
 
+test('firma kodu: büyük harf, İngilizce harf, yalnız harf/rakam, en çok 6', () => {
+  assert.strictEqual(C.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.strictEqual(C.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.strictEqual(C.firmaKodu('çiğdem'), 'CIGDEM');
+  assert.strictEqual(C.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.strictEqual(C.firmaKodu('ırmak'), 'IRMAK');
+  assert.strictEqual(C.firmaKodu('FIRMA'), 'FIRMA');
+  assert.strictEqual(C.firmaKodu(''), '');
+  assert.strictEqual(C.firmaKodu(null), '');
+  assert.strictEqual(C.FIRMA_EN, 6);
+});
+
+test('makinenin firması: eski yazımlar aynı koda düşer', () => {
+  const k = (uygulama, yol) => ({ uygulama, yol, uzak: true });
+  const ms = C.topla([
+    k('bomx', 'BOM/projeler/1234567-ORNEKFIRMA-MAKINE 1/proje.json'),
+    k('ppx', 'P&ID/projects/1234567-ORNEKF-MAKINE 1/pid/cizim.json'),
+    k('rax', 'projects/1234567-Ornekf-MAKINE 1/00-proje.md')
+  ]);
+  assert.strictEqual(ms.length, 1);
+  assert.strictEqual(ms[0].firma, 'ORNEKF');
+  assert.strictEqual(C.makineAdi(ms[0]), '1234567-ORNEKF-MAKINE 1');
+});
+
 test('klasör adı: firma ve model; LVD sıra eki modelden atılır', () => {
   assert.deepStrictEqual(C.adCoz('1234567-ORNEK-KBN 2B 1650'), { firma: 'ORNEK', model: 'KBN 2B 1650' });
   assert.deepStrictEqual(C.adCoz('1234567-ORNEK-KBN 2B 1650-01', true), { firma: 'ORNEK', model: 'KBN 2B 1650' });
@@ -126,7 +150,7 @@ test('toplama: belgeler seriye göre makineye, makine adı oylamayla', () => {
   assert.strictEqual(m.son, 300);
   const w = makineler.find((x) => x.seri === '7654321');
   assert.strictEqual(w.model, 'LYM 1150', 'klasör adı yoksa dosyanın içinden');
-  assert.strictEqual(w.firma, 'FIRMA A.Ş.');
+  assert.strictEqual(w.firma, 'FIRMAA', 'içerikteki tam ad da firma koduna döner');
   assert.deepStrictEqual(w.turler, ['sema', 'garanti']);
 });
 

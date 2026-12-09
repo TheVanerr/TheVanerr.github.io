@@ -413,7 +413,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <form id="fSave">
     <div class="dh" id="sTitle">Kaydet</div>
     <div class="db">
-      <label class="f"><span>Proje adı</span><input class="t" id="sName" autocomplete="off" required></label>
+      <label class="f"><span>Proje adı</span><input class="t" id="sName" autocomplete="off" required placeholder="1234567-ORNEKF-MAKINE 1"></label>
+      <p class="note">Makine projesi: &lt;seri&gt;-&lt;FİRMA KODU&gt;-&lt;MODEL&gt;. Firma kodu en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF); kaydederken kendiliğinden düzelir.</p>
       <div class="f"><span>Nereye</span><div class="seg place" id="sPlace"><button type="button" data-place="gh">Veritabanı</button><button type="button" data-place="local">Bu bilgisayar</button></div></div>
       <p class="note" id="sFile"></p>
       <p class="note" id="sDir" style="margin-top:6px"></p>
@@ -2945,8 +2946,10 @@ async function doSave(){
 }
 /* ---- ilk kayit ve Farkli kaydet ---- */
 let saveAsCopy=false,saveDone=null,submitBusy=false,savePlace='local',saveEdited=false,saveBase='',sugSeq=0;
+/* Makine proje adı "<seri>-<FİRMA KODU>-<MODEL>": firma koda iner (ortak/ex-aktar.js > makineAdiKodla); başka adlar olduğu gibi */
+const kayitAdi=n=>ExAktar.makineAdiKodla(String(n||'').trim());
 function syncSaveDlg(){
-  const n=$('#sName').value.trim(),g=savePlace==='gh';
+  const n=kayitAdi($('#sName').value),g=savePlace==='gh';
   $('#sFile').textContent=n?`Dosya: ${fileNameFor(n)}`:'Ad gir';
   $('#sDir').textContent=g?`Yer: ${GH_REPO}`:dirH?`Klasör: ${dirH.name||'seçili klasör'}`:'Kayıt klasörü henüz seçilmedi. Kaydet dediğinde sorulacak.';
   $$('#sPlace button').forEach(b=>b.classList.toggle('on',b.dataset.place===savePlace));
@@ -2992,6 +2995,7 @@ function closeSaveDlg(v){
   const r=saveDone;saveDone=null;if(r)r(v);
 }
 $('#sName').addEventListener('input',()=>{saveEdited=true;syncSaveDlg()});
+$('#sName').addEventListener('blur',()=>{const el=$('#sName'),k=kayitAdi(el.value);if(k&&k!==el.value.trim()){el.value=k;syncSaveDlg()}});
 $('#sPlace').addEventListener('click',async e=>{
   const b=e.target.closest('[data-place]');
   if(!b||b.dataset.place===savePlace)return;
@@ -3004,7 +3008,7 @@ $('#dlgSave').addEventListener('cancel',e=>{e.preventDefault();closeSaveDlg(fals
 $('#sPick').onclick=async()=>{try{await pickDir();syncSaveDlg()}catch(e){if(e.name!=='AbortError')toast('Klasör seçilemedi: '+e.message,true)}};
 $('#fSave').addEventListener('submit',async e=>{
   e.preventDefault();
-  const typed=$('#sName').value.trim();if(!typed||submitBusy)return;
+  const typed=kayitAdi($('#sName').value);if(!typed||submitBusy)return;
   if(savePlace==='gh'){
     submitBusy=true;
     try{await ghSubmit(typed)}finally{submitBusy=false}

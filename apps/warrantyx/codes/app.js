@@ -510,7 +510,7 @@
       ${intro}
       <div class="field"><label for="nwSeri">Seri No</label><input id="nwSeri" class="field-input" name="seriNo" placeholder="0699051" maxlength="60" value="${esc(d.seriNo || '')}"></div>
       <div class="field"><label for="nwModel">Makine Modeli</label><input id="nwModel" class="field-input" name="model" placeholder="ULT M200 3B" value="${esc(base.model)}"></div>
-      <div class="field"><label for="nwMusteri">Alıcı Firma</label><input id="nwMusteri" class="field-input" name="musteri" placeholder="Firma adı" value="${esc(base.musteri)}"></div>
+      <div class="field"><label for="nwMusteri">Alıcı Firma <small>PDF adında firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)</small></label><input id="nwMusteri" class="field-input" name="musteri" placeholder="Firma adı" value="${esc(base.musteri)}"></div>
       <div class="field-row">
         <div class="field"><label for="nwTeslim">Teslim Tarihi</label><input id="nwTeslim" class="field-input" type="date" name="teslimTarihi" value="${esc(base.teslimTarihi || K.bugun())}"></div>
         <div class="field"><span class="field-label">Belge dili</span><div class="lang-seg" id="nwLang">${langSeg(dil, 'data-lang')}</div></div>
@@ -586,7 +586,7 @@
       ${intro}
       <div class="field"><label for="nwSeri">Seri No</label><input id="nwSeri" class="field-input" name="seriNo" placeholder="0299089" maxlength="60" value="${esc(d.seriNo || '')}"></div>
       <div class="field"><label for="nwModel">Makine Modeli</label><input id="nwModel" class="field-input" name="model" placeholder="LYM 1350 NS" value="${esc(d.model || base.model)}"></div>
-      <div class="field"><label for="nwMusteri">Alıcı Firma <small>belgede yazmaz, PDF dosya adında</small></label><input id="nwMusteri" class="field-input" name="musteri" placeholder="Firma adı" value="${esc(d.musteri || base.musteri)}"></div>
+      <div class="field"><label for="nwMusteri">Alıcı Firma <small>belgede yazmaz; PDF adında firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)</small></label><input id="nwMusteri" class="field-input" name="musteri" placeholder="Firma adı" value="${esc(d.musteri || base.musteri)}"></div>
       <div class="field-row">
         <div class="field"><label for="nwTarih">Düzenleme Tarihi</label><input id="nwTarih" class="field-input" type="date" name="tarih" value="${esc(K.bugun())}"></div>
         <div class="field"><span class="field-label">Belge dili</span><div class="lang-seg" id="nwLang">${langSeg(dil, 'data-lang', WxMetin.CE_DIL_SIRASI)}</div></div>
@@ -648,7 +648,7 @@
     { section: 'Makine' },
     { key: 'seriNo', label: 'Seri No', ph: '0699051', help: 'Depoda dosya adı olur: belgeler/<Seri No>.json' },
     { key: 'model', label: 'Makine Modeli', ph: 'ULT M200 3B' },
-    { key: 'musteri', label: 'Alıcı Firma', ph: 'Firma adı' },
+    { key: 'musteri', label: 'Alıcı Firma', ph: 'Firma adı', help: 'Belgede yazıldığı gibi; PDF adında firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)' },
     { key: 'teslimTarihi', label: 'Teslim Tarihi', type: 'date' },
     { section: 'Garanti' },
     {
@@ -674,7 +674,7 @@
     { key: 'model', label: 'Makine Modeli', ph: 'LYM 1350 NS', help: 'Tip / Model · Type / Model · Typ / Modell' },
     { key: 'imalYili', label: 'İmal Yılı', ph: '2026', half: true },
     { key: 'tarih', label: 'Düzenleme Tarihi', type: 'date', half: true },
-    { key: 'musteri', label: 'Alıcı Firma', ph: 'Firma adı', help: 'Belgede yazmaz; listede ve PDF dosya adında kullanılır' },
+    { key: 'musteri', label: 'Alıcı Firma', ph: 'Firma adı', help: 'Belgede yazmaz; listede kullanılır. PDF adında firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)' },
     { section: 'Ürün bilgileri', hint: 'taranmış belgedeki değerlerle gelir' },
     { key: 'marka', label: 'Marka', ph: 'Dolfin®' },
     { key: 'lvdRapor', label: 'LVD Test Raporu No', ph: '62024041.001' },

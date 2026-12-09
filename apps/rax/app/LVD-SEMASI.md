@@ -1,6 +1,6 @@
 # LVD test raporu md şeması
 
-Bir LVD (elektriksel güvenlik) test raporu = `lvd/<iş no>-<MÜŞTERİ>-<MODEL>/lvd.md` ve yanındaki fotoğraf klasörleri. Rapor **EN 60204-1:2018 Bölüm 18** (Doğrulama) yapısıyla kurulur; 2014/35/AB güvenlik hedefleri makinelerde 2006/42/AT Ek I 1.5.1 üzerinden uygulanır.
+Bir LVD (elektriksel güvenlik) test raporu = `lvd/<iş no>-<FİRMA KODU>-<MODEL>/lvd.md` ve yanındaki fotoğraf klasörleri. Rapor **EN 60204-1:2018 Bölüm 18** (Doğrulama) yapısıyla kurulur; 2014/35/AB güvenlik hedefleri makinelerde 2006/42/AT Ek I 1.5.1 üzerinden uygulanır.
 
 LVD raporları risk analizinden **ayrı** durur: risk analizi kodu ve `projects/`, `models/` dosyaları değişmez. Rapor bir risk analizine bağlanabilir (`risk analizi:`); bağlıysa uygulamadaki **Risk analizinden aktar** makine bilgilerini, elektrik ölçümlerini ve fotoğrafları LVD klasörüne **kopyalar** (yalnız boş alanlar doldurulur).
 
@@ -166,7 +166,7 @@ Güvenlik fonksiyonlarının validasyonu (EN ISO 13849-2) risk analizinde kalır
 Tür: `kapak` · `etiket` · `pano` · `kurulum` · `genel`. Ek B sırası: kurulum, kapak, etiket, pano, genel, gözle kontrol kanıtları.
 
 ### `# Sonuç` · `# Revizyonlar`
-Sonuç paragrafı yazılmazsa kurallara göre hazır cümle kullanılır. Revizyon tablosu risk analiziyle aynıdır (`| Rev | Tarih | Açıklama | Hazırlayan | Onaylayan |`); güncel revizyonun satırı ön bilgiden gelir. Revizyon yalnız doküman düzeltmesidir (test tekrarlanmamıştır; öntanımlı açıklama "Doküman düzeltmesi — test tekrarlanmamıştır | Document correction — test not repeated | Dokumentkorrektur — Prüfung nicht wiederholt"). Test yeniden yapıldıysa rev artırılmaz, bir sonraki test sırasıyla yeni LVD raporu açılır (`LVD-<seri no>-01`, klasör `<iş>-<MÜŞTERİ>-<MODEL>-01`). Rapor no, rev, tarih, müşteri ve kişiler / unvanlar uygulamada görüntüleyicinin üstündeki bilgi çubuğundan değiştirilir (taslak yoktur, rapor her zaman yayındır); aynı rapor no iki LVD raporunda kullanılamaz (kontrol: hata). Tanınmayan bölümler (`# Notlar` vb.) dosyada olduğu gibi korunur, rapora girmez.
+Sonuç paragrafı yazılmazsa kurallara göre hazır cümle kullanılır. Revizyon tablosu risk analiziyle aynıdır (`| Rev | Tarih | Açıklama | Hazırlayan | Onaylayan |`); güncel revizyonun satırı ön bilgiden gelir. Revizyon yalnız doküman düzeltmesidir (test tekrarlanmamıştır; öntanımlı açıklama "Doküman düzeltmesi — test tekrarlanmamıştır | Document correction — test not repeated | Dokumentkorrektur — Prüfung nicht wiederholt"). Test yeniden yapıldıysa rev artırılmaz, bir sonraki test sırasıyla yeni LVD raporu açılır (`LVD-<seri no>-01`, klasör `<iş>-<FİRMA KODU>-<MODEL>-01`). Rapor no, rev, tarih, müşteri ve kişiler / unvanlar uygulamada görüntüleyicinin üstündeki bilgi çubuğundan değiştirilir (taslak yoktur, rapor her zaman yayındır); aynı rapor no iki LVD raporunda kullanılamaz (kontrol: hata). Tanınmayan bölümler (`# Notlar` vb.) dosyada olduğu gibi korunur, rapora girmez.
 
 ## Fotoğraf ad kuralı
 

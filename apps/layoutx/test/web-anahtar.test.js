@@ -12,6 +12,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'app', 'web.js'), 'utf8');
+const KAYNAK = fs.readFileSync(path.join(__dirname, '..', 'belge', 'kaynak.js'), 'utf8');
 const KEY_ERROR = "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı";
 
 /** En küçük IndexedDB taklidi: web.js'in kullandığı get / getAll / put / delete ve işlem tamamlanması */
@@ -70,6 +71,7 @@ function load({ shared, meta, respond } = {}) {
     TextEncoder, TextDecoder, URL, Blob, atob, btoa, crypto: globalThis.crypto, structuredClone,
     setTimeout, clearTimeout, setInterval, clearInterval, console
   });
+  vm.runInContext(KAYNAK, ctx, { filename: 'kaynak.js' });   // LayoutKaynak (firmaKodu); sayfada da web.js'ten önce yüklenir
   vm.runInContext(SRC, ctx, { filename: 'web.js' });
   const W = vm.runInContext('LayoutWeb', ctx);
   return { W, ls, calls, idb };
@@ -161,4 +163,29 @@ test('web /api: kendi anahtarıyla bağlanma ve bağlantıyı kaldırma uçları
   const { W } = load();
   await assert.rejects(W.handle('POST', 'http://127.0.0.1/api/db/connect', { repo: 'a/b', token: 'kendi-test' }), /yok/);
   await assert.rejects(W.handle('POST', 'http://127.0.0.1/api/db/disconnect', {}), /yok/);
+});
+
+test('yeni proje (web): klasör adında müşterinin firma kodu, veri dosyası klasör adından, müşteri yazıldığı gibi', async () => {
+  const { W, idb } = load({ respond: (url) => (String(url).includes('sablon-layout-veri.json') ? reply({ body: { makine: {} } }) : reply({ status: 401 })) });
+  const r = await W._ic.create({ makine: { seri_no: '1234567', musteri: 'Örnek Firma GmbH', model: 'MAKINE 1' } });
+  assert.equal(r.name, '1234567-ORNEKF-MAKINE 1');
+  const rec = idb.stores.files.get('projects/1234567-ORNEKF-MAKINE 1/1234567-ornekf-makine-1-layout-veri.json');
+  assert.ok(rec, 'veri dosyası: <klasör adı slug, küçük harf>-layout-veri.json');
+  const mk = JSON.parse(new TextDecoder().decode(rec.bytes)).makine;
+  assert.equal(mk.musteri, 'Örnek Firma GmbH');
+  assert.equal(mk.proje, '1234567-ORNEKF-MAKINE 1');
+  assert.equal(mk.dosya_adi, '1234567-ORNEKF-MAKINE-1-Layout');
+  await assert.rejects(W._ic.create({ makine: { seri_no: '1234568', musteri: '&&', model: 'M' } }), /firma kodu/);
+});
+
+test('firma kodu (belge/kaynak.js): büyük harf, Türkçe harfsiz, yalnız harf-rakam, en çok 6; PDF adında da kod', () => {
+  const K = require('../belge/kaynak.js');
+  assert.equal(K.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.equal(K.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.equal(K.firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.equal(K.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.equal(K.firmaKodu('ırmak'), 'IRMAK');
+  assert.equal(K.fileName({ makine: { proje: '1234567-ORNEKF-MAKINE 1' } }), '1234567-ORNEKF-MAKINE 1 INSTALLATION LAYOUT');
+  // Adında seri olmayan eski proje: seri, müşterinin firma kodu, model
+  assert.equal(K.fileName({ makine: { proje: 'makine1', seri_no: '1234567', musteri: { tr: 'Örnek Firma GmbH' }, model: 'MAKINE 1' } }), '1234567-ORNEKF-MAKINE 1 INSTALLATION LAYOUT');
 });

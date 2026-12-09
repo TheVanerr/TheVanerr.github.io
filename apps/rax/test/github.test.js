@@ -310,3 +310,29 @@ test('kayıtlı listeyle açılışta da depo denetimi yapılır: anahtar geçer
   assert.equal(r.github.auth, true);
   assert.equal(r.github.message, "DOCX'teki ortak anahtar geçersiz ya da süresi dolmuş: DOCX ana ekranı → Veri bağlantısı", "anahtar sorulmaz, DOCX'e yönlendirilir");
 });
+
+/* ─── Klasör adı: firma kodu (RaUtil; asıl tanım DOCX kabuk/makine-cekirdek.js > firmaKodu) ─── */
+
+test('firma kodu: büyük harf, Türkçe harf İngilizceye, yalnız harf ve rakam, en çok 6 karakter', () => {
+  const U = require('../app/js/util.js');
+  assert.equal(U.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.equal(U.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.equal(U.firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.equal(U.firmaKodu('çiğdem'), 'CIGDEM');
+  assert.equal(U.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.equal(U.firmaKodu('ırmak'), 'IRMAK');
+  assert.equal(U.firmaKodu('Âlîûs'), 'ALIUS');
+  assert.equal(U.firmaKodu(''), '');
+});
+
+test('yeni klasör adı: <iş no>-<FİRMA KODU>-<MODEL>; makine raporu <iş no>-<FİRMA KODU>; PDF adında da kod', () => {
+  const U = require('../app/js/util.js');
+  assert.equal(U.klasorAdi('1234567', 'Örnek Firma GmbH', 'kbn 1b 1500'), '1234567-ORNEKF-KBN 1B 1500');
+  assert.equal(U.klasorAdi('1234567', '', 'KBN 1B'), '1234567-KBN 1B', 'firma yoksa atlanır');
+  assert.equal(U.klasorAdi('1234567', 'Örnek Firma GmbH'), '1234567-ORNEKF', 'makine raporu klasörü');
+  assert.equal(U.klasorAdi(' 1234567 ', 'a/b', 'X:Y'), '1234567-AB-XY');
+  // Eski adlı klasör olduğu gibi PDF adı olur; adında seri yoksa alanlardan, müşteri firma koduna iner
+  assert.equal(U.pdfName(U.pdfBase('1234567-ORNEKFIRMA-MAKINE 1', ['1234567', 'Örnek Firma', 'MAKINE 1']), 'risk'), '1234567-ORNEKFIRMA-MAKINE 1 RISK ASSESSMENT REPORT.pdf');
+  assert.equal(U.pdfName(U.pdfBase('makine1', ['1234567', 'Örnek Firma GmbH', 'MAKINE 1']), 'risk'), '1234567-ORNEKF-MAKINE 1 RISK ASSESSMENT REPORT.pdf');
+  assert.equal(U.pdfName(U.pdfBase('1234567-ORNEKF-MAKINE 1-01', [], true), 'lvd'), '1234567-ORNEKF-MAKINE 1 LVD TEST REPORT.pdf');
+});

@@ -5,7 +5,7 @@
              pythonw layout_app.py --app    hafif uygulama: kendi penceresinde açılır, pencere kapanınca kapanır (masaüstü simgesi)
              pythonw layout_app.py --protocol layoutx://start   app/baslat.html'deki "Başlat" düğmesi (sunucu arka planda)
              python layout_app.py --install / --uninstall      masaüstü + Başlat menüsü simgesi ve layoutx:// bağlantısı
-Projeler:    LAYOUT/projects/<seri no>-<MÜŞTERİ>-<MODEL>/
+Projeler:    LAYOUT/projects/<seri no>-<FİRMA KODU>-<MODEL>/  (firma kodu: firma_kodu, en çok 6 harf)
 Akış:        Yeni proje (kapak bilgileri) -> STEP yükle -> boru hattı (OCP okuma, üçgenleme, VTK görünümler, geometri)
              -> bölümleri düzenle (otomatik kayıt + canlı önizleme) -> PDF / HTML indir (belge tarayıcıda belge/kaynak.js ile üretilir).
 Yalnızca standart kütüphane + numpy; ağır işler tools/ betiklerine alt süreç olarak verilir.
@@ -55,9 +55,16 @@ def slug(s):
     return re.sub(r"[^A-Za-z0-9]+", "-", str(s).translate(TR_MAP)).strip("-")
 
 
-def ascii_upper(s):
-    """Klasör adındaki müşteri: Türkçe karaktersiz büyük harf (örn. ŞİŞECAM -> SISECAM)."""
-    return str(s).translate(TR_MAP).upper()
+FIRMA_HARF = str.maketrans("ÇĞİÖŞÜÂÎÛ", "CGIOSUAIU")
+FIRMA_EN = 6
+
+
+def firma_kodu(s):
+    """Firma kodu (klasör adındaki FİRMA): büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9, en çok 6 karakter
+    ("ORNEKFIRMA GmbH" -> "ORNEKF", "Örnekçi" -> "ORNEKC"). Asıl tanım DOCX'te kabuk/makine-cekirdek.js > firmaKodu;
+    web sürümündeki kopya belge/kaynak.js > firmaKodu. Üçü aynı kalmalı (tools/test_layout_db.py denetler)."""
+    u = ("" if s is None else str(s)).upper().translate(FIRMA_HARF)
+    return re.sub(r"[^A-Z0-9]", "", u)[:FIRMA_EN]
 
 
 def proj_dir(name):
@@ -224,7 +231,11 @@ def create_project(req):
     seri, musteri, model = (safe_name(m.get(k)) for k in ("seri_no", "musteri", "model"))
     if not seri or not musteri or not model:
         raise ValueError("Seri no, müşteri ve model gerekli")
-    name = safe_name(f"{seri}-{ascii_upper(musteri)}-{model}")
+    # Klasör adında müşterinin firma kodu; makine bilgisindeki müşteri yazıldığı gibi kalır
+    kod = firma_kodu(musteri)
+    if not kod:
+        raise ValueError("Müşteriden firma kodu çıkmadı: harf ya da rakam gerekli")
+    name = safe_name(f"{seri}-{kod}-{model}")
     d = proj_dir(name)
     if os.path.exists(d):
         raise ValueError(f"Bu proje zaten var: {name}")
@@ -243,7 +254,7 @@ def create_project(req):
     mk["seri_no"], mk["model"] = seri, model
     mk["musteri"] = m.get("musteri").strip()
     mk["proje"] = name
-    mk["dosya_adi"] = slug(f"{seri}-{ascii_upper(musteri)}-{model}") + "-Layout"
+    mk["dosya_adi"] = slug(f"{seri}-{kod}-{model}") + "-Layout"
     mk.setdefault("firma", "DOLFIN")
     mk["tarih"] = mk.get("tarih") or datetime.date.today().strftime("%d.%m.%Y")
     mk["rev"] = mk.get("rev") or "00"

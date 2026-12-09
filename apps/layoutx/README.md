@@ -48,6 +48,8 @@ kurulmuş uygulama kaldırılıp bu adresten yeniden kurulur. Veriler GitHub'dak
 | `tools/` | STEP okuma, görünümler, şablon, çeviri sözlüğü, site üretimi, test |
 | `projects/` | Projeler (programla gelmez; veritabanı deposundan eşitlenir) |
 
+Proje klasörü `projects/<seri no>-<FİRMA KODU>-<MODEL>/`: firma kodu müşteriden (büyük harf, Türkçe harfsiz, yalnız A-Z 0-9, en çok 6: ORNEKFIRMA → ORNEKF; masaüstü `layout_app.firma_kodu`, web `belge/kaynak.js` > `firmaKodu`); belgede müşteri yazıldığı gibi kalır, eski adlı projeler açılır.
+
 Ayrıntılar: [tools/README.md](tools/README.md) · pafta standardı: [LAYOUT-KURALLARI.md](LAYOUT-KURALLARI.md)
 
 Test: `python tools/test_layout_db.py`

@@ -41,3 +41,23 @@ test('yeni projeye yalnız kılavuz içeriği ve DATA geçer', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('yeni proje adında firma koda iner: klasör, proje_adi ve DATA adı kodlu', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dx-core-'));
+  try {
+    write(root, 'projects/demo/demo.yaml', 'proje_adi: DEMO\nmodel: demo\nsablon: true\ndiller: [tr]\n');
+    write(root, 'projects/demo/DEMO DATA', '[PROJE]\nModel: DEMO\n');
+    write(root, 'projects/demo/01-introduction/introduction.tr.md', '# 1. GİRİŞ\n');
+    const r = createProject(root, ' 1234567 - Örnek Firma GmbH - DEMO 40 ', 'demo', 'tr');
+    assert.strictEqual(r.ok, true, r.error);
+    assert.strictEqual(r.label, '1234567-ORNEKF-DEMO 40');
+    assert.strictEqual(r.slug, '1234567-ORNEKF-DEMO-40');
+    const dir = path.join(root, 'projects', r.slug);
+    assert.ok(fs.existsSync(path.join(dir, '1234567-ORNEKF-DEMO 40 DATA')));
+    assert.match(fs.readFileSync(path.join(dir, 'project.yaml'), 'utf8'), /proje_adi: 1234567-ORNEKF-DEMO 40/);
+    // Başka biçimdeki ad olduğu gibi
+    assert.strictEqual(createProject(root, 'deneme kilavuz', 'demo', 'tr').label, 'deneme kilavuz');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -392,19 +392,32 @@
   const ceYolu = (seri) => `${CE_DIR}/${dosyaAdi(seri)}.json`;
   const ceYoluMu = (path) => new RegExp(`^${CE_DIR}/[^/]+\\.json$`).test(path);
 
+  /**
+   * Firma kodu (PDF adındaki FİRMA): büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9, en çok 6 karakter
+   * ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Asıl tanım DOCX'te `kabuk/makine-cekirdek.js` > `firmaKodu`;
+   * bu yerel kopya onunla aynı kalmalı (program dosyadan da açıldığı için kabuktan yüklenmez).
+   */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
   /** PDF dosya adındaki İngilizce belge adı (bütün DOCX uygulamalarında "<makine> <BELGE ADI>.pdf") */
   const PDF_BELGE_ADLARI = { garanti: 'WARRANTY CERTIFICATE', ce: 'EC DECLARATION OF CONFORMITY' };
 
   /**
    * "1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf", "… EC DECLARATION OF CONFORMITY.pdf".
-   * Belge dosyası yalnız seri no taşıdığı için ad seri, müşteri, modelden kurulur (boş olan atlanır). Dil eki yoktur:
+   * Belge dosyası yalnız seri no taşıdığı için ad seri, müşterinin firma kodu (firmaKodu), modelden kurulur (boş olan atlanır;
+   * belgede müşteri yazıldığı gibi kalır). Dil eki yoktur:
    * birden çok dil seçilse de ad aynıdır. Windows'ta yasak işaretler "-" olur.
    * @param tur 'garanti' (varsayılan) ya da 'ce'
    */
   function pdfDosyaAdi(belge, tur) {
     const t = tur === 'ce' ? 'ce' : 'garanti';
     const b = t === 'ce' ? ceNormalize(belge) : belgeNormalize(belge);
-    const parts = [b.seriNo, b.musteri, b.model].map(clean).filter(Boolean);
+    const parts = [clean(b.seriNo), firmaKodu(b.musteri), clean(b.model)].filter(Boolean);
     const name = `${parts.join('-')}${parts.length ? ' ' : ''}${PDF_BELGE_ADLARI[t]}`;
     return `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim()}.pdf`;
   }
@@ -457,6 +470,7 @@
     ceYolu,
     ceYoluMu,
     PDF_BELGE_ADLARI,
+    firmaKodu,
     pdfDosyaAdi,
     encode,
     decode

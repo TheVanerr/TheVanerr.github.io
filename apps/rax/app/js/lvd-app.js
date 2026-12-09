@@ -68,7 +68,7 @@
   }
   const chip = (cls, t) => `<span class="chip ${cls}">${t}</span>`;
   const stateChip = (s, req) => { const [c, t] = (s === 'none' || s === 'skip') && req ? ['amber', 'yapılmadı'] : STATE[s] || STATE.open; return chip(c, t); };
-  const slug = (s) => String(s || '').trim().toLocaleUpperCase('tr').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').slice(0, 40);
+  // Yeni klasör adı U.klasorAdi: "<iş no>-<FİRMA KODU>-<MODEL>" (firma kodu: büyük harf, Türkçe harfsiz, en çok 6)
   const safeFile = (s) => String(s || '').replace(/[\\/:*?"<>|#%]+/g, '').replace(/\s+/g, ' ').trim() || 'foto';
   const mlStr = (o) => { if (!o) return ''; if (typeof o === 'string') return o; const p = [o.tr || '', o.en || '', o.de || '']; while (p.length > 1 && !p[p.length - 1]) p.pop(); return p.join(' | '); };
   const decStr = (v) => (v == null ? '' : String(v).replace('.', ','));
@@ -384,7 +384,7 @@
     modal(`<h2>Yeni LVD test raporu</h2>
       <p>Rapor EN 60204-1 Bölüm 18 yapısıyla açılır (gözle kontrol listesi, ölçüm tabloları, fonksiyon testleri). Bir risk analizi seçerseniz makine bilgileri, elektrik ölçümleri ve fotoğrafları bu rapora kopyalanır; risk analizi değişmez.</p>
       <div class="field"><label>Bağlı risk analizi</label><select class="field-input" id="lnRa"><option value="">— bağlantı yok —</option>${opts(E.projects.filter((e) => !e.empty), 'Projeler')}${opts(E.units, 'Makine raporları')}</select></div>
-      <div class="field-row"><div class="field"><label>İş no</label><input class="field-input" id="lnNo" placeholder="0499051"></div><div class="field"><label>Müşteri (kısa)</label><input class="field-input" id="lnCu" placeholder="ACME"></div></div>
+      <div class="field-row"><div class="field"><label>İş no</label><input class="field-input" id="lnNo" placeholder="0499051"></div><div class="field"><label>Firma kodu</label><input class="field-input" id="lnCu" placeholder="ORNEKF" autocomplete="off"></div></div>
       <div class="field-row"><div class="field"><label>Model</label><input class="field-input" id="lnMo" placeholder="KBN 2B 1200"></div><div class="field"><label>Makine seri no</label><input class="field-input" id="lnSn" placeholder="boşsa iş no"></div></div>
       <div class="field"><label>Test tarihi</label><input class="field-input" id="lnDate" value="${esc(todayStr())}"></div>
       <div class="hint" id="lnDoc"></div>
@@ -398,8 +398,9 @@
         if (!e) return;
         const m = e.meta || {};
         box.querySelector('#lnNo').value = m.job || e.name.split('-')[0];
+        // Eski adlı klasör (uzun firma yazımı) de okunur; kutuya firma kodu gelir
         const cu = e.kind === 'proje' ? (e.name.split('-')[1] || m.customer || '') : (e.name.split('-').slice(1).join('-') || m.customer || '');
-        box.querySelector('#lnCu').value = cu;
+        box.querySelector('#lnCu').value = U.firmaKodu(cu);
         customerFull = m.customer || '';
         box.querySelector('#lnMo').value = (e.kind === 'birim' ? ((e.model || {}).meta || {}).model : m.model) || '';
         box.querySelector('#lnSn').value = '';
@@ -415,23 +416,31 @@
       };
       function showDoc() {
         const p = plan();
-        box.querySelector('#lnDoc').innerHTML = p.docNo ? `Rapor no: <b>${esc(p.docNo)}</b> · Rev. 00 — ${p.seq === 0 ? 'bu makinenin ilk (fabrika) testi' : `bu makinenin ${p.seq + 1}. testi (önceki: ${esc(LVD.docNoFor(p.serial, p.seq - 1))})`}. Dokümandaki düzeltmeler numarayı değiştirmez, revizyon artar.` : 'Rapor no seri noya göre verilir: LVD-<seri no>-00 (fabrika testi).';
+        const ad = U.klasorAdi(box.querySelector('#lnNo').value, box.querySelector('#lnCu').value, box.querySelector('#lnMo').value);
+        box.querySelector('#lnDoc').innerHTML = (ad ? `Klasör: <b>${esc(DIR)}/${esc(ad)}${p.seq ? `-${String(p.seq).padStart(2, '0')}` : ''}</b> · firma kodu en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF).<br>` : '') + (p.docNo ? `Rapor no: <b>${esc(p.docNo)}</b> · Rev. 00 — ${p.seq === 0 ? 'bu makinenin ilk (fabrika) testi' : `bu makinenin ${p.seq + 1}. testi (önceki: ${esc(LVD.docNoFor(p.serial, p.seq - 1))})`}. Dokümandaki düzeltmeler numarayı değiştirmez, revizyon artar.` : 'Rapor no seri noya göre verilir: LVD-<seri no>-00 (fabrika testi).');
       }
       box.querySelector('#lnNo').addEventListener('input', showDoc);
       box.querySelector('#lnSn').addEventListener('input', showDoc);
+      box.querySelector('#lnMo').addEventListener('input', showDoc);
+      box.querySelector('#lnCu').addEventListener('input', () => {
+        const f = box.querySelector('#lnCu');
+        const k = U.firmaKodu(f.value);
+        if (f.value !== k) f.value = k;
+        showDoc();
+      });
       raSel.onchange = prefill;
       if (presetLink) prefill();
       showDoc();
       box.querySelector('[data-x]').onclick = close;
       box.querySelector('#lnGo').onclick = async () => {
         const no = box.querySelector('#lnNo').value.trim();
-        const cuShort = box.querySelector('#lnCu').value.trim();
+        const cuShort = U.firmaKodu(box.querySelector('#lnCu').value);
         const mo = box.querySelector('#lnMo').value.trim();
         if (!no || !mo) { toast('İş no ve model gerekli', true); return; }
         const link = raSel.value;
         const p = plan();
         // Aynı makinenin sonraki testi ayrı klasörde: …-01, …-02
-        const base = `${DIR}/${no}-${cuShort ? `${slug(cuShort)}-` : ''}${slug(mo)}`;
+        const base = `${DIR}/${U.klasorAdi(no, cuShort, mo)}`;
         let dir = p.seq ? `${base}-${String(p.seq).padStart(2, '0')}` : base;
         const go = box.querySelector('#lnGo');
         const info = box.querySelector('#lnInfo');

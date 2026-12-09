@@ -101,7 +101,7 @@ function makePidx(t) {
   write(root, 'P&ID/data/kod-en.csv', 'KOD;NAME;DESCRIPTION\nV31;Tank 1 drain valve open;Drain\n');
   write(root, 'ML/kayitlar/kodlar.json', JSON.stringify({ kodlar: [{ kod: 'PPS13', aciklama: '1. Proses Tankı Lift Pistonu Açık Sensörü' }] }));
   write(root, 'ML/kayitlar/0699051.json', JSON.stringify({ id: 'm1', seriNo: '0699051', firma: 'ÖRNEK', model: 'ULT M200 3B', kodlar: ['V47', 'PS06'] }));
-  const id = '0699051-ÖRNEK-ULT M200 3B';
+  const id = '0699051-ORNEK-ULT M200 3B';
   write(root, `P&ID/projects/${id}/proje.json`, JSON.stringify({ seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B' }));
   write(root, `P&ID/projects/${id}/pid/cizim.json`, JSON.stringify({
     schema: 1,
@@ -135,6 +135,19 @@ test('PDF adı: proje klasörü + PNEUMATIC DIAGRAM; dil eki yok, alt çıktı e
   const pid = fs.readFileSync(path.join(__dirname, '../../../../../P-IDX/P&ID/codes/host.js'), 'utf8');
   const rule = (src) => /function pdfBaseName[\s\S]*?\n {2}\}\n/.exec(src)[0];
   assert.equal(rule(own), rule(pid));
+  // Firma kodu ve proje adı kuralı da aynı (asıl tanım kabuk/makine-cekirdek.js > firmaKodu)
+  const kod = (src) => /const FIRMA_HARF[\s\S]*?function projectIdOf[\s\S]*?\n {2}\}\n/.exec(src)[0];
+  assert.equal(kod(own), kod(pid));
+});
+
+test('firma kodu: büyük harf, Türkçe harf İngilizceye, yalnız harf ve rakam, en çok 6; proje adında kod', () => {
+  assert.equal(Host.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.equal(Host.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.equal(Host.firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.equal(Host.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.equal(Host.firmaKodu('ırmak'), 'IRMAK');
+  assert.equal(Host.projectIdOf('1234567', 'Örnek Firma', 'MAKINE 1'), '1234567-ORNEKF-MAKINE 1');
+  assert.equal(Host.pdfBaseName(null, { seriNo: '1234567', musteri: 'Örnek Firma', model: 'M' }), '1234567-ORNEKF-M');
 });
 
 test('P&ID çiziminden kodlar: sembol kodu ve nottaki ikinci kod', () => {
@@ -171,14 +184,14 @@ test('P&IDX okuyucu: projeler, makine kaydı kodları ve çok dilli katalog', as
 test('pnömatik proje: oluşturma, P&ID bağlantısı, kaydetme ve listeleme', async (t) => {
   const root = makeApp(t);
   const store = Host.createStore(new DirHandle(root));
-  const created = await store.engine.createProject({ seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B', pidProje: '0699051-ÖRNEK-ULT M200 3B' });
+  const created = await store.engine.createProject({ seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B', pidProje: '0699051-ORNEK-ULT M200 3B' });
   assert.ok(created.ok);
-  assert.equal(created.id, '0699051-ÖRNEK-ULT M200 3B');
+  assert.equal(created.id, '0699051-ORNEK-ULT M200 3B');
   assert.ok(fs.existsSync(path.join(root, 'PNOMATIK/projects', created.id, 'pnomatik/cikti')));
   const again = await store.engine.createProject({ seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B' });
   assert.equal(again.ok, false);
   const read = await store.engine.readProject(created.id);
-  assert.equal(read.meta.pidProje, '0699051-ÖRNEK-ULT M200 3B');
+  assert.equal(read.meta.pidProje, '0699051-ORNEK-ULT M200 3B');
   assert.equal(read.meta.pidEtiket, true);
   assert.equal(read.meta.rev, '00', 'yeni proje ilk yayındır');
   assert.match(read.meta.tarih, /^\d{4}-\d{2}-\d{2}$/);
@@ -224,15 +237,16 @@ test('proje adı: pnömatik proje yeni ada taşınır, çizim ve P&ID bağlantı
   const root = tempDir(t, 'pnomatikx-ad');
   write(root, 'PNOMATIK/data/ayarlar.json', '{}');
   const store = Host.createStore(new DirHandle(root));
-  const created = await store.engine.createProject({ seriNo: '0399067', musteri: 'BİRLİK', model: 'KBN 2B 1650', pidProje: '0399067-BİRLİK-KBN 2B 1650' });
+  const created = await store.engine.createProject({ seriNo: '0399067', musteri: 'Örnek Firma', model: 'KBN 2B 1650', pidProje: '0399067-ORNEKF-KBN 2B 1650' });
   assert.ok(created.ok, created.error);
   write(root, `PNOMATIK/projects/${created.id}/pnomatik/cizim.json`, '{"schema":1,"sheets":[]}\n');
-  const res = await store.engine.renameProject({ id: created.id, seriNo: '0399067', musteri: 'BİRLİK', model: 'KBN 2B 1500' });
+  const res = await store.engine.renameProject({ id: created.id, seriNo: '0399067', musteri: 'Örnek Firma', model: 'KBN 2B 1500' });
   assert.ok(res.ok, res.error);
-  assert.equal(res.id, '0399067-BİRLİK-KBN 2B 1500');
+  assert.equal(res.id, '0399067-ORNEKF-KBN 2B 1500');
   assert.ok(!fs.existsSync(path.join(root, 'PNOMATIK', 'projects', created.id)));
   const meta = JSON.parse(fs.readFileSync(path.join(root, 'PNOMATIK', 'projects', res.id, 'proje.json'), 'utf8'));
   assert.equal(meta.model, 'KBN 2B 1500');
-  assert.equal(meta.pidProje, '0399067-BİRLİK-KBN 2B 1650', 'P&ID bağlantısı korunur');
+  assert.equal(meta.musteri, 'Örnek Firma', 'antette müşteri yazıldığı gibi');
+  assert.equal(meta.pidProje, '0399067-ORNEKF-KBN 2B 1650', 'P&ID bağlantısı korunur');
   assert.equal(fs.readFileSync(path.join(root, 'PNOMATIK', 'projects', res.id, 'pnomatik', 'cizim.json'), 'utf8'), '{"schema":1,"sheets":[]}\n');
 });

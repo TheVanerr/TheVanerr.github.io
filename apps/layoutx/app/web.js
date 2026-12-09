@@ -209,7 +209,10 @@ const LayoutWeb = (() => {
     const musteri = safe(m.musteri);
     const model = safe(m.model);
     if (!seri || !musteri || !model) throw err(t('Seri no, müşteri ve model gerekli'));
-    const name = safe(`${seri}-${ascii(musteri).toUpperCase()}-${model}`);
+    // Klasör adında müşterinin firma kodu (belge/kaynak.js > firmaKodu); makine bilgisindeki müşteri yazıldığı gibi kalır
+    const kod = LayoutKaynak.firmaKodu(musteri);
+    if (!kod) throw err(t('Müşteriden firma kodu çıkmadı: harf ya da rakam gerekli'));
+    const name = safe(`${seri}-${kod}-${model}`);
     if (await veriRec(name)) throw err(t('Bu proje zaten var: {n}', { n: name }));
     let data;
     if (body.kopya) {
@@ -221,7 +224,7 @@ const LayoutWeb = (() => {
     ['seri_no', 'musteri', 'model', 'tam_ad', 'firma', 'hazirlayan', 'kontrol', 'onay', 'tarih', 'rev'].forEach((k) => {
       if (m[k] != null && m[k] !== '') mk[k] = m[k];
     });
-    Object.assign(mk, { seri_no: seri, model, musteri: String(m.musteri).trim(), proje: name, dosya_adi: `${slug(`${seri}-${ascii(musteri).toUpperCase()}-${model}`)}-Layout` });
+    Object.assign(mk, { seri_no: seri, model, musteri: String(m.musteri).trim(), proje: name, dosya_adi: `${slug(`${seri}-${kod}-${model}`)}-Layout` });
     if (!mk.firma) mk.firma = 'DOLFIN';
     if (!mk.rev) mk.rev = '00';
     if (!mk.tarih) {
@@ -725,5 +728,5 @@ const LayoutWeb = (() => {
   }
 
   if (active) Sync.start();
-  return { active, handle, upload, images, saveOutput, Sync, tracked, VERI, _ic: { sharedToken, dbState, remote, KEY_ERROR } };
+  return { active, handle, upload, images, saveOutput, Sync, tracked, VERI, _ic: { sharedToken, dbState, remote, KEY_ERROR, create } };
 })();

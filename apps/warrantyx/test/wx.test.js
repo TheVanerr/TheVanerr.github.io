@@ -98,13 +98,27 @@ test('silme onayı GitHub gibi: seri no ve /onaylıyorum baştan sona aynen yaz�
   assert.ok(!WxKayit.silmeOnaylandi('', '/onaylıyorum'), 'seri no boşsa silme açılmaz');
 });
 
-test('PDF dosya adı: seri-müşteri-model WARRANTY CERTIFICATE; dil eki yok', () => {
+test('firma kodu: büyük harf, Türkçe harf İngilizceye, yalnız harf ve rakam, en çok 6 karakter', () => {
+  assert.equal(WxKayit.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.equal(WxKayit.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.equal(WxKayit.firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.equal(WxKayit.firmaKodu('çiğdem'), 'CIGDEM');
+  assert.equal(WxKayit.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.equal(WxKayit.firmaKodu('ırmak'), 'IRMAK');
+  assert.equal(WxKayit.firmaKodu('Âlîûs'), 'ALIUS');
+  assert.equal(WxKayit.firmaKodu(''), '');
+});
+
+test('PDF dosya adı: seri-firma kodu-model WARRANTY CERTIFICATE; dil eki yok', () => {
   const b = { seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1', dil: 'de' };
   assert.equal(WxKayit.pdfDosyaAdi(b), '1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf');
   assert.equal(WxKayit.pdfDosyaAdi(b, 'garanti'), '1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf');
   // Boş alan atlanır; Windows'ta yasak işaretler "-" olur
   assert.equal(WxKayit.pdfDosyaAdi({ seriNo: '1234567', model: 'MAKINE 1' }), '1234567-MAKINE 1 WARRANTY CERTIFICATE.pdf');
-  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: 'A/B', musteri: 'C:D' }), 'A-B-C-D WARRANTY CERTIFICATE.pdf');
+  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: 'A/B', musteri: 'C:D' }), 'A-B-CD WARRANTY CERTIFICATE.pdf');
+  // Müşterinin tam adı belgede kalır, PDF adında firma kodu yazar
+  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: '1234567', musteri: 'Örnek Firma GmbH', model: 'MAKINE 1' }), '1234567-ORNEKF-MAKINE 1 WARRANTY CERTIFICATE.pdf');
+  assert.equal(WxKayit.belgeNormalize({ seriNo: '1234567', musteri: 'Örnek Firma GmbH' }).musteri, 'Örnek Firma GmbH');
   assert.equal(WxKayit.tarihYaz('2026-11-10'), '10.11.2026');
   assert.equal(WxKayit.tarihYaz(''), '');
 });
@@ -179,10 +193,11 @@ test('CE belgesi ce/ klasöründe durur; garanti belgesiyle aynı seri no çakı
   assert.equal(WxKayit.imzaAdiTemizle('.png'), 'imza');
 });
 
-test('CE PDF dosya adı: seri-müşteri-model EC DECLARATION OF CONFORMITY; dil eki yok', () => {
+test('CE PDF dosya adı: seri-firma kodu-model EC DECLARATION OF CONFORMITY; dil eki yok', () => {
   const b = { seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1', dil: 'de' };
   assert.equal(WxKayit.pdfDosyaAdi(b, 'ce'), '1234567-FIRMA-MAKINE 1 EC DECLARATION OF CONFORMITY.pdf');
   assert.equal(WxKayit.pdfDosyaAdi({ seriNo: '1234567', musteri: '', model: 'MAKINE 1' }, 'ce'), '1234567-MAKINE 1 EC DECLARATION OF CONFORMITY.pdf');
+  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: '1234567', musteri: 'Örnek Firma GmbH', model: 'MAKINE 1' }, 'ce'), '1234567-ORNEKF-MAKINE 1 EC DECLARATION OF CONFORMITY.pdf');
   assert.deepEqual(WxMetin.CE_DIL_SIRASI.map(([id]) => id), ['tr', 'en', 'de'], 'CE dilleri TR, EN, DE sırasıyla');
 });
 

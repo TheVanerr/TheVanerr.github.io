@@ -125,6 +125,7 @@ const PidApp = (() => {
           <div class="field"><label for="npSeri">Seri no</label><input id="npSeri" class="field-input" placeholder="0699051" required></div>
           <div class="field"><label for="npMusteri">Müşteri</label><input id="npMusteri" class="field-input" placeholder="ÖRNEK" required></div>
           <div class="field"><label for="npModel">Model</label><input id="npModel" class="field-input" placeholder="ULT M200 3B" required></div>
+          <div class="field-help" id="npAdBilgi"></div>
           <div class="field-row">
             <div class="field"><label for="npKod">Kod sistemi</label><select id="npKod" class="field-input">
               <option value="iec81346">IEC 81346 (=CM1-GP1)</option><option value="ml">ML, eski (PE02)</option></select></div>
@@ -138,6 +139,11 @@ const PidApp = (() => {
           </div>
         </form>
       </div>`;
+    // Proje adı canlı gösterilir: firma kodu müşteriden çıkar (büyük harf, Türkçe harfsiz, en çok 6)
+    const adBilgi = () => {
+      const id = window.PidxHost.projectIdOf($('npSeri').value, $('npMusteri').value, $('npModel').value);
+      $('npAdBilgi').textContent = `${id ? `Proje adı: ${id}. ` : ''}Adda firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF); antette müşteri yazıldığı gibi kalır.`;
+    };
     // Makine tipi modelden önerilir (ULT, RTS banyolu); elle seçilince model değişse de dokunulmaz
     let tipElle = false;
     const tipOner = () => { if (!tipElle) $('npTip').value = PpxIec.ayar({ model: $('npModel').value }).tip; };
@@ -146,6 +152,7 @@ const PidApp = (() => {
       $('npMusteri').value = machine ? machine.firma : '';
       $('npModel').value = machine ? machine.model : '';
       tipOner();
+      adBilgi();
     };
     $('npModel').addEventListener('input', tipOner);
     $('npTip').addEventListener('change', () => { tipElle = true; });
@@ -154,6 +161,8 @@ const PidApp = (() => {
       $('npMachine').value = fromMachine.id;
       fill(fromMachine);
     }
+    ['npSeri', 'npMusteri', 'npModel'].forEach((id) => $(id).addEventListener('input', adBilgi));
+    adBilgi();
     $('npSeri').focus();
     $('npCancel').addEventListener('click', () => { root.innerHTML = ''; });
     $('newProjectForm').addEventListener('submit', async (e) => {
@@ -599,7 +608,12 @@ const PidApp = (() => {
       toast('Proje no, müşteri ve model dolu olmalı', 'error');
       return;
     }
-    const next = parts.join('-');
+    // Yeni ad firma kodunu yazar (host.js > projectIdOf); müşteri antette yazıldığı gibi kalır
+    const next = window.PidxHost.projectIdOf(parts[0], parts[1], parts[2]);
+    if (!next) {
+      toast('Müşteriden firma kodu çıkmadı: harf ya da rakam gerekli', 'error');
+      return;
+    }
     if (next === state.projectId) {
       toast('Proje adı bu bilgilerle zaten aynı. Önce proje no, müşteri ya da modeli değiştirin.');
       return;
@@ -649,7 +663,7 @@ const PidApp = (() => {
   function exportBaseName() {
     if (state.projectId) return state.projectId;
     const m = state.editor.project;
-    return [m.seriNo, m.musteri, m.model].filter(Boolean).join('-');
+    return [m.seriNo, window.PidxHost.firmaKodu(m.musteri), m.model].filter(Boolean).join('-');
   }
 
   function hiddenLayers() {

@@ -12,7 +12,8 @@
      --tek                 bütün diller tek PDF'te (varsayılan: her dil ayrı PDF)
      --tasarim A,A,A       kapak, Safety, Cable tasarımı; varsayılan: veritabanındaki seçim
      --koy                 projeye yaz; verilmezse yalnız denenir, hiçbir yere yazılmaz
-     --proje <klasör>      proje klasörü; varsayılan: aynı kaynağı taşıyan proje ya da dosya adından (<seri>-<FİRMA>-<MODEL>)
+     --proje <klasör>      proje klasörü; varsayılan: aynı kaynağı taşıyan proje ya da dosya adından (<seri>-<FİRMA KODU>-<MODEL>; yeni klasörde firma
+                           en çok 6 harflik koda iner: ORNEKFIRMA → ORNEKF)
      --yine-de             eksik terim olsa da projeye yaz (eksikler kaynak dilde kalır)
      --cikis <klasör>      çıktı PDF'lerini bu klasöre de adlarıyla yaz
      --veri <klasör>       docx-veri; varsayılan: DOCX_VERI ya da docx'in yanındaki docx-veri
@@ -195,6 +196,8 @@ export async function cevir(a) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih) || Number.isNaN(Date.parse(tarih))) throw new Error(`tarih YYYY-AA-GG olmalı: ${tarih}`);
 
   const { projeler, depo } = await uygulamayiYukle(electricx, !!a.koy);
+  // --proje var olan klasörü (eski adlı da olsa) olduğu gibi seçer; yeni klasör adında firma koda iner (ProjeKayit.kodla)
+  const projeKlasor = a.proje && !(await ProjeKayit.oku(projeler, a.proje)) ? ProjeKayit.kodla(a.proje) : a.proje;
 
   const secilebilir = Motor.TEMEL_DILLER.concat(Ayarlar.hazirDiller());
   const bilinmeyen = a.dil.filter((d) => !secilebilir.includes(d));
@@ -219,7 +222,7 @@ export async function cevir(a) {
   const onaysiz = cevrilen.length ? Ceviri.onaysizlar(kaynak, cevrilen) : [];
   // Dosya adı DOCX'in ortak biçiminde: "<proje klasörü> ELECTRICAL SCHEMATIC" (klasör Kaydet'teki gibi bulunur)
   let kok;
-  try { kok = await ProjeKayit.bul(projeler, { klasor: a.proje, sha: await ProjeKayit.sha256(kaynakBayt), ad: kaynakAdi }); }
+  try { kok = await ProjeKayit.bul(projeler, { klasor: projeKlasor, sha: await ProjeKayit.sha256(kaynakBayt), ad: kaynakAdi }); }
   catch { kok = ProjeKayit.klasorAdi(kaynakAdi, []); }
   const cikti = await Motor.ciktilar({ kaynak, diller, ad, yedekAd, tarih, tasarim, ayri: !a.tek, kok });
 
@@ -261,7 +264,7 @@ export async function cevir(a) {
     if (eksik.length && !a.yineDe) {
       ozet.proje.neden = `${eksik.length} terim kütüphanede yok (sözlüğe ekleyin ya da --yine-de)`;
     } else {
-      const p = await ProjeKayit.ciktiKoy({ depo: projeler, klasor: a.proje, kaynakAdi, kaynakBayt, ad, tarih, tasarim, cikti, kim: KIM });
+      const p = await ProjeKayit.ciktiKoy({ depo: projeler, klasor: projeKlasor, kaynakAdi, kaynakBayt, ad, tarih, tasarim, cikti, kim: KIM });
       const kok = `SEMA/projeler/${p.klasor}`;
       const yol = (q) => ({ yol: q, tam: path.join(electricx, ...q.split('/')) });
       ozet.proje = {

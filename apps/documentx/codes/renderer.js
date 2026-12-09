@@ -626,7 +626,10 @@ async function openNewProject() {
   const status = document.getElementById('npStatus');
   status.textContent = '';
   status.className = 'np-status';
-  document.getElementById('npName').value = '';
+  const npName = document.getElementById('npName');
+  npName.value = '';
+  // "<seri>-<firma>-<model>" adında firma kodu alandan çıkınca düzelir (web/data-file.js > projeAdiKodla)
+  npName.onblur = () => { const k = DXDataFile.projeAdiKodla(npName.value); if (k !== npName.value.trim()) npName.value = k; };
   document.getElementById('npGo').disabled = false;
 
   try {

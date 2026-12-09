@@ -56,7 +56,7 @@ Carlito ve Selawik (SIL OFL), semboller DejaVu Sans alt kümesi (`assets/fonts/L
 
 ## LVD test raporu (elektriksel güvenlik)
 
-Risk analizinden ayrı bir rapor türüdür; veriler `lvd/<iş no>-<MÜŞTERİ>-<MODEL>/` klasöründe durur (biçim: [LVD-SEMASI.md](LVD-SEMASI.md)). Risk analizi kodu ve `projects/`, `models/` dosyaları değişmez; LVD modülleri yalnız okur.
+Risk analizinden ayrı bir rapor türüdür; veriler `lvd/<iş no>-<FİRMA KODU>-<MODEL>/` klasöründe durur (biçim: [LVD-SEMASI.md](LVD-SEMASI.md)). Risk analizi kodu ve `projects/`, `models/` dosyaları değişmez; LVD modülleri yalnız okur.
 
 - **Açmak:** ana ekranda **LVD Testleri** sekmesi ya da bir risk analizi açıkken üst çubukta **LVD** (bağlı rapor varsa açılır, yoksa o risk analizinden oluşturulur).
 - **Rapor no:** `LVD-<makine seri no>-<test sırası>`; `00` fabrika testi, aynı makinenin sonraki testi `01`, `02` … (yeni LVD raporu, klasör adına `-01` eklenir). Numara yeni rapor penceresinde kendiliğinden verilir; başka raporda kullanılan numara kaydedilmez. Dokümandaki düzeltme numarayı değiştirmez, rev artar.

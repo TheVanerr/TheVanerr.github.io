@@ -49,6 +49,24 @@
       .replace(/[. ]+$/, '');
   }
 
+  /**
+   * Firma kodu (proje adındaki FİRMA): büyük harf, Türkçe harf İngilizce harfe, yalnız A-Z ve 0-9, en çok 6 karakter
+   * ("ORNEKFIRMA GmbH" → "ORNEKF", "Örnekçi" → "ORNEKC"). Asıl tanım DOCX'te `kabuk/makine-cekirdek.js` > `firmaKodu`;
+   * bu yerel kopya onunla aynı kalmalı (program dosyadan açıldığı için kabuktan yüklenmez). Pnömatikteki kopyası da aynı (PNOMATIKX/PNOMATIK/codes/host.js).
+   */
+  const FIRMA_HARF = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'Â': 'A', 'Î': 'I', 'Û': 'U' };
+  const FIRMA_EN = 6;
+  function firmaKodu(s) {
+    return String(s == null ? '' : s).toLocaleUpperCase('tr-TR')
+      .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
+  }
+
+  /** Proje (klasör) adı "<seri>-<FİRMA KODU>-<model>"; biri boşsa ''. Müşteri alanı antette yazıldığı gibi kalır. */
+  function projectIdOf(seriNo, musteri, model) {
+    const parts = [sanitizeName(seriNo), firmaKodu(musteri), sanitizeName(model)];
+    return parts.some((p) => !p) ? '' : parts.join('-');
+  }
+
   function normalizeName(text) {
     return String(text || '').replace(/\s+/g, ' ').trim();
   }
@@ -81,7 +99,7 @@
     let id = String(projectId || '').trim();
     if (id.split('-').length > 3) id = id.replace(/-\d{2}$/, '');
     if (id && (!seri || id.includes(seri))) return id;
-    return [m.seriNo, m.musteri, m.model].map((v) => String(v || '').trim()).filter(Boolean).join('-');
+    return [String(m.seriNo || '').trim(), firmaKodu(m.musteri), String(m.model || '').trim()].filter(Boolean).join('-');
   }
 
   /** @param part alt çıktının eki (yalnız kapak: COVER, yalnız açıklama: DESCRIPTION); yoksa tam belge */
@@ -344,8 +362,10 @@
     if (!seri) return null;
     const same = machines.filter((m) => lower(m.seriNo) === seri);
     if (same.length <= 1) return same[0] || null;
-    return same.find((m) => lower(m.firma) === lower(meta.musteri) && lower(m.model) === lower(meta.model)) ||
-      same.find((m) => lower(m.firma) === lower(meta.musteri)) ||
+    // Firma kodla karşılaştırılır: eski yazım (ORNEKFIRMA GmbH) ile kodu (ORNEKF) aynı firma sayılır
+    const ayniFirma = (m) => firmaKodu(m.firma) === firmaKodu(meta.musteri);
+    return same.find((m) => ayniFirma(m) && lower(m.model) === lower(meta.model)) ||
+      same.find(ayniFirma) ||
       null;
   }
 
@@ -800,7 +820,8 @@
       const musteri = sanitizeName(input?.musteri);
       const model = sanitizeName(input?.model);
       if (!seriNo || !musteri || !model) return { ok: false, error: 'Seri no, müşteri ve model gerekli' };
-      const id = `${seriNo}-${musteri}-${model}`;
+      const id = projectIdOf(seriNo, musteri, model);
+      if (!id) return { ok: false, error: 'Müşteriden firma kodu çıkmadı: harf ya da rakam gerekli' };
       const base = projectPath(id);
       if (await tryDir(base)) return { ok: false, error: 'Bu proje zaten var' };
       await ensureWritable();
@@ -885,7 +906,8 @@
       const musteri = sanitizeName(input.musteri);
       const model = sanitizeName(input.model);
       if (!seriNo || !musteri || !model) return { ok: false, error: 'Seri no, müşteri ve model gerekli' };
-      const id = `${seriNo}-${musteri}-${model}`;
+      const id = projectIdOf(seriNo, musteri, model);
+      if (!id) return { ok: false, error: 'Müşteriden firma kodu çıkmadı: harf ya da rakam gerekli' };
       const meta = Object.assign(await readMeta(oldId), { seriNo, musteri, model });
       await ensureWritable();
       if (id !== oldId) {
@@ -1050,6 +1072,7 @@
     createStore,
     decodeText,
     findMachine,
+    firmaKodu,
     friendlyError,
     legacyDiff,
     mergeCatalog,
@@ -1058,6 +1081,7 @@
     pathSegments,
     pdfBaseName,
     pdfFileName,
+    projectIdOf,
     safeMachineFileName,
     sanitizeName
   };

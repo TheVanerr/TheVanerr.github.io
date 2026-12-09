@@ -42,10 +42,32 @@ test('aramada Türkçe işaretler ve büyük harf fark etmez', () => {
   assert.equal(M.codeKey('pe 01'), M.codeKey('PE01'));
 });
 
-test('proje adı seri no-müşteri-model olur, dosya adında yasak işaretler temizlenir', () => {
-  assert.equal(M.projectId('0699051', 'ÖRNEK', 'ULT M200 3B'), '0699051-ÖRNEK-ULT M200 3B');
-  assert.equal(M.projectId('06/26', 'A:B', 'X. '), '06 26-A B-X');
+test('firma kodu: büyük harf, Türkçe harf İngilizceye, yalnız harf ve rakam, en çok 6 karakter', () => {
+  assert.equal(M.firmaKodu('ORNEKFIRMA GmbH'), 'ORNEKF');
+  assert.equal(M.firmaKodu('ORNEKF.GMBH'), 'ORNEKF');
+  assert.equal(M.firmaKodu('Örnekçi'), 'ORNEKC');
+  assert.equal(M.firmaKodu('çiğdem'), 'CIGDEM');
+  assert.equal(M.firmaKodu('Öz Şahin'), 'OZSAHI');
+  assert.equal(M.firmaKodu('ırmak'), 'IRMAK');
+  assert.equal(M.firmaKodu('Âlîûs'), 'ALIUS');
+  assert.equal(M.firmaKodu('A1 B2'), 'A1B2');
+  assert.equal(M.firmaKodu(''), '');
+  assert.equal(M.firmaKodu(null), '');
+});
+
+test('proje adı seri no-firma kodu-model olur, dosya adında yasak işaretler temizlenir', () => {
+  assert.equal(M.projectId('1234567', 'ÖRNEK', 'ULT M200 3B'), '1234567-ORNEK-ULT M200 3B');
+  assert.equal(M.projectId('1234567', 'Örnek Firma GmbH', 'MAKINE 1'), '1234567-ORNEKF-MAKINE 1');
+  assert.equal(M.projectId('06/26', 'A:B', 'X. '), '06 26-AB-X');
   assert.equal(M.projectId('', 'A', 'B'), '');
+  assert.equal(M.projectId('1234567', '...', 'B'), '');
+});
+
+test('yeni proje: klasör adında firma kodu, müşteri alanı olduğu gibi', () => {
+  const p = M.createProject({ seriNo: '1234567', musteri: 'Örnek Firma GmbH', model: 'MAKINE 1' }, {});
+  assert.equal(p.id, '1234567-ORNEKF-MAKINE 1');
+  assert.equal(p.musteri, 'Örnek Firma GmbH');
+  assert.equal(M.pdfFileName(Object.assign({}, p, { id: '' })), '1234567-ORNEKF-MAKINE 1 BILL OF MATERIALS.pdf');
 });
 
 test('PDF dosya adı: proje klasörü + BILL OF MATERIALS; dil eki, Rev yok', () => {
