@@ -27,24 +27,38 @@
   <nav class="ray" aria-label="Uygulamalar">
     <a class="ray-logo" href="#ana" title="Ana ekran"><img src="ortak/dolfin.png" alt="Dolfin · ana ekran"></a>
     <div class="ray-liste" id="ray"></div>
-    <div class="ray-alt">
-      <button type="button" class="ray-dugme" id="yenile" title="Açık uygulamayı yeniden yükle" aria-label="Açık uygulamayı yeniden yükle" disabled>
+  </nav>
+
+  <div class="calisma">
+  <!-- Üst çubuk: geri / ileri, bulunulan yerin izi (tıklanınca o sayfaya dönülür), açık sayfanın düğmeleri -->
+  <header class="ust" id="ust">
+    <div class="ust-gez">
+      <button type="button" class="ust-dugme" id="geri" title="Geri (Alt+←)" aria-label="Geri" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button type="button" class="ust-dugme" id="ileri" title="İleri (Alt+→)" aria-label="İleri" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <nav class="iz" id="iz" aria-label="Bulunduğunuz yer"><ol id="izListe"></ol></nav>
+    <div class="ust-sag">
+      <button type="button" class="ust-dugme" id="yenile" title="Açık uygulamayı yeniden yükle" aria-label="Açık uygulamayı yeniden yükle" disabled>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button type="button" class="ray-dugme" id="ayri" title="Açık uygulamayı ayrı pencerede aç" aria-label="Açık uygulamayı ayrı pencerede aç" disabled>
+      <button type="button" class="ust-dugme" id="ayri" title="Açık uygulamayı ayrı pencerede aç" aria-label="Açık uygulamayı ayrı pencerede aç" disabled>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button type="button" class="ray-dugme" id="kur" title="DOCX'i bu bilgisayara uygulama olarak kur" aria-label="DOCX'i uygulama olarak kur" hidden>
+      <button type="button" class="ust-dugme" id="kur" title="DOCX'i bu bilgisayara uygulama olarak kur" aria-label="DOCX'i uygulama olarak kur" hidden>
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4 19.5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
-  </nav>
+  </header>
 
   <div id="sahne">
     <section id="ana" aria-label="Ana ekran">
       <main>
         <h1>DOCX</h1>
-        <p class="alt">Dolfin makine dokümantasyonu: bütün uygulamalar tek pencerede. Soldaki çubuktan uygulamalar arasında geçin; açık uygulamalar yerinde kalır.</p>
+        <p class="alt">Dolfin makine dokümantasyonu: bütün uygulamalar tek pencerede. Soldaki çubuktan uygulamalar arasında geçin; açık uygulamalar yerinde kalır. Üst çubuktaki iz bulunduğunuz yeri gösterir, tıklayınca o sayfaya dönersiniz.</p>
         <div class="panel not" id="dosyaNotu" hidden>
           <strong>Bu sayfa bilgisayardan (dosyadan) açıldı.</strong>
           Tarayıcı, dosyadan açılan pencerede çerçevedeki programların klasör seçmesine izin vermez: DocumentX ve SoftwareX ayrı pencerede açılır.
@@ -68,6 +82,21 @@
           </div>
           <div class="an-durum" id="anDurum" role="status"></div>
           <div class="an-not" id="anNot"></div>
+
+          <h3 class="an-alt-baslik">Drive bağlantısı</h3>
+          <p class="an-aciklama">Makine sayfasındaki "Onayla → Drive" onaylanan belgenin PDF'ini KaliteX arşiv hesabının Drive'ına
+            ("Machine Documents" klasörü) Apps Script köprüsüyle yükler. Köprü adresini ve köprüdeki <code>docxKurulum</code>'un verdiği
+            DOCX şifresini buraya bir kez girin; ikisi de yalnız bu tarayıcıda durur (veri deposuna girmez).</p>
+          <div class="an-satir">
+            <input type="url" id="drUrl" class="an-giris" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false" aria-label="Köprü adresi">
+          </div>
+          <div class="an-satir an-satir-alt">
+            <input type="password" id="drSifre" class="an-giris" placeholder="DOCX şifresi (SIFRE_DOCX)" autocomplete="off" spellcheck="false" aria-label="DOCX şifresi">
+            <button type="button" class="btn btn-primary btn-sm" id="drKaydet">Kaydet</button>
+            <button type="button" class="btn btn-sm" id="drTest">Test</button>
+            <button type="button" class="btn btn-sm" id="drSil" hidden>Sil</button>
+          </div>
+          <div class="an-durum" id="drDurum" role="status"></div>
         </div>
       </main>
     </section>
@@ -106,7 +135,11 @@
       </div>
     </section>
   </div>
+  </div>
 
+  <!-- Simge ailesi ve gezinme (üst çubuktaki iz) -->
+  <script src="kabuk/simgeler.js"></script>
+  <script src="kabuk/gezinti.js"></script>
   <script src="kabuk/makine-cekirdek.js"></script>
   <!-- Tutarlılık denetimi: R&AX ve DocumentX'in kendi ayrıştırıcıları + denetim çekirdeği -->
   <script src="apps/rax/app/js/md.js"></script>
@@ -120,6 +153,9 @@
   <script src="kabuk/karsilastir.js"></script>
   <!-- Toplu PDF: makinenin bütün belgeleri, uygulamaların kendi PDF motoruyla, masaüstündeki klasöre -->
   <script src="kabuk/toplu-pdf.js"></script>
+  <!-- Belge onayı: Onayla → Drive (PDF Drive'a, onay kaydı docx-veri'ye) -->
+  <script src="kabuk/onay-cekirdek.js"></script>
+  <script src="kabuk/onay.js"></script>
   <script src="kabuk/makine.js"></script>
   <script src="kabuk/kabuk.js"></script>
   <script src="kabuk/anahtar.js"></script>

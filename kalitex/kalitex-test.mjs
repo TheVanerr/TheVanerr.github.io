@@ -4,8 +4,8 @@
    birlikte artırılır); sw.js'in önbelleğe aldığı ve manifest'teki yerel dosyalar var ve yayına giriyor (yoksa
    telefondaki uygulama güncellenemez); sayfa içi betikler ve sw.js sözdizimi hatasız; manifest.json geçerli;
    yayınlanan dosyalarda gizli Supabase anahtarı yok (sayfalardaki sb_publishable_ anahtarı herkese açıktır, RLS korur);
-   DOCX kabuğundaki girdiler (Kalite grubu) uygulamanın sitedeki adresini ve depodaki sayfasını gösteriyor, simgeleri
-   uygulamanın icon.svg'siyle aynı. */
+   DOCX kabuğundaki girdiler (Kalite grubu) uygulamanın sitedeki adresini ve depodaki sayfasını gösteriyor, kabuğun simge
+   ailesinde (kabuk/simgeler.js) çizimleri var. */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { SITELER, yayindaMi } from '../araclar/siteler.mjs';
 
 const KOK = path.dirname(fileURLToPath(import.meta.url));
@@ -107,22 +108,20 @@ for (const u of UYGULAMALAR) {
 }
 
 // DOCX kabuğu KaliteX uygulamalarını da açar (Kalite grubu): yayında sitedeki adresinden (web), bilgisayarda depodaki
-// sayfasından (yol). Simge kabuğun kendi klasöründe (kalitex/ sitede docx/ altına girmez): uygulamanın simgesinin kopyası.
+// sayfasından (yol). Kabuktaki simgesi kabuğun simge ailesinden (kabuk/simgeler.js; uygulamanın kendi icon.svg'si değil).
 test('DOCX kabuğundaki KaliteX girdileri', () => {
   const DEPO = path.join(KOK, '..');
   const kabuk = fs.readFileSync(path.join(DEPO, 'kabuk', 'kabuk.js'), 'utf8');
   const m = /const UYGULAMALAR = (\[[\s\S]*?\n {2}\]);/.exec(kabuk);
   assert.ok(m, 'kabuk/kabuk.js: UYGULAMALAR bulunamadı');
   const liste = vm.runInNewContext(m[1]);
-  const satirlar = (s) => s.replace(/\r\n/g, '\n');
+  const SIMGELER = createRequire(import.meta.url)(path.join(DEPO, 'kabuk', 'simgeler.js'));
   for (const u of UYGULAMALAR) {
     const site = SITELER.find((a) => a.kaynak === `kalitex/${u.klasor}`);
     const g = liste.find((x) => x.yol === `kalitex/${u.klasor}/${u.sayfa}`);
     assert.ok(g, `kabuk/kabuk.js: kalitex/${u.klasor}/${u.sayfa} için girdi yok`);
     assert.equal(g.grup, 'Kalite', `kabuk.js ${g.id}: grup`);
     assert.equal(g.web, u.sayfa === 'index.html' ? `/${site.yol}/` : `/${site.yol}/${u.sayfa}`, `kabuk.js ${g.id}: web, sitedeki adres olmalı`);
-    assert.ok(fs.existsSync(path.join(DEPO, g.simge)), `kabuk.js ${g.id}: ${g.simge} yok`);
-    assert.equal(satirlar(fs.readFileSync(path.join(DEPO, g.simge), 'utf8')), satirlar(oku(u.klasor, 'icon.svg')),
-      `${g.simge}, kalitex/${u.klasor}/icon.svg'nin kopyası olmalı (simge değişince kopyayı da güncelle)`);
+    assert.ok(SIMGELER.CIZIMLER[g.id], `kabuk/simgeler.js: ${g.id} için çizim yok`);
   }
 });

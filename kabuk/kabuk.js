@@ -1,7 +1,8 @@
 /* DOCX kabuğu: bütün uygulamalar tek pencerede. Solda uygulama çubuğu, sağda uygulamalar.
    Her uygulama kendi çerçevesinde (iframe) açılır ve açık kalır: uygulamalar arasında geçince durum kaybolmaz.
    Adres: #<uygulama> (ör. #bomx); #ana ya da boş: ana ekran; #makine: makine kartları, #makine/<seri>: makinenin
-   belgeleri (kabuk/makine.js). Geri / ileri tuşları çalışır.
+   belgeleri (kabuk/makine.js). Geri / ileri tuşları çalışır. Üst çubukta bulunulan yerin izi (kabuk/gezinti.js) ve
+   geri / ileri düğmeleri; simgeler kabuğun tek simge ailesinden (kabuk/simgeler.js), uygulamaların kendi simgeleri kullanılmaz.
    Yollar depo kökünden; yayın sitesi de aynı düzendedir (araclar/site-hazirla.mjs), bu yüzden aynı dosya
    hem bilgisayarda (index.html'e çift tık) hem web adresinde çalışır.
    Dosyadan (file://) açılışta tarayıcı, çerçevedeki programların klasör seçmesine izin vermez: klasörle çalışan
@@ -15,41 +16,41 @@
 
   const UYGULAMALAR = [
     { id: 'documentx', ad: 'DocumentX', kisa: 'Kılavuz', grup: 'Doküman', aciklama: 'Kullanım kılavuzu. Kılavuzlar bilgisayardaki DocumentX klasöründen açılır.',
-      yol: 'apps/documentx/codes/index.html', simge: 'apps/documentx/codes/icon/documentx.png', klasor: true },
+      yol: 'apps/documentx/codes/index.html', klasor: true },
     { id: 'softwarex', ad: 'SoftwareX', kisa: 'Yazılım', grup: 'Doküman', aciklama: 'PLC/HMI yazılım dokümanları: teknik doküman, servis, kullanım bilgileri, denetim raporu.',
-      yol: 'apps/softwarex/index.html', simge: 'apps/softwarex/simge.svg', klasor: true },
+      yol: 'apps/softwarex/index.html', klasor: true },
     { id: 'rax', ad: 'R&AX', kisa: 'Risk', grup: 'Doküman', aciklama: 'Risk analizi ve LVD test raporu.',
-      yol: 'apps/rax/app/index.html', simge: 'apps/rax/app/assets/ikon.png' },
+      yol: 'apps/rax/app/index.html' },
     { id: 'electricx', ad: 'ELECTRICX', kisa: 'Elektrik', grup: 'Mühendislik', aciklama: 'Pano malzeme listesi, pano etiketi ve şema çevirisi.',
-      yol: 'apps/electricx/index.html', simge: 'apps/electricx/ortak/varliklar/ikon.svg' },
+      yol: 'apps/electricx/index.html' },
     { id: 'ppx', ad: 'P&PX', kisa: 'P&ID', grup: 'Mühendislik', aciklama: 'P&ID ve pnömatik çizimler.',
-      yol: 'apps/ppx/index.html', web: '/P-PX/', simge: 'kabuk/simgeler/ppx.svg' },
+      yol: 'apps/ppx/index.html', web: '/P-PX/' },
     { id: 'layoutx', ad: 'LAYOUTX', kisa: 'Layout', grup: 'Mühendislik', aciklama: 'STEP modelinden makine yerleşim paftası.',
-      yol: 'apps/layoutx/index.html', simge: 'apps/layoutx/app/icons/icon.svg' },
+      yol: 'apps/layoutx/index.html' },
     { id: 'bomx', ad: 'BOMX', kisa: 'BOM', grup: 'Mühendislik', aciklama: 'Malzeme listesi: komponent kütüphanesi, projeler, revizyonlar.',
-      yol: 'apps/bomx/index.html', simge: 'apps/bomx/assets/simge/simge-192.png' },
+      yol: 'apps/bomx/index.html' },
     { id: 'warrantyx', ad: 'WARRANTYX', kisa: 'Garanti', grup: 'Belge', aciklama: 'Garanti belgesi ve CE uygunluk beyanı.',
-      yol: 'apps/warrantyx/index.html', simge: 'apps/warrantyx/assets/simge/simge-192.png' },
+      yol: 'apps/warrantyx/index.html' },
     // KaliteX uygulamaları (kalitex/): kendi adreslerinde de açılırlar (telefonlara kurulu olanlar); burada aynı adresten,
-    // çerçevede açılırlar. Simgeler uygulamaların icon.svg'sinin kopyası (kalitex/kalitex-test.mjs aynı mı diye bakar).
+    // çerçevede açılırlar.
     { id: 'kalitex', ad: 'KaliteX', kisa: 'Kalite', grup: 'Kalite', aciklama: 'Kalite kontrol formları: makine makine kontrol, fotoğraf, rapor.',
-      yol: 'kalitex/kalite/kalite.html', web: '/KaliteX/kalite.html', simge: 'kabuk/simgeler/kalitex.svg' },
+      yol: 'kalitex/kalite/kalite.html', web: '/KaliteX/kalite.html' },
     { id: 'kalitex-ekip', ad: 'KaliteX Ekip', kisa: 'Ekip', grup: 'Kalite', aciklama: 'Kalite kontrolde HAYIR çıkan maddeler, makineyi yapan kişinin sayfasında.',
-      yol: 'kalitex/ekip/index.html', web: '/kalitex-ekip/', simge: 'kabuk/simgeler/kalitex-ekip.svg' },
+      yol: 'kalitex/ekip/index.html', web: '/kalitex-ekip/' },
     { id: 'kalitex-gorev', ad: 'KaliteX Görev', kisa: 'Görev', grup: 'Kalite', aciklama: 'Montaj ekibine görev verme.',
-      yol: 'kalitex/gorev/index.html', web: '/kalitex-gorev/', simge: 'kabuk/simgeler/kalitex-gorev.svg' },
+      yol: 'kalitex/gorev/index.html', web: '/kalitex-gorev/' },
     { id: 'kalitex-pano', ad: 'KaliteX Pano', kisa: 'Pano', grup: 'Kalite', aciklama: 'Kalite izleme panosu (salt okunur).',
-      yol: 'kalitex/pano/index.html', web: '/kalitex-pano/', simge: 'kabuk/simgeler/kalitex-pano.svg' }
+      yol: 'kalitex/pano/index.html', web: '/kalitex-pano/' }
   ];
   const BUL = new Map(UYGULAMALAR.map((u) => [u.id, u]));
   const GRUPLAR = ['Doküman', 'Mühendislik', 'Belge', 'Kalite'];
   // Makine sayfası uygulama değildir (çerçevesi yok): çubuğun en üstünde, belgeleri seri numarasına göre gösterir
-  const MAKINE = { id: 'makine', ad: 'Makineler', kisa: 'Makine', aciklama: 'Makine kartları: seri numarasına göre bütün belgeler (BOM, P&ID, pnömatik, risk analizi, pano, garanti…).',
-    simge: 'kabuk/simgeler/makine.svg' };
+  const MAKINE = { id: 'makine', ad: 'Makineler', kisa: 'Makine', aciklama: 'Makine kartları: seri numarasına göre bütün belgeler (BOM, P&ID, pnömatik, risk analizi, pano, garanti…).' };
 
   const cerceveler = new Map(); // uygulama id → iframe
   const ayriAcilanlar = new Set(); // dosyadan açılışta "burada aç" denilenler
   const bekleyenAdres = new Map(); // uygulama id → çerçevesi açılınca gidilecek belge adresi (makine sayfasından)
+  const baglamlar = new Map(); // uygulama id → { seri, model, tur }: çerçevedeki belge makine sayfasından açıldı (üst çubuktaki iz)
   let acik = 'ana';
 
   const tamAdres = (yol) => new URL(yol, location.href).href;
@@ -64,29 +65,39 @@
 
   /* ─── Çizim ────────────────────────────────────────────── */
 
-  function simge(u, boyut) {
-    const img = document.createElement('img');
-    img.src = u.simge;
-    img.alt = '';
-    img.width = boyut;
-    img.height = boyut;
-    img.decoding = 'async';
-    return img;
+  /** Simge karosu: kabuğun simge ailesinden (kabuk/simgeler.js), renkleri CSS'ten (.karo; açık uygulamada kırmızı) */
+  function karo(id) {
+    const k = document.createElement('span');
+    k.className = 'karo';
+    k.appendChild(window.DocxSimgeler.svg(id));
+    return k;
   }
 
+  /** Çubuk: en üstte Makineler, altında uygulamalar grup grup (gruplar ince çizgiyle ayrılır) */
   function cubuguCiz() {
     const ray = $('ray');
-    for (const u of [MAKINE, ...UYGULAMALAR]) {
+    const oge = (u) => {
       const a = document.createElement('a');
-      a.className = u === MAKINE ? 'ray-ogesi ray-makine' : 'ray-ogesi';
+      a.className = 'ray-ogesi';
       a.href = `#${u.id}`;
       a.dataset.uygulama = u.id;
       a.title = `${u.ad}: ${u.aciklama}`;
-      a.appendChild(simge(u, 28));
+      a.appendChild(karo(u.id));
       const s = document.createElement('span');
       s.textContent = u.kisa;
       a.appendChild(s);
-      ray.appendChild(a);
+      return a;
+    };
+    const ayrac = () => {
+      const d = document.createElement('div');
+      d.className = 'ray-ayrac';
+      d.setAttribute('role', 'separator');
+      return d;
+    };
+    ray.appendChild(oge(MAKINE));
+    for (const g of GRUPLAR) {
+      ray.appendChild(ayrac());
+      for (const u of UYGULAMALAR.filter((x) => x.grup === g)) ray.appendChild(oge(u));
     }
   }
 
@@ -94,7 +105,7 @@
     const a = document.createElement('a');
     a.className = 'kart';
     a.href = `#${u.id}`;
-    a.appendChild(simge(u, 36));
+    a.appendChild(karo(u.id));
     const m = document.createElement('div');
     const b = document.createElement('strong');
     b.textContent = u.ad;
@@ -174,17 +185,114 @@
     document.title = u ? `${u.ad} · DOCX` : 'DOCX';
     try { localStorage.setItem(SON_ANAHTARI, acik); } catch { /* yok sayılır */ }
 
+    yer = makine ? { tur: 'makine', seri: alt || '', id: MAKINE.id } : u ? { tur: 'uygulama', seri: '', id: u.id } : { tur: 'ana', seri: '', id: 'ana' };
     if (makine) window.DocxMakine.goster(alt || '', onceki !== MAKINE.id);
+    izCiz();
     const f = u ? cerceveler.get(u.id) : null;
     if (f && !klasorUyarisi) { try { f.focus(); } catch { /* odak verilemedi */ } }
   }
 
   function rota() {
-    let id = '';
-    try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* bozuk adres */ }
-    const [bas, ...kalan] = id.split('/');
-    if (bas === MAKINE.id) ac(MAKINE.id, kalan.join('/'));
-    else ac(BUL.has(id) ? id : 'ana');
+    const y = G.cozumle(location.hash, (id) => BUL.has(id));
+    if (y.tur === 'makine') ac(MAKINE.id, y.seri);
+    else ac(y.tur === 'uygulama' ? y.id : 'ana');
+  }
+
+  /* ─── Üst çubuk: iz, geri / ileri ──────────────────────── */
+  /* İz (kabuk/gezinti.js): Ana ekran › Makineler › seri · model › belge (uygulama). Her öğe o sayfaya döner.
+     Geri / ileri tarayıcının geçmişinde kabuğun sayfaları arasında gider: Navigation API varsa (Chrome, Edge) yalnız kabuğun
+     kayıtları sayılır, çerçevedeki uygulamanın kendi içindeki gezinmesi atlanır; geride sayfa yoksa geri, izde bir üst
+     sayfaya gider. Alt+← / Alt+→ ve faredeki geri / ileri tuşları tarayıcınındır (uygulamanın içinde de geri gider).
+     Navigation API yoksa ya da geçmişi göstermiyorsa (dosyadan açılış: köken yok) tarayıcının geri / ileri'si kullanılır. */
+
+  const G = window.DocxGezinti;
+  const NAV = window.navigation && typeof window.navigation.back === 'function' && typeof window.navigation.entries === 'function'
+    ? window.navigation : null;
+  /** Kullanılabilir Navigation API (geçmişi gösteriyorsa) ya da null */
+  const nav = () => (NAV && NAV.currentEntry ? NAV : null);
+  let yer = { tur: 'ana', seri: '', id: 'ana' };
+  let izImza = '';
+
+  const izOrtami = {
+    uygulama: (id) => { const u = BUL.get(id); return u ? { ad: u.ad } : null; },
+    makine: (seri) => (window.DocxMakine && window.DocxMakine.bilgi ? window.DocxMakine.bilgi(seri) : null),
+    baglam: (id) => baglamlar.get(id) || null
+  };
+
+  function izCiz() {
+    const liste = G.iz(yer, izOrtami);
+    const imza = JSON.stringify(liste);
+    if (imza !== izImza) {
+      izImza = imza;
+      const ol = $('izListe');
+      ol.replaceChildren();
+      for (const o of liste) {
+        const li = document.createElement('li');
+        const a = document.createElement(o.adres ? 'a' : 'span');
+        a.className = 'iz-ogesi';
+        if (o.adres) a.href = o.adres;
+        else a.setAttribute('aria-current', 'page');
+        if (o.simge) a.appendChild(window.DocxSimgeler.svg(o.simge));
+        const ad = document.createElement('span');
+        ad.className = 'iz-ad';
+        ad.textContent = o.ad;
+        a.appendChild(ad);
+        if (o.ek) {
+          const ek = document.createElement('span');
+          ek.className = 'iz-ek';
+          ek.textContent = o.ek;
+          a.appendChild(ek);
+        }
+        a.title = o.ek ? `${o.ad} · ${o.ek}` : o.ad;
+        li.appendChild(a);
+        ol.appendChild(li);
+      }
+      // Dar ekranda iz kayar: bulunulan yer görünsün
+      $('iz').scrollLeft = $('iz').scrollWidth;
+    }
+    gezinmeDugmeleri();
+  }
+
+  /** Geçmişteki komşu kabuk sayfası (Navigation API): { yer, ad } ya da null */
+  function komsu(yon) {
+    const n = nav();
+    if (!n) return null;
+    const e = n.entries()[n.currentEntry.index + yon];
+    if (!e || !e.url) return null;
+    let hash = '';
+    try { hash = new URL(e.url).hash; } catch { return null; }
+    const y = G.cozumle(hash, (id) => BUL.has(id));
+    return { yer: y, ad: G.yerAdi(y, izOrtami) };
+  }
+
+  function gezinmeDugmeleri() {
+    const ustAdres = G.ust(G.iz(yer, izOrtami));
+    const g = komsu(-1);
+    const i = komsu(1);
+    const n = nav();
+    $('geri').disabled = n ? !n.canGoBack && !ustAdres : history.length < 2;
+    $('geri').title = g ? `Geri: ${g.ad} (Alt+←)` : n && ustAdres ? `Üst sayfa: ${G.yerAdi(G.cozumle(ustAdres, (id) => BUL.has(id)), izOrtami)}` : 'Geri (Alt+←)';
+    $('ileri').disabled = n ? !n.canGoForward : false;
+    $('ileri').title = i ? `İleri: ${i.ad} (Alt+→)` : 'İleri (Alt+→)';
+  }
+
+  function geriGit() {
+    const n = nav();
+    if (!n) { history.back(); return; }
+    if (n.canGoBack) {
+      try { n.back().finished.catch(() => { /* gezinme kesildi */ }); } catch { history.back(); }
+      return;
+    }
+    const ustAdres = G.ust(G.iz(yer, izOrtami));
+    if (ustAdres) location.hash = ustAdres;
+  }
+
+  function ileriGit() {
+    const n = nav();
+    if (!n) { history.forward(); return; }
+    if (n.canGoForward) {
+      try { n.forward().finished.catch(() => { /* gezinme kesildi */ }); } catch { history.forward(); }
+    }
   }
 
   /* ─── Makine sayfasından belge açma ─────────────────────── */
@@ -213,19 +321,30 @@
     }
   }
 
+  /** Çerçeve başka adrese gider, tarayıcının geçmişine kayıt eklemeden (yerine koyar): geri tuşu uygulamanın önceki
+      belgesine değil, kabuğun önceki sayfasına (ör. makinenin sayfasına) döner */
+  function cerceveGotur(f, adres) {
+    try { f.contentWindow.location.replace(tamAdres(adres)); } catch { f.src = adres; }
+  }
+
   /** Uygulama belgenin adresine gider ve öne gelir. hedef (kabuk/makine-cekirdek.js > KURALLAR):
       arama: adrese eklenen sorgu (?…; sayfa yeniden yüklenir) · hash: adres parçası (#…; uygulama kendi içinde geçer)
-      dx: DocumentX kılavuzu (makine.js son kılavuz olarak yazdı: çerçeve yoksa ya da yeniden yüklenirse o açılır) */
-  function belgeAc(id, hedef) {
+      dx: DocumentX kılavuzu (makine.js son kılavuz olarak yazdı: çerçeve yoksa ya da yeniden yüklenirse o açılır)
+      baglam: { seri, model, tur } belge makine sayfasından açıldı: üst çubuktaki iz makineden geçer (yoksa bağlam silinir) */
+  function belgeAc(id, hedef, baglam) {
     const u = BUL.get(id);
     if (!u) return;
     const h = hedef || {};
     const adres = adresi(u) + (h.arama || '') + (h.hash || '');
     const f = cerceveler.get(id);
     if (!f) bekleyenAdres.set(id, adres);
-    else if (h.dx) { if (!kilavuzSec(f, h.dx)) f.src = adres; }
-    else if (h.hash && !h.arama && ayniSayfa(f, adres)) f.contentWindow.location.hash = h.hash;
-    else f.src = adres;
+    else if (h.dx) { if (!kilavuzSec(f, h.dx)) cerceveGotur(f, adres); }
+    else if (h.hash && !h.arama && ayniSayfa(f, adres)) {
+      // Aynı sayfa: yalnız adres parçası değişir (adres çerçevenin kendi adresine göre tam yazılır)
+      try { f.contentWindow.location.replace(f.contentWindow.location.href.split('#')[0] + h.hash); } catch { f.src = adres; }
+    } else cerceveGotur(f, adres);
+    if (baglam && baglam.seri) baglamlar.set(id, { seri: String(baglam.seri), model: baglam.model || '', tur: baglam.tur || '' });
+    else baglamlar.delete(id);
     if (location.hash === `#${id}`) ac(id);
     else location.hash = `#${id}`;
   }
@@ -254,7 +373,7 @@
     }
     const f = cerceveler.get(acik);
     if (!f) return;
-    try { f.contentWindow.location.reload(); } catch { f.src = adresi(BUL.get(acik)); }
+    try { f.contentWindow.location.reload(); } catch { cerceveGotur(f, adresi(BUL.get(acik))); }
   }
 
   let kurIstegi = null;
@@ -270,9 +389,15 @@
   cubuguCiz();
   anaEkraniCiz();
   window.DocxMakine.kur({
-    uygulamalar: new Map(UYGULAMALAR.map((u) => [u.id, { ad: u.ad, simge: u.simge }])),
-    belgeAc
+    // simge: kabuğun simge ailesinden <img> adresi (makine sayfası ve karşılaştırma ekranı)
+    uygulamalar: new Map(UYGULAMALAR.map((u) => [u.id, { ad: u.ad, simge: window.DocxSimgeler.adres(u.id) }])),
+    belgeAc,
+    // Makine sayfası makineleri okuyunca (model adı belli olunca) iz yenilenir
+    izGuncelle: () => izCiz()
   });
+  $('geri').addEventListener('click', geriGit);
+  $('ileri').addEventListener('click', ileriGit);
+  if (NAV) NAV.addEventListener('currententrychange', gezinmeDugmeleri);
   $('yenile').addEventListener('click', yenile);
   $('ayri').addEventListener('click', () => { const u = BUL.get(acik); if (u) ayriPenceredeAc(u); });
   $('kur').addEventListener('click', async () => {
@@ -290,5 +415,5 @@
   }
 
   // Testler için
-  window.DocxKabuk = { UYGULAMALAR, ac, cerceveler, belgeAc };
+  window.DocxKabuk = { UYGULAMALAR, ac, cerceveler, belgeAc, baglamlar, iz: () => G.iz(yer, izOrtami), geriGit, ileriGit };
 })();

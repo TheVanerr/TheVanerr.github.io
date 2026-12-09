@@ -615,9 +615,7 @@
     const kap = $('mkDetay');
     kap.replaceChildren();
     const m = makineler.find((x) => x.seri === seri);
-    const geri = el('a', 'mk-geri', '← Makineler');
-    geri.href = '#makine';
-    kap.appendChild(geri);
+    // Makinelere dönüş üst çubuktaki izden (Ana ekran › Makineler › seri)
     if (!m) {
       kap.appendChild(el('h1', 'mk-baslik', seri));
       kap.appendChild(el('div', 'panel mk-bos', !taranmis || tarama ? 'Belgeler okunuyor…' : 'Bu seri numarasıyla belge bulunamadı.'));
@@ -645,7 +643,14 @@
       if (!belgeler.length) continue;
       kap.appendChild(el('h2', '', grup));
       const izgara = el('div', 'mk-belgeler');
-      for (const b of belgeler) izgara.appendChild(belgeKarti(b));
+      for (const b of belgeler) {
+        // Kartın altında onay satırı (kabuk/onay.js: Onayla → Drive); kart düğme olduğu için satır yanında, aynı kapta
+        const onay = window.DocxOnay ? window.DocxOnay.satir(m, b) : null;
+        if (!onay) { izgara.appendChild(belgeKarti(b)); continue; }
+        const kutu = el('div', 'mk-belge-kap');
+        kutu.append(belgeKarti(b), onay);
+        izgara.appendChild(kutu);
+      }
       kap.appendChild(izgara);
     }
     const eksik = C.TURLER.filter((t) => !m.turler.includes(t.id));
@@ -680,6 +685,7 @@
       else detayiCiz(gorunen);
     }
     document.title = gorunen === null ? 'Makine · DOCX' : `${gorunen}${m && m.model ? ` · ${m.model}` : ''} · DOCX`;
+    if (kabuk && kabuk.izGuncelle) kabuk.izGuncelle(); // üst çubuktaki izde makinenin modeli
   }
 
   /* ─── Tutarlılık denetimi ──────────────────────────────── */
@@ -907,7 +913,61 @@
     return { yer: 'depo', commit: r.commit };
   }
 
-  const denetimImzasi = (m) => JSON.stringify(m.belgeler.map((b) => [b.id, b.zaman, b.bekliyor, b.dosyalar.map((f) => f.sha || '')]));
+  /* ─── Belge onayı (kabuk/onay.js: Onayla → Drive): makine sayfasının depo ve bu cihaz yardımcıları ── */
+
+  const baytlar = (x) => (!x ? null : x instanceof Uint8Array ? x : new Uint8Array(x));
+  async function klasorDizini(kok, klasor) {
+    let h = kok;
+    for (const p of klasor.split('/').filter(Boolean)) h = await h.getDirectoryHandle(p);
+    return h;
+  }
+  if (window.DocxOnay) {
+    window.DocxOnay.baglan({
+      // Onay kaydı docx-veri'nin kökünde (docx/onaylar/): ortak anahtarla
+      ortakDepo: () => {
+        const token = ortakAnahtar();
+        return token ? { repo: ORTAK_DEPO, token, klasor: '', api: apiAdresi({ uygulama: 'docx' }, null) } : null;
+      },
+      uygulamaDeposu: (uygulama) => (durumlar.get(uygulama) || {}).ayar || null,
+      gh,
+      depoKoku,
+      depoBayt,
+      base64,
+      bildir: (metin) => bildir(metin),
+      yerelBekliyor: (b, yol) => {
+        const d = durumlar.get(b.uygulama);
+        const y = d && d.yerel && d.yerel.get(yol);
+        return !!(y && y.bekliyor);
+      },
+      /** Bu cihazdaki kopya (uygulamanın veritabanı, sonra bilgisayardaki klasör); yoksa null */
+      yerelBayt: async (b, yol) => {
+        const k = KAYNAK.get(b.uygulama);
+        const d = durumlar.get(b.uygulama);
+        if (k.vt) {
+          const x = baytlar(await yerelBayt(k.vt, yol));
+          if (x) return x;
+        }
+        if (!d.kok) return null;
+        const parcalar = yol.split('/').filter(Boolean);
+        const h = await klasorDizini(d.kok, parcalar.slice(0, -1).join('/'));
+        return new Uint8Array(await (await (await h.getFileHandle(parcalar[parcalar.length - 1])).getFile()).arrayBuffer());
+      },
+      /** Klasör belgesinin (DocumentX projesi) bütün dosyaları: [{ yol, dosya: File }]; klasör açık değilse null */
+      klasorDosyalari: async (b, klasor) => {
+        const d = durumlar.get(b.uygulama);
+        if (!d || !d.kok) return null;
+        const out = [];
+        const gez = async (h, onek) => {
+          for (const [ad, c] of await icindekiler(h, 'file')) out.push({ yol: `${onek}${ad}`, dosya: await c.getFile() });
+          for (const [ad, c] of await icindekiler(h, 'directory')) await gez(c, `${onek}${ad}/`);
+        };
+        await gez(await klasorDizini(d.kok, klasor), klasor.endsWith('/') ? klasor : `${klasor}/`);
+        return out;
+      }
+    });
+  }
+
+  const denetimImzasi =(m) => JSON.stringify(m.belgeler.map((b) => [b.id, b.zaman, b.bekliyor, b.dosyalar.map((f) => f.sha || '')]));
 
   function ozetler() {
     const v = ayarOku(OZET_ANAHTARI);
@@ -1603,7 +1663,7 @@
         const ac = Object.assign({}, b.ac);
         ac.arama = `${ac.arama || '?'}&duzenle=${encodeURIComponent(yol)}${satir ? `&satir=${satir}` : ''}`;
         depoEskit('rax');
-        kabuk.belgeAc('rax', ac);
+        kabuk.belgeAc('rax', ac, belgeBaglami(b));
         return true;
       },
       /** Düzeltmeden sonra: liste yeniden kurulur, makine yeniden denetlenir. Döner: yeni bulgular (denetlenemezse hata) */
@@ -1686,7 +1746,15 @@
     depoEskit(b.uygulama);
     // DocumentX açılışta son kılavuzu açar (codes/state.js > prefGet('lastGuide'))
     if (b.ac.dx) { try { localStorage.setItem('dx.lastGuide', JSON.stringify(b.ac.dx)); } catch (e) { /* yok */ } }
-    if (kabuk) kabuk.belgeAc(b.uygulama, b.ac);
+    if (kabuk) kabuk.belgeAc(b.uygulama, b.ac, belgeBaglami(b));
+  }
+
+  /** Kabuğun üst çubuğundaki iz için: belge hangi makineden açıldı (Makineler › seri · model › belge türü) */
+  function belgeBaglami(b) {
+    const m = makineler.find((x) => x.belgeler.includes(b));
+    if (!m) return null;
+    const t = C.TUR.get(b.tur);
+    return { seri: m.seri, model: m.model || '', tur: t ? t.ad : '' };
   }
 
   /* ─── Kabuğa açılan yüz ────────────────────────────────── */
@@ -1726,6 +1794,8 @@
     kur,
     goster,
     yenile,
+    /** Kabuğun izi için: makinenin seri, model ve firması (okunmadıysa null) */
+    bilgi: (seri) => { const m = makineler.find((x) => x.seri === seri); return m ? { seri: m.seri, model: m.model || '', firma: m.firma || '' } : null; },
     // Testler için
     durum: () => ({ makineler, durumlar, taranmis, taraniyor: !!tarama }),
     denetim: (seri) => denetimler.get(seri) || null,

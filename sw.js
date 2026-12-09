@@ -4,7 +4,7 @@
 const SURUM = 'gelistirme';
 const ONEK = 'docx-kabuk-';
 const ONBELLEK = ONEK + SURUM;
-const DOSYALAR = ['index.html', 'manifest.webmanifest', 'ortak/tema.css', 'ortak/dolfin.png', 'kabuk/kabuk.css', 'kabuk/kabuk.js', 'kabuk/makine-cekirdek.js', 'kabuk/makine.js', 'kabuk/denetim-cekirdek.js', 'kabuk/denetim-belgeler.js', 'kabuk/duzelt-cekirdek.js', 'kabuk/karsilastir.js', 'kabuk/simge.svg', 'kabuk/simgeler/makine.svg'];
+const DOSYALAR = ['index.html', 'manifest.webmanifest', 'ortak/tema.css', 'ortak/dolfin.png', 'kabuk/kabuk.css', 'kabuk/kabuk.js', 'kabuk/makine-cekirdek.js', 'kabuk/makine.js', 'kabuk/denetim-cekirdek.js', 'kabuk/denetim-belgeler.js', 'kabuk/duzelt-cekirdek.js', 'kabuk/karsilastir.js', 'kabuk/simge.svg', 'kabuk/simgeler.js', 'kabuk/gezinti.js'];
 const LISTE = new Set(DOSYALAR);
 const KAPSAM = new URL(self.registration.scope).pathname;
 

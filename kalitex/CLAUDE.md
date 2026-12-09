@@ -4,8 +4,9 @@ Dört ayrı PWA (tek HTML dosyası + `sw.js` + `manifest.json`): `kalite/` (Kali
 kitlesi ve ayrıntı: `README.md`. DOCX'le aynı siteden kendi adreslerinde açılırlar
 (https://thevanerr.github.io/KaliteX/, …/kalitex-ekip/, …/kalitex-gorev/, …/kalitex-pano/); DOCX kabuğunda da çubuğun
 **Kalite** grubunda, aynı adresten çerçevede açılırlar (`kabuk/kabuk.js` > `UYGULAMALAR`, `web`). Çerçevede çalışmayı
-bozacak bir şey eklenmez (üst pencereye erişim, `window.top` / `parent` denetimi, çerçeveyi reddeden başlık). Simgeleri
-kabukta kopyadır (`kabuk/simgeler/kalitex*.svg`): `icon.svg` değişince kopyayı da güncelle (`kalitex-test.mjs` yakalar).
+bozacak bir şey eklenmez (üst pencereye erişim, `window.top` / `parent` denetimi, çerçeveyi reddeden başlık). Kabuktaki
+simgeleri kabuğun simge ailesindendir (`kabuk/simgeler.js`; bütün DOCX uygulamaları aynı çizgide): `icon.svg` değişince
+kabukta bir şey değişmez.
 
 - **Yayın = push.** Bu depoya (GitHub'da `TheVanerr.github.io`) main'e push edilince `.github/workflows/yayin.yml` önce
   testleri (`node kalitex/kalitex-test.mjs` dahil) çalıştırır, sonra her klasörü sitedeki kendi adresine koyar

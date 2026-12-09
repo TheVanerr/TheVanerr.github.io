@@ -17,28 +17,70 @@ body { display: flex; }
 .ray-ogesi {
   position: relative;
   display: flex; flex-direction: column; align-items: center; gap: 4px;
-  margin: 0 6px; padding: 8px 2px 7px;
+  margin: 0 6px; padding: 5px 2px;
   border-radius: 8px;
   color: var(--muted); text-decoration: none;
   font-size: 10.5px; line-height: 1.15; text-align: center;
 }
-.ray-ogesi img { width: 28px; height: 28px; border-radius: 6px; display: block; object-fit: contain; }
-.ray-ogesi:hover { background: var(--panel-3); color: var(--text); }
-.ray-ogesi[aria-current="page"] { background: var(--panel-3); color: #fff; font-weight: 600; }
+.ray-ogesi:hover { color: var(--text); }
+.ray-ogesi[aria-current="page"] { color: #fff; font-weight: 600; }
 .ray-ogesi[aria-current="page"]::before {
-  content: ''; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 3px;
+  content: ''; position: absolute; left: -6px; top: 9px; height: 24px; width: 3px;
   border-radius: 0 3px 3px 0; background: var(--dolfin);
 }
-/* Makine sayfası uygulama değildir: uygulamalardan çizgiyle ayrılır */
-.ray-makine { margin-bottom: 6px; }
-.ray-makine::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -5px; height: 1px; background: var(--line); }
-.ray-alt { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 4px; }
-.ray-dugme {
-  width: 36px; height: 32px; display: flex; align-items: center; justify-content: center;
+/* Gruplar (Makine · Doküman · Mühendislik · Belge · Kalite) ince çizgiyle ayrılır */
+.ray-ayrac { height: 1px; margin: 3px 14px; background: var(--line); flex-shrink: 0; }
+
+/* ── Simge karosu (kabuk/simgeler.js): bütün uygulamalar aynı aileden, açık olan kırmızı ── */
+.karo {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 32px; height: 32px; border-radius: 9px;
+  background: var(--panel-2); border: 1px solid var(--line); color: #d6dae2;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.karo .sg { width: 19px; height: 19px; display: block; }
+.sg .v { stroke: var(--dolfin); }
+.sg .vd { fill: var(--dolfin); stroke: none; }
+.ray-ogesi:hover .karo { background: var(--panel-3); border-color: #3a404c; color: #fff; }
+.ray-ogesi[aria-current="page"] .karo { background: var(--dolfin-deep); border-color: var(--dolfin-deep); color: #fff; }
+.ray-ogesi[aria-current="page"] .sg .v { stroke: #fff; }
+.ray-ogesi[aria-current="page"] .sg .vd { fill: #fff; }
+
+/* ── Çalışma alanı: üstte gezinme çubuğu, altında açık sayfa ── */
+.calisma { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.ust {
+  display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  height: 40px; padding: 0 8px 0 6px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.ust-gez, .ust-sag { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.ust-gez { padding-right: 6px; margin-right: 4px; border-right: 1px solid var(--line); }
+.ust-dugme {
+  width: 32px; height: 30px; display: inline-flex; align-items: center; justify-content: center; padding: 0;
   background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--muted); cursor: pointer;
 }
-.ray-dugme:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
-.ray-dugme:disabled { opacity: 0.35; cursor: default; }
+.ust-dugme:hover:not(:disabled) { background: var(--panel-3); color: var(--text); }
+.ust-dugme:disabled { opacity: 0.3; cursor: default; }
+
+/* İz: Ana ekran › Makineler › 1234567 · MODEL › Risk analizi R&AX */
+.iz { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.iz::-webkit-scrollbar { display: none; }
+.iz ol { display: flex; align-items: center; list-style: none; margin: 0; padding: 0; white-space: nowrap; }
+.iz li { display: flex; align-items: center; min-width: 0; flex-shrink: 0; }
+.iz li + li::before {
+  content: ''; flex-shrink: 0; width: 6px; height: 6px; margin: 0 8px 0 4px;
+  border-top: 1.5px solid var(--faint); border-right: 1.5px solid var(--faint); transform: rotate(45deg); opacity: 0.75;
+}
+.iz-ogesi {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 320px; padding: 4px 7px; border-radius: 6px;
+  color: var(--muted); text-decoration: none; font-size: 12.5px; line-height: 1.2;
+}
+a.iz-ogesi:hover, a.iz-ogesi:focus-visible { background: var(--panel-3); color: var(--text); }
+.iz-ogesi[aria-current="page"] { color: var(--text); font-weight: 600; }
+.iz-ogesi .sg { width: 16px; height: 16px; flex-shrink: 0; }
+.iz-ad, .iz-ek { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.iz-ad { font-variant-numeric: tabular-nums; }
+.iz-ek { color: var(--faint); font-weight: 400; }
 
 /* ── Uygulamalar ── */
 #sahne { position: relative; flex: 1; min-width: 0; min-height: 0; }
@@ -61,7 +103,9 @@ body { display: flex; }
   border-radius: 8px; color: inherit; text-decoration: none;
 }
 .kart:hover, .kart:focus-visible { border-color: #5a606d; border-top-color: var(--dolfin); }
-.kart img { width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0; object-fit: contain; }
+.kart .karo { width: 40px; height: 40px; border-radius: 10px; }
+.kart .karo .sg { width: 23px; height: 23px; }
+.kart:hover .karo, .kart:focus-visible .karo { background: var(--panel-3); color: #fff; }
 .kart strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
 .kart span { display: block; color: var(--muted); font-size: 13px; }
 .kart em { display: inline-block; margin-top: 8px; font-style: normal; font-size: 11.5px; color: #c6cbd5; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
@@ -105,8 +149,6 @@ button.mk-kaynak:hover { background: var(--panel-3); }
 .mk-bos strong { display: block; color: var(--text); margin-bottom: 4px; }
 .mk-bos p { margin: 0; }
 
-.mk-geri { display: inline-block; margin-bottom: 14px; color: var(--muted); text-decoration: none; font-size: 13px; }
-.mk-geri:hover { color: var(--text); }
 .mk-detay-bas { padding-bottom: 12px; border-bottom: 2px solid var(--dolfin); margin-bottom: 4px; }
 #makine .mk-baslik { font-size: 30px; letter-spacing: 0.05em; font-variant-numeric: tabular-nums; margin: 0; }
 .mk-detay-alt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--muted); }
@@ -368,14 +410,17 @@ button.mk-seviye:hover { filter: brightness(1.25); }
 @media (max-width: 640px) {
   body { flex-direction: column-reverse; }
   .ray { width: auto; flex-direction: row; padding: 4px; overflow-x: auto; border-right: 0; border-top: 1px solid var(--line); }
-  .ray-alt { display: none; }
   .ray-logo { flex-shrink: 0; align-items: center; padding: 0 10px 0 6px; margin: 0 4px 0 0; border-bottom: 0; border-right: 2px solid var(--dolfin); }
   .ray-logo img { width: 44px; }
-  .ray-liste { flex-direction: row; }
-  .ray-ogesi { min-width: 62px; margin: 0 2px; }
-  .ray-ogesi[aria-current="page"]::before { left: 10px; right: 10px; top: -4px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
-  .ray-makine { margin: 0 8px 0 2px; }
-  .ray-makine::after { left: auto; right: -5px; top: 8px; bottom: 8px; width: 1px; height: auto; }
+  .ray-liste { flex-direction: row; align-items: center; }
+  .ray-ogesi { min-width: 58px; margin: 0 1px; }
+  .ray-ogesi[aria-current="page"]::before { left: 50%; top: -4px; width: 26px; height: 3px; margin-left: -13px; border-radius: 0 0 3px 3px; }
+  .ray-ayrac { width: 1px; height: 34px; margin: 0 4px; }
+  /* Üst çubuk dar: ileri ve ayrı pencere gizli, iz kayar (bulunulan yer görünür) */
+  .ust { padding: 0 4px; }
+  #ileri, #ayri { display: none; }
+  .ust-gez { padding-right: 2px; margin-right: 2px; }
+  .iz-ogesi { max-width: 200px; padding: 4px 5px; }
   #makine main { padding: 20px 14px 48px; }
   .mk-kartlar, .mk-belgeler { grid-template-columns: 1fr; }
   .mk-sayi { margin-left: 0; }
@@ -425,3 +470,26 @@ button.mk-seviye:hover { filter: brightness(1.25); }
 .tp-not:empty { display: none; }
 .tp-alt { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .tp-bosluk { flex: 1; }
+
+/* ── Belge onayı: Onayla → Drive (kabuk/onay.js; makine sayfasında belge kartının altı) ── */
+.mk-belge-kap { display: flex; flex-direction: column; min-width: 0; }
+.mk-belge-kap .mk-belge { border-bottom-left-radius: 0; border-bottom-right-radius: 0; flex: 1; }
+.mk-onay {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 12px 8px 16px; font-size: 12px;
+  background: var(--panel-2); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px;
+}
+.mk-onay-durum { min-width: 0; }
+.mk-onay-durum.soluk { color: var(--faint); }
+.mk-onay-durum.cip { padding: 1px 8px; font-size: 11.5px; }
+.mk-onay-durum.cip.tamam { color: var(--ok); border-color: #24583a; }
+.mk-onay-drive { color: var(--info); font-size: 12px; }
+.mk-onay-not { flex-basis: 100%; order: 9; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.mk-onay-not.hata { color: #ff8585; }
+.mk-onay-not.uyari { color: #ffd479; }
+.mk-onay-dugme { margin-left: auto; white-space: nowrap; }
+.mk-onay-dugme.pasif { opacity: 0.5; cursor: help; }
+.mk-onay-dugme:disabled { opacity: 0.8; cursor: progress; }
+.an-alt-baslik { margin: 18px 0 6px; font-size: 14px; }
+.an-satir-alt { margin-top: 8px; }
+.an-durum.tamam { color: var(--ok); }
+.an-aciklama code { font-size: 12px; }
