@@ -30,14 +30,14 @@ VE03;Vibration xxx Motor;Applies vibration for part separation and process effic
 VE04;Vibration xxx Motor;Applies vibration for part separation and process efficiency (Vibration xxx Motor). Connected to vibration unit, mechanical assembly and motor control circuit.
 VE05;Vibration xxx Motor;Applies vibration for part separation and process efficiency (Vibration xxx Motor). Connected to vibration unit, mechanical assembly and motor control circuit.
 GE01;Basket Gear Motor;Provides mechanical drive motion for Basket Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
-GE02;Tambur Gear Motor;Provides mechanical drive motion for Tambur Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
+GE02;Drum Gear Motor;Provides mechanical drive motion for Drum Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
 GE03;Automatic Loading Motor;Provides mechanical drive motion for Automatic Loading Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
-GE04;Kapı Gear Motor;Provides mechanical drive motion for Kapı Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
+GE04;Door Gear Motor;Provides mechanical drive motion for Door Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
 GE05;1. Conveyor Gear Motor;Provides mechanical drive motion for 1. Conveyor Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
 GE06;1. Oil Scraper Gear Motor;Provides mechanical drive motion for 1. Oil Scraper Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
 GE07;2. Oil Scraper Gear Motor;Provides mechanical drive motion for 2. Oil Scraper Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
-GE08;1. Yükleme( Conveyor) Gear Motor;Provides mechanical drive motion for 1. Yükleme( Conveyor) Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
-GE09;2. Yükleme (Conveyor) Gear Motor;Provides mechanical drive motion for 2. Yükleme (Conveyor) Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
+GE08;1. Loading Conveyor Gear Motor;Provides mechanical drive motion for 1. Loading Conveyor Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
+GE09;2. Loading Conveyor Gear Motor;Provides mechanical drive motion for 2. Loading Conveyor Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
 GE10;xxx Gear Motor;Provides mechanical drive motion for xxx Gear Motor. Connected to driven assembly, position/limit feedback and motor control circuit.
 R01;1. Process Tank 1. Heater;Provides heating for 1. Process Tank 1. Heater. Connected to temperature sensor, SSR/contactor and control unit (PLC/relay).
 R02;1. Process Tank 2. Heater;Provides heating for 1. Process Tank 2. Heater. Connected to temperature sensor, SSR/contactor and control unit (PLC/relay).
@@ -96,20 +96,20 @@ LS09;3. Process Tank High Level Sensor;Monitors liquid level for 3. Process Tank
 LS10;4. Process Tank Low Level Sensor;Monitors liquid level for 4. Process Tank Low Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS11;4. Process Tank Mid Level Sensor;Monitors liquid level for 4. Process Tank Mid Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS12;4. Process Tank High Level Sensor;Monitors liquid level for 4. Process Tank High Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS13;Cell İçi 1. Level Sensor;Monitors liquid level for Cell İçi 1. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS14;Cell İçi 2. Level Sensor;Monitors liquid level for Cell İçi 2. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS15;Cell İçi 3. Level Sensor;Monitors liquid level for Cell İçi 3. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS16;Cell İçi 4. Level Sensor;Monitors liquid level for Cell İçi 4. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS17;Drain Hattı 1. Level Sensor;Monitors liquid level for Drain Hattı 1. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS18;Drain Hattı 2. Level Sensor;Monitors liquid level for Drain Hattı 2. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS19;Drain Hattı 3. Level Sensor;Monitors liquid level for Drain Hattı 3. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS20;Drain Hattı 4. Level Sensor;Monitors liquid level for Drain Hattı 4. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS21;Vakum Pump Tank High Level Sensor;Monitors liquid level for Vakum Pump Tank High Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS22;Vakum Pump Tank Low Level Sensor;Monitors liquid level for Vakum Pump Tank Low Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS13;Cell Interior 1. Level Sensor;Monitors liquid level for Cell Interior 1. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS14;Cell Interior 2. Level Sensor;Monitors liquid level for Cell Interior 2. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS15;Cell Interior 3. Level Sensor;Monitors liquid level for Cell Interior 3. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS16;Cell Interior 4. Level Sensor;Monitors liquid level for Cell Interior 4. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS17;Drain Line 1. Level Sensor;Monitors liquid level for Drain Line 1. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS18;Drain Line 2. Level Sensor;Monitors liquid level for Drain Line 2. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS19;Drain Line 3. Level Sensor;Monitors liquid level for Drain Line 3. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS20;Drain Line 4. Level Sensor;Monitors liquid level for Drain Line 4. Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS21;Vacuum Pump Tank High Level Sensor;Monitors liquid level for Vacuum Pump Tank High Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS22;Vacuum Pump Tank Low Level Sensor;Monitors liquid level for Vacuum Pump Tank Low Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS23;1. Dosing Pump Level Sensor;Monitors liquid level for 1. Dosing Pump Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS24;2. Dosing Pump Level Sensor;Monitors liquid level for 2. Dosing Pump Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS25;3. Dosing Pump Level Sensor;Monitors liquid level for 3. Dosing Pump Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
-LS26;Sızıntı Tavası Uyarı Level Sensor;Monitors liquid level for Sızıntı Tavası Uyarı Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
+LS26;Leak Tray Warning Level Sensor;Monitors liquid level for Leak Tray Warning Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS27;xxx Level Sensor;Monitors liquid level for xxx Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS28;xxx Level Sensor;Monitors liquid level for xxx Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
 LS29;xxx Level Sensor;Monitors liquid level for xxx Level Sensor. Connected to tank/line, fill/drain valves, pump interlock and control unit (PLC/relay).
@@ -127,109 +127,109 @@ SS10;6. LID RFID SENSOR;Monitors safety/access status for 6. LID RFID SENSOR. Co
 SS11;7. LID RFID SENSOR;Monitors safety/access status for 7. LID RFID SENSOR. Connected to interlock circuit and safety circuit of the control unit (PLC/relay).
 PRS01;Basket Position 1 Sensor;Detects equipment/part position for Basket Position 1 Sensor. Connected to mechanical unit and control unit (PLC/relay).
 PRS02;Basket Position 2 Sensor;Detects equipment/part position for Basket Position 2 Sensor. Connected to mechanical unit and control unit (PLC/relay).
-PRS03;1. Conveyor Giriş Proximity Sensor;Detects equipment/part position for 1. Conveyor Giriş Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
-PRS04;2. Conveyor Giriş Proximity Sensor;Detects equipment/part position for 2. Conveyor Giriş Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
-PRS05;3. Conveyor Giriş Proximity Sensor;Detects equipment/part position for 3. Conveyor Giriş Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
-PRS06;1. Conveyor Çıkış Proximity Sensor;Detects equipment/part position for 1. Conveyor Çıkış Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
-PRS07;2. Conveyor Çıkış Proximity Sensor;Detects equipment/part position for 2. Conveyor Çıkış Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
-PRS08;3. Conveyor Çıkış Proximity Sensor;Detects equipment/part position for 3. Conveyor Çıkış Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
+PRS03;1. Conveyor Inlet Proximity Sensor;Detects equipment/part position for 1. Conveyor Inlet Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
+PRS04;2. Conveyor Inlet Proximity Sensor;Detects equipment/part position for 2. Conveyor Inlet Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
+PRS05;3. Conveyor Inlet Proximity Sensor;Detects equipment/part position for 3. Conveyor Inlet Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
+PRS06;1. Conveyor Outlet Proximity Sensor;Detects equipment/part position for 1. Conveyor Outlet Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
+PRS07;2. Conveyor Outlet Proximity Sensor;Detects equipment/part position for 2. Conveyor Outlet Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
+PRS08;3. Conveyor Outlet Proximity Sensor;Detects equipment/part position for 3. Conveyor Outlet Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
 PRS09;xxx Proximity Sensor;Detects equipment/part position for xxx Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
 PRS10;xxx Proximity Sensor;Detects equipment/part position for xxx Proximity Sensor. Connected to mechanical unit and control unit (PLC/relay).
-SWB01;1. Proses Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Proses Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB02;2. Proses Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Proses Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB03;3. Proses Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Proses Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB04;4. Proses Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 4. Proses Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB05;Conta Şişirme Aktüator Valve Switch Box;Collects open/closed position feedback from field actuator for Conta Şişirme Aktüator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB06;Conta Söndürme Aktüator Valve Switch Box;Collects open/closed position feedback from field actuator for Conta Söndürme Aktüator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB07;1. Drying Hattı Aktüator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Drying Hattı Aktüator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB08;2. Drying Hattı Aktüator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Drying Hattı Aktüator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB01;1. Process Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Process Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB02;2. Process Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Process Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB03;3. Process Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Process Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB04;4. Process Pump Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 4. Process Pump Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB05;Seal Inflation Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Seal Inflation Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB06;Seal Deflation Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Seal Deflation Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB07;1. Drying Line Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Drying Line Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB08;2. Drying Line Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Drying Line Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
 SWB09;Cell Drain Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Cell Drain Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
 SWB10;Cell Suction Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Cell Suction Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB11;Proses Ana Geri Dönüş Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Proses Ana Geri Dönüş Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB12;Hat Temizleme Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Hat Temizleme Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB13;By-Pass Hattı Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for By-Pass Hattı Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB14;Ana Wash Nozul Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Ana Wash Nozul Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB15;Suction Kollektör Temizleme Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Suction Kollektör Temizleme Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB16;1. Proses Geri Dönüş Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Proses Geri Dönüş Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB17;2. Proses Geri Dönüş Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Proses Geri Dönüş Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB18;3. Proses Geri Dönüş Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Proses Geri Dönüş Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB19;4. Proses Geri Dönüş Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 4. Proses Geri Dönüş Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB20;1. Process Tank Oto. Dolum Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Process Tank Oto. Dolum Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB21;2. Process Tank Oto. Dolum Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Process Tank Oto. Dolum Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB22;3. Process Tank Oto. Dolum Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Process Tank Oto. Dolum Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB23;4. Process Tank Oto. Dolum Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 4. Process Tank Oto. Dolum Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB24;1. Process Tank Kaskat Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Process Tank Kaskat Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB25;2. Process Tank Kaskat Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Process Tank Kaskat Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB26;3. Process Tank Kaskat Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Process Tank Kaskat Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB11;Process Main Return Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Process Main Return Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB12;Line Cleaning Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Line Cleaning Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB13;By-Pass Line Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for By-Pass Line Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB14;Main Wash Nozzle Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Main Wash Nozzle Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB15;Suction Manifold Cleaning Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Suction Manifold Cleaning Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB16;1. Process Return Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Process Return Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB17;2. Process Return Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Process Return Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB18;3. Process Return Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Process Return Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB19;4. Process Return Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 4. Process Return Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB20;1. Process Tank Auto Filling Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Process Tank Auto Filling Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB21;2. Process Tank Auto Filling Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Process Tank Auto Filling Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB22;3. Process Tank Auto Filling Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Process Tank Auto Filling Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB23;4. Process Tank Auto Filling Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 4. Process Tank Auto Filling Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB24;1. Process Tank Cascade Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Process Tank Cascade Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB25;2. Process Tank Cascade Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Process Tank Cascade Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB26;3. Process Tank Cascade Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Process Tank Cascade Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
 SWB27;1. Tank Drain Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Tank Drain Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
 SWB28;2. Tank Drain Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Tank Drain Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
 SWB29;3. Tank Drain Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Tank Drain Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB30;Arıtma Dönüş Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Arıtma Dönüş Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB31;1. Eşanjör Gidiş Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Eşanjör Gidiş Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB32;1. Tank İçi Wash Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Tank İçi Wash Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB33;2. Tank İçi Wash Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Tank İçi Wash Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB34;3. Tank İçi Wash Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Tank İçi Wash Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB35;Şebeke Suyu ile Rinse Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Şebeke Suyu ile Rinse Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB36;Basket Alma Kontrol Switch Box 1;Collects open/closed position feedback from field actuator for Basket Alma Kontrol Switch Box 1. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB37;Basket Alma Kontrol Switch Box 2;Collects open/closed position feedback from field actuator for Basket Alma Kontrol Switch Box 2. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB38;1. Process Tankndan Pumpya Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 1. Process Tankndan Pumpya Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB39;2. Process Tankndan Pumpya Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 2. Process Tankndan Pumpya Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB40;1. Cellden Pumpya Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 1. Cellden Pumpya Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB41;2. Cellden Pumpya Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 2. Cellden Pumpya Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB42;1. Proses Hattı Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 1. Proses Hattı Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB43;2. Proses Hattı Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 2. Proses Hattı Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB44;Hat Temizleme Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for Hat Temizleme Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
-SWB45;Egzos Hattı Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for Egzos Hattı Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB30;Purification Return Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Purification Return Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB31;1. Heat Exchanger Supply Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Heat Exchanger Supply Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB32;1. Tank Interior Wash Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 1. Tank Interior Wash Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB33;2. Tank Interior Wash Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 2. Tank Interior Wash Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB34;3. Tank Interior Wash Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for 3. Tank Interior Wash Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB35;Mains Water Rinse Actuator Valve Switch Box;Collects open/closed position feedback from field actuator for Mains Water Rinse Actuator Valve Switch Box. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB36;Basket Pickup Control Switch Box 1;Collects open/closed position feedback from field actuator for Basket Pickup Control Switch Box 1. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB37;Basket Pickup Control Switch Box 2;Collects open/closed position feedback from field actuator for Basket Pickup Control Switch Box 2. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB38;1. Process Tank to Pump Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 1. Process Tank to Pump Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB39;2. Process Tank to Pump Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 2. Process Tank to Pump Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB40;1. Cell to Pump Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 1. Cell to Pump Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB41;2. Cell to Pump Suction Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 2. Cell to Pump Suction Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB42;1. Process Line Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 1. Process Line Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB43;2. Process Line Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for 2. Process Line Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB44;Line Cleaning Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for Line Cleaning Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
+SWB45;Exhaust Line Actuator Valve Switchbox;Collects open/closed position feedback from field actuator for Exhaust Line Actuator Valve Switchbox. Connected to actuator valve, solenoid and control unit (PLC/relay).
 SWB46;1. Tank Automatic Filling Solenoid Valve;Opens and closes the automatic filling flow to the tank. Connected to the supply line, level sensor and control unit (PLC/relay).
 SWB47;2. Tank Automatic Filling Solenoid Valve;Opens and closes the automatic filling flow to the tank. Connected to the supply line, level sensor and control unit (PLC/relay).
-SW01;Cell Lid Açık Konumda Switch;Provides mechanical position feedback for Cell Lid Açık Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW02;Cell Lid Kapalı Konumda Switch;Provides mechanical position feedback for Cell Lid Kapalı Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW03;1. Process Tank Kapağı Açık Konumda Switch;Provides mechanical position feedback for 1. Process Tank Kapağı Açık Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW04;1. Process Tank Kapağı Kapalı Konumda Switch;Provides mechanical position feedback for 1. Process Tank Kapağı Kapalı Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW05;2. Process Tank Kapağı Açık Konumda Switch;Provides mechanical position feedback for 2. Process Tank Kapağı Açık Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW06;2. Process Tank Kapağı Kapalı Konumda Switch;Provides mechanical position feedback for 2. Process Tank Kapağı Kapalı Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW07;3. Process Tank Kapağı Açık Konumda Switch;Provides mechanical position feedback for 3. Process Tank Kapağı Açık Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW08;3. Process Tank Kapağı Kapalı Konumda Switch;Provides mechanical position feedback for 3. Process Tank Kapağı Kapalı Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW09;4. Process Tank Kapağı Açık Konumda Switch;Provides mechanical position feedback for 4. Process Tank Kapağı Açık Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW10;4. Process Tank Kapağı Kapalı Konumda Switch;Provides mechanical position feedback for 4. Process Tank Kapağı Kapalı Konumda Switch. Connected to driven equipment and control unit (PLC/relay).
-SW11;Basket 1. Pozisyon Switch;Provides mechanical position feedback for Basket 1. Pozisyon Switch. Connected to driven equipment and control unit (PLC/relay).
-SW12;Basket 2. Pozisyon Switch;Provides mechanical position feedback for Basket 2. Pozisyon Switch. Connected to driven equipment and control unit (PLC/relay).
+SW01;Cell Lid Open Position Switch;Provides mechanical position feedback for Cell Lid Open Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW02;Cell Lid Closed Position Switch;Provides mechanical position feedback for Cell Lid Closed Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW03;1. Process Tank Lid Open Position Switch;Provides mechanical position feedback for 1. Process Tank Lid Open Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW04;1. Process Tank Lid Closed Position Switch;Provides mechanical position feedback for 1. Process Tank Lid Closed Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW05;2. Process Tank Lid Open Position Switch;Provides mechanical position feedback for 2. Process Tank Lid Open Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW06;2. Process Tank Lid Closed Position Switch;Provides mechanical position feedback for 2. Process Tank Lid Closed Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW07;3. Process Tank Lid Open Position Switch;Provides mechanical position feedback for 3. Process Tank Lid Open Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW08;3. Process Tank Lid Closed Position Switch;Provides mechanical position feedback for 3. Process Tank Lid Closed Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW09;4. Process Tank Lid Open Position Switch;Provides mechanical position feedback for 4. Process Tank Lid Open Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW10;4. Process Tank Lid Closed Position Switch;Provides mechanical position feedback for 4. Process Tank Lid Closed Position Switch. Connected to driven equipment and control unit (PLC/relay).
+SW11;Basket Position 1 Switch;Provides mechanical position feedback for Basket Position 1 Switch. Connected to driven equipment and control unit (PLC/relay).
+SW12;Basket Position 2 Switch;Provides mechanical position feedback for Basket Position 2 Switch. Connected to driven equipment and control unit (PLC/relay).
 SW13;1. Flow Switch;Provides mechanical position feedback for 1. Flow Switch. Connected to driven equipment and control unit (PLC/relay).
 SW14;2. Flow Switch;Provides mechanical position feedback for 2. Flow Switch. Connected to driven equipment and control unit (PLC/relay).
 SW15;3. Flow Switch;Provides mechanical position feedback for 3. Flow Switch. Connected to driven equipment and control unit (PLC/relay).
 SW16;4. Flow Switch;Provides mechanical position feedback for 4. Flow Switch. Connected to driven equipment and control unit (PLC/relay).
 SW17;xxx Switch;Provides mechanical position feedback for xxx Switch. Connected to driven equipment and control unit (PLC/relay).
-SW18;Cell Kapağı Kontrol Switch;Provides mechanical position feedback for Cell Kapağı Kontrol Switch. Connected to driven equipment and control unit (PLC/relay).
+SW18;Cell Lid Control Switch;Provides mechanical position feedback for Cell Lid Control Switch. Connected to driven equipment and control unit (PLC/relay).
 SW19;xxx Switch;Provides mechanical position feedback for xxx Switch. Connected to driven equipment and control unit (PLC/relay).
 SW20;xxx Switch;Provides mechanical position feedback for xxx Switch. Connected to driven equipment and control unit (PLC/relay).
-PPS01;Ana Cell Lid Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for Ana Cell Lid Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS02;Ana Cell Lid Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for Ana Cell Lid Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS03;1. Process Tank 1. Yönlendirme Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 1. Yönlendirme Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS04;1. Process Tank 1. Yönlendirme Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 1. Yönlendirme Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS05;1. Process Tank 2. Yönlendirme Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 2. Yönlendirme Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS06;1. Process Tank 2. Yönlendirme Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 2. Yönlendirme Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS07;2. Process Tank 1. Yönlendirme Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 1. Yönlendirme Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS08;2. Process Tank 1. Yönlendirme Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 1. Yönlendirme Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS09;2. Process Tank 2. Yönlendirme Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 2. Yönlendirme Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS10;2. Process Tank 2. Yönlendirme Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 2. Yönlendirme Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS11;Cell Discharge Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for Cell Discharge Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS12;Cell Discharge Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for Cell Discharge Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS13;1. Process Tank Lift Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank Lift Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS14;1. Process Tank Lift Pistonu Ara Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank Lift Pistonu Ara Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS15;1. Process Tank Lift Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank Lift Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS16;2. Process Tank Lift Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank Lift Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS17;2. Process Tank Lift Pistonu Ara Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank Lift Pistonu Ara Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS18;2. Process Tank Lift Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank Lift Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS19;3. Process Tank Lift Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank Lift Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS20;3. Process Tank Lift Pistonu Ara Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank Lift Pistonu Ara Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS21;3. Process Tank Lift Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank Lift Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS22;4. Process Tank Lift Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Lift Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS23;4. Process Tank Lift Pistonu Ara Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Lift Pistonu Ara Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS24;4. Process Tank Lift Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Lift Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS25;3. Process Tank 1. Yönlendirme Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 1. Yönlendirme Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS26;3. Process Tank 1. Yönlendirme Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 1. Yönlendirme Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS27;3. Process Tank 2. Yönlendirme Pistonu Açık Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 2. Yönlendirme Pistonu Açık Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
-PPS28;3. Process Tank 2. Yönlendirme Pistonu Kapalı Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 2. Yönlendirme Pistonu Kapalı Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS01;Main Cell Lid Cylinder Open Sensor;Provides pneumatic cylinder position feedback for Main Cell Lid Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS02;Main Cell Lid Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for Main Cell Lid Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS03;1. Process Tank 1. Diverter Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 1. Diverter Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS04;1. Process Tank 1. Diverter Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 1. Diverter Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS05;1. Process Tank 2. Diverter Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 2. Diverter Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS06;1. Process Tank 2. Diverter Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank 2. Diverter Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS07;2. Process Tank 1. Diverter Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 1. Diverter Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS08;2. Process Tank 1. Diverter Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 1. Diverter Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS09;2. Process Tank 2. Diverter Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 2. Diverter Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS10;2. Process Tank 2. Diverter Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank 2. Diverter Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS11;Cell Drain Cylinder Open Sensor;Provides pneumatic cylinder position feedback for Cell Drain Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS12;Cell Drain Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for Cell Drain Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS13;1. Process Tank Lift Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank Lift Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS14;1. Process Tank Lift Cylinder Middle Position Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank Lift Cylinder Middle Position Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS15;1. Process Tank Lift Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 1. Process Tank Lift Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS16;2. Process Tank Lift Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank Lift Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS17;2. Process Tank Lift Cylinder Middle Position Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank Lift Cylinder Middle Position Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS18;2. Process Tank Lift Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 2. Process Tank Lift Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS19;3. Process Tank Lift Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank Lift Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS20;3. Process Tank Lift Cylinder Middle Position Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank Lift Cylinder Middle Position Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS21;3. Process Tank Lift Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank Lift Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS22;4. Process Tank Lift Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Lift Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS23;4. Process Tank Lift Cylinder Middle Position Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Lift Cylinder Middle Position Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS24;4. Process Tank Lift Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Lift Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS25;3. Process Tank 1. Diverter Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 1. Diverter Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS26;3. Process Tank 1. Diverter Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 1. Diverter Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS27;3. Process Tank 2. Diverter Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 2. Diverter Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
+PPS28;3. Process Tank 2. Diverter Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 3. Process Tank 2. Diverter Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
 PPS29;4. Process Tank Diverter Cylinder Open Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Diverter Cylinder Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
 PPS30;4. Process Tank Diverter Cylinder Closed Sensor;Provides pneumatic cylinder position feedback for 4. Process Tank Diverter Cylinder Closed Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
 PPS31;1. Tank Lid Open Sensor;Provides pneumatic cylinder position feedback for 1. Tank Lid Open Sensor. Connected to cylinder valve, solenoid and control unit (PLC/relay).
@@ -244,15 +244,15 @@ TC03;3. Process Tank Temperature Transmitter;Measures process temperature for 3.
 TC04;4. Process Tank Temperature Transmitter;Measures process temperature for 4. Process Tank Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
 TC05;1. Drying Temperature Transmitter;Measures process temperature for 1. Drying Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
 TC06;2. Drying Temperature Transmitter;Measures process temperature for 2. Drying Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
-TC07;Cell İçi Temperature Transmitter;Measures process temperature for Cell İçi Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
+TC07;Cell Interior Temperature Transmitter;Measures process temperature for Cell Interior Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
 TC08;xxx Temperature Transmitter;Measures process temperature for xxx Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
 TC09;xxx Temperature Transmitter;Measures process temperature for xxx Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
 TC10;xxx Temperature Transmitter;Measures process temperature for xxx Temperature Transmitter. Connected to control unit (PLC/relay) and heat control circuit.
-PS01;1. Proses Pump Basınç Sensor ( 4-20 mA);Measures or monitors process pressure for 1. Proses Pump Basınç Sensor ( 4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
-PS02;2. Proses Pump Basınç Sensor ( 4-20 mA);Measures or monitors process pressure for 2. Proses Pump Basınç Sensor ( 4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
-PS03;3. Proses Pump Basınç Sensor ( 4-20 mA);Measures or monitors process pressure for 3. Proses Pump Basınç Sensor ( 4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
-PS04;4. Proses Pump Basınç Sensor ( 4-20 mA);Measures or monitors process pressure for 4. Proses Pump Basınç Sensor ( 4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
-PS05;Cell İçi Vakum Sensor ( 4-20 mA);Measures or monitors process pressure for Cell İçi Vakum Sensor ( 4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
+PS01;1. Process Pump Pressure Sensor (4-20 mA);Measures or monitors process pressure for 1. Process Pump Pressure Sensor (4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
+PS02;2. Process Pump Pressure Sensor (4-20 mA);Measures or monitors process pressure for 2. Process Pump Pressure Sensor (4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
+PS03;3. Process Pump Pressure Sensor (4-20 mA);Measures or monitors process pressure for 3. Process Pump Pressure Sensor (4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
+PS04;4. Process Pump Pressure Sensor (4-20 mA);Measures or monitors process pressure for 4. Process Pump Pressure Sensor (4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
+PS05;Cell Interior Vacuum Sensor (4-20 mA);Measures or monitors process pressure for Cell Interior Vacuum Sensor (4-20 mA). Connected to line, pump/valve and control unit (PLC/relay).
 PS06;Inlet Water Pressure Sensor (4-20 mA);Monitors the supply water line pressure. Connected to the water supply valve, pressure switch and control unit (PLC/relay).
 PS07;Inlet Air Pressure Sensor (4-20 mA);Monitors the pneumatic air line pressure. Connected to the air regulator, pressure switch and control unit (PLC/relay).
 PS08;1. Pressure Switch;Measures or monitors process pressure for 1. Pressure Switch. Connected to line, pump/valve and control unit (PLC/relay).
@@ -262,72 +262,72 @@ PHS01;1. Process Tank pH Sensor;Measures process pH for 1. Process Tank pH Senso
 PHS02;2. Process Tank pH Sensor;Measures process pH for 2. Process Tank pH Sensor. Connected to dosing/process tank and control unit (PLC/relay).
 PHS03;3. Process Tank pH Sensor;Measures process pH for 3. Process Tank pH Sensor. Connected to dosing/process tank and control unit (PLC/relay).
 PHS04;4. Process Tank pH Sensor;Measures process pH for 4. Process Tank pH Sensor. Connected to dosing/process tank and control unit (PLC/relay).
-PHS05;Wash Hattı pH Sensor;Measures process pH for Wash Hattı pH Sensor. Connected to dosing/process tank and control unit (PLC/relay).
-CS01;1. Process Tank İletkenlik Sensor;Measures process conductivity for 1. Process Tank İletkenlik Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
-CS02;2. Process Tank İletkenlik Sensor;Measures process conductivity for 2. Process Tank İletkenlik Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
-CS03;3. Process Tank İletkenlik Sensor;Measures process conductivity for 3. Process Tank İletkenlik Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
-CS04;4. Process Tank İletkenlik Sensor;Measures process conductivity for 4. Process Tank İletkenlik Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
-CS05;xxxx İletkenlik Sensor;Measures process conductivity for xxxx İletkenlik Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
-V01;1. Proses Pump Suction Actuator Valve valve;Controls flow routing or isolation for 1. Proses Pump Suction Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V02;2. Proses Pump Suction Actuator Valve valve;Controls flow routing or isolation for 2. Proses Pump Suction Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V03;3. Proses Pump Suction Actuator Valve valve;Controls flow routing or isolation for 3. Proses Pump Suction Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V04;4. Proses Pump Suction Actuator Valve valve;Controls flow routing or isolation for 4. Proses Pump Suction Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V05;Conta Şişirme Aktüator Valve valve;Controls flow routing or isolation for Conta Şişirme Aktüator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V06;Conta Söndürme Aktüator Valve valve;Controls flow routing or isolation for Conta Söndürme Aktüator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V07;1. Drying Hattı Aktüator Valve valve;Controls flow routing or isolation for 1. Drying Hattı Aktüator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V08;2. Drying Hattı Aktüator Valve valve;Controls flow routing or isolation for 2. Drying Hattı Aktüator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V09;Cell Drain Actuator Valve valve;Controls flow routing or isolation for Cell Drain Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V10;Cell Suction Actuator Valve valve;Controls flow routing or isolation for Cell Suction Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V11;Proses Ana Geri Dönüş Actuator Valve valve;Controls flow routing or isolation for Proses Ana Geri Dönüş Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V12;Hat Temizleme Actuator Valve valve;Controls flow routing or isolation for Hat Temizleme Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V13;By-Pass Hattı Actuator Valve valve;Controls flow routing or isolation for By-Pass Hattı Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V14;Ana Wash Nozzle Actuator Valve valve;Controls flow routing or isolation for Ana Wash Nozzle Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V15;Suction Kollektör Temizleme Actuator Valve valve;Controls flow routing or isolation for Suction Kollektör Temizleme Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V16;1. Proses Geri Dönüş Actuator Valve valve;Controls flow routing or isolation for 1. Proses Geri Dönüş Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V17;2. Proses Geri Dönüş Actuator Valve valve;Controls flow routing or isolation for 2. Proses Geri Dönüş Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V18;3. Proses Geri Dönüş Actuator Valve valve;Controls flow routing or isolation for 3. Proses Geri Dönüş Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V19;4. Proses Geri Dönüş Actuator Valve valve;Controls flow routing or isolation for 4. Proses Geri Dönüş Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V20;1. Process Tank Oto. Dolum Actuator Valve valve;Controls flow routing or isolation for 1. Process Tank Oto. Dolum Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V21;2. Process Tank Oto. Dolum Actuator Valve valve;Controls flow routing or isolation for 2. Process Tank Oto. Dolum Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V22;3. Process Tank Oto. Dolum Actuator Valve valve;Controls flow routing or isolation for 3. Process Tank Oto. Dolum Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V23;4. Process Tank Oto. Dolum Actuator Valve valve;Controls flow routing or isolation for 4. Process Tank Oto. Dolum Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V24;1. Process Tank Kaskat Actuator Valve valve;Controls flow routing or isolation for 1. Process Tank Kaskat Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V25;2. Process Tank Kaskat Actuator Valve valve;Controls flow routing or isolation for 2. Process Tank Kaskat Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V26;3. Process Tank Kaskat Actuator Valve valve;Controls flow routing or isolation for 3. Process Tank Kaskat Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V27;1. Tank Drain Actuator Valve valve;Controls flow routing or isolation for 1. Tank Drain Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V28;2. Tank Drain Actuator Valve valve;Controls flow routing or isolation for 2. Tank Drain Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V29;3. Tank Drain Actuator Valve valve;Controls flow routing or isolation for 3. Tank Drain Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V30;Arıtma Dönüş Actuator Valve valve;Controls flow routing or isolation for Arıtma Dönüş Actuator Valve valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V31;1. Process Tank Discharge Valve Aç Valve;Controls flow routing or isolation for 1. Process Tank Discharge Valve Aç Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V32;1. Process Tank Discharge Valve Kapat Valve;Controls flow routing or isolation for 1. Process Tank Discharge Valve Kapat Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V33;2. Process Tank Discharge Valve Aç Valve;Controls flow routing or isolation for 2. Process Tank Discharge Valve Aç Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V34;2. Process Tank Discharge Valve Kapat Valve;Controls flow routing or isolation for 2. Process Tank Discharge Valve Kapat Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V35;3. Process Tank Discharge Valve Aç Valve;Controls flow routing or isolation for 3. Process Tank Discharge Valve Aç Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V36;3. Process Tank Discharge Valve Kapat Valve;Controls flow routing or isolation for 3. Process Tank Discharge Valve Kapat Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V37;4. Process Tank Discharge Valve Aç Valve;Controls flow routing or isolation for 4. Process Tank Discharge Valve Aç Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V38;4. Process Tank Discharge Valve Kapat Valve;Controls flow routing or isolation for 4. Process Tank Discharge Valve Kapat Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V39;Cell Boşaltma Pistonu Valve Aç Valve;Controls flow routing or isolation for Cell Boşaltma Pistonu Valve Aç Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V40;Cell Boşaltma Pistonu Valve Kapat Valve;Controls flow routing or isolation for Cell Boşaltma Pistonu Valve Kapat Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V41;Basket Alma Kontrol Valve 1;Controls flow routing or isolation for Basket Alma Kontrol Valve 1. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V42;Basket Alma Kontol Valve 2;Controls flow routing or isolation for Basket Alma Kontol Valve 2. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V43;1. Process Tankı Lid Pistonu Valve;Controls flow routing or isolation for 1. Process Tankı Lid Pistonu Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V44;2. Process Tankı Lid Pistonu Valve;Controls flow routing or isolation for 2. Process Tankı Lid Pistonu Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V45;1. Process Tankı Lid Pistonu Valve;Controls flow routing or isolation for 1. Process Tankı Lid Pistonu Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V46;2. Process Tankı Lid Pistonu Valve;Controls flow routing or isolation for 2. Process Tankı Lid Pistonu Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V47;Ana Valve;Controls flow routing or isolation for Ana Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V48;Lid Aç Valve;Controls flow routing or isolation for Lid Aç Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V49;Lid Kapat Valve;Controls flow routing or isolation for Lid Kapat Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V50;1. Process Tankndan Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 1. Process Tankndan Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V51;2. Process Tankndan Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 2. Process Tankndan Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V52;3. Process Tankndan Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 3. Process Tankndan Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V53;4. Process Tankndan Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 4. Process Tankndan Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V54;1. Cellden Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 1. Cellden Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V55;2. Cellden Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 2. Cellden Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V56;3. Cellden Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 3. Cellden Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V57;4. Cellden Pumpya Suction Actuator Valve Valve;Controls flow routing or isolation for 4. Cellden Pumpya Suction Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V58;Egzos Hattı Actuator Valve Valve;Controls flow routing or isolation for Egzos Hattı Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V59;1. Proses Hattı Actuator Valve Valve;Controls flow routing or isolation for 1. Proses Hattı Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
-V60;2. Proses Hattı Actuator Valve Valve;Controls flow routing or isolation for 2. Proses Hattı Actuator Valve Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+PHS05;Wash Line pH Sensor;Measures process pH for Wash Line pH Sensor. Connected to dosing/process tank and control unit (PLC/relay).
+CS01;1. Process Tank Conductivity Sensor;Measures process conductivity for 1. Process Tank Conductivity Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
+CS02;2. Process Tank Conductivity Sensor;Measures process conductivity for 2. Process Tank Conductivity Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
+CS03;3. Process Tank Conductivity Sensor;Measures process conductivity for 3. Process Tank Conductivity Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
+CS04;4. Process Tank Conductivity Sensor;Measures process conductivity for 4. Process Tank Conductivity Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
+CS05;xxxx Conductivity Sensor;Measures process conductivity for xxxx Conductivity Sensor. Connected to process tank, dosing line and control unit (PLC/relay).
+V01;1. Process Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Process Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V02;2. Process Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Process Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V03;3. Process Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 3. Process Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V04;4. Process Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 4. Process Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V05;Seal Inflation Actuator Valve Pilot Valve;Controls flow routing or isolation for Seal Inflation Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V06;Seal Deflation Actuator Valve Pilot Valve;Controls flow routing or isolation for Seal Deflation Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V07;1. Drying Line Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Drying Line Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V08;2. Drying Line Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Drying Line Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V09;Cell Drain Actuator Valve Pilot Valve;Controls flow routing or isolation for Cell Drain Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V10;Cell Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for Cell Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V11;Process Main Return Actuator Valve Pilot Valve;Controls flow routing or isolation for Process Main Return Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V12;Line Cleaning Actuator Valve Pilot Valve;Controls flow routing or isolation for Line Cleaning Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V13;By-Pass Line Actuator Valve Pilot Valve;Controls flow routing or isolation for By-Pass Line Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V14;Main Wash Nozzle Actuator Valve Pilot Valve;Controls flow routing or isolation for Main Wash Nozzle Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V15;Suction Manifold Cleaning Actuator Valve Pilot Valve;Controls flow routing or isolation for Suction Manifold Cleaning Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V16;1. Process Return Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Process Return Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V17;2. Process Return Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Process Return Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V18;3. Process Return Actuator Valve Pilot Valve;Controls flow routing or isolation for 3. Process Return Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V19;4. Process Return Actuator Valve Pilot Valve;Controls flow routing or isolation for 4. Process Return Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V20;1. Process Tank Auto Filling Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Process Tank Auto Filling Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V21;2. Process Tank Auto Filling Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Process Tank Auto Filling Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V22;3. Process Tank Auto Filling Actuator Valve Pilot Valve;Controls flow routing or isolation for 3. Process Tank Auto Filling Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V23;4. Process Tank Auto Filling Actuator Valve Pilot Valve;Controls flow routing or isolation for 4. Process Tank Auto Filling Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V24;1. Process Tank Cascade Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Process Tank Cascade Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V25;2. Process Tank Cascade Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Process Tank Cascade Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V26;3. Process Tank Cascade Actuator Valve Pilot Valve;Controls flow routing or isolation for 3. Process Tank Cascade Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V27;1. Tank Drain Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Tank Drain Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V28;2. Tank Drain Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Tank Drain Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V29;3. Tank Drain Actuator Valve Pilot Valve;Controls flow routing or isolation for 3. Tank Drain Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V30;Purification Return Actuator Valve Pilot Valve;Controls flow routing or isolation for Purification Return Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V31;1. Process Tank Discharge Valve Open Valve;Controls flow routing or isolation for 1. Process Tank Discharge Valve Open Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V32;1. Process Tank Discharge Valve Close Valve;Controls flow routing or isolation for 1. Process Tank Discharge Valve Close Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V33;2. Process Tank Discharge Valve Open Valve;Controls flow routing or isolation for 2. Process Tank Discharge Valve Open Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V34;2. Process Tank Discharge Valve Close Valve;Controls flow routing or isolation for 2. Process Tank Discharge Valve Close Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V35;3. Process Tank Discharge Valve Open Valve;Controls flow routing or isolation for 3. Process Tank Discharge Valve Open Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V36;3. Process Tank Discharge Valve Close Valve;Controls flow routing or isolation for 3. Process Tank Discharge Valve Close Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V37;4. Process Tank Discharge Valve Open Valve;Controls flow routing or isolation for 4. Process Tank Discharge Valve Open Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V38;4. Process Tank Discharge Valve Close Valve;Controls flow routing or isolation for 4. Process Tank Discharge Valve Close Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V39;Cell Discharge Cylinder Valve Open Valve;Controls flow routing or isolation for Cell Discharge Cylinder Valve Open Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V40;Cell Discharge Cylinder Valve Close Valve;Controls flow routing or isolation for Cell Discharge Cylinder Valve Close Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V41;Basket Pickup Control Valve 1;Controls flow routing or isolation for Basket Pickup Control Valve 1. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V42;Basket Pickup Control Valve 2;Controls flow routing or isolation for Basket Pickup Control Valve 2. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V43;1. Process Tank Lid Cylinder Valve;Controls flow routing or isolation for 1. Process Tank Lid Cylinder Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V44;2. Process Tank Lid Cylinder Valve;Controls flow routing or isolation for 2. Process Tank Lid Cylinder Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V45;1. Process Tank Lid Cylinder Valve;Controls flow routing or isolation for 1. Process Tank Lid Cylinder Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V46;2. Process Tank Lid Cylinder Valve;Controls flow routing or isolation for 2. Process Tank Lid Cylinder Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V47;Main Valve;Controls flow routing or isolation for Main Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V48;Lid Open Valve;Controls flow routing or isolation for Lid Open Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V49;Lid Close Valve;Controls flow routing or isolation for Lid Close Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V50;1. Process Tank to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Process Tank to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V51;2. Process Tank to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Process Tank to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V52;3. Process Tank to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 3. Process Tank to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V53;4. Process Tank to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 4. Process Tank to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V54;1. Cell to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Cell to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V55;2. Cell to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Cell to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V56;3. Cell to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 3. Cell to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V57;4. Cell to Pump Suction Actuator Valve Pilot Valve;Controls flow routing or isolation for 4. Cell to Pump Suction Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V58;Exhaust Line Actuator Valve Pilot Valve;Controls flow routing or isolation for Exhaust Line Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V59;1. Process Line Actuator Valve Pilot Valve;Controls flow routing or isolation for 1. Process Line Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
+V60;2. Process Line Actuator Valve Pilot Valve;Controls flow routing or isolation for 2. Process Line Actuator Valve Pilot Valve. Connected to process line, actuator/solenoid and control unit (PLC/relay).
 V61;1. Tank Basket Raise Valve;Applies the pneumatic command for raising/lowering the tank basket. Connected to the basket cylinder, position sensors and control unit (PLC/relay).
 V62;1. Tank Basket Lower Valve;Applies the pneumatic command for raising/lowering the tank basket. Connected to the basket cylinder, position sensors and control unit (PLC/relay).
 V63;2. Tank Basket Raise Valve;Applies the pneumatic command for raising/lowering the tank basket. Connected to the basket cylinder, position sensors and control unit (PLC/relay).

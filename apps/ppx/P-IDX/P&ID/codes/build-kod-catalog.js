@@ -64,7 +64,82 @@ function applyRules(text, rules) {
   return out.replace(/\s+/g, ' ').trim();
 }
 
+/* Ad çevirisi: önce *_FIRST (Türkçe ad üzerinde, sözcük sözcük çeviride bozulan kalıplar), sonra genel kurallar,
+   en son *_LAST (genel kurallardan sonra kalan Türkçe sözcükler). EN / DE adında Türkçe sözcük kalmamalı. */
+const EN_NAME_FIRST = [
+  [/Hücre Kapağı Kontrol Switchi/g, 'Cell Lid Control Switch'],
+  [/Sepet (\d+)\. Pozisyon Switchi/g, 'Basket Position $1 Switch'],
+  [/Flow\s+Switchi/g, 'Flow Switch'],
+  [/Açık Konumda Switchi/g, 'Open Position Switch'],
+  [/Kapalı Konumda Switchi/g, 'Closed Position Switch'],
+  [/Proses Tankından Pompaya/g, 'Process Tank to Pump'],
+  [/Hücreden Pompaya/g, 'Cell to Pump'],
+  [/Yönlendirme Pistonu/g, 'Diverter Cylinder'],
+  [/Lift Pistonu/g, 'Lift Cylinder'],
+  [/Kapak Pistonu/g, 'Lid Cylinder'],
+  [/Tahliye Pistonu/g, 'Drain Cylinder'],
+  [/Boşaltma Pistonu/g, 'Discharge Cylinder'],
+  [/ Ara Sensörü/g, ' Middle Position Sensor'],
+  [/Vanası [vV]alfi/g, 'Valve Pilot Valve'],
+  [/ Aç Valf'?i/g, ' Open Valve'],
+  [/ Kapat Valf'?i/g, ' Close Valve'],
+  [/İletkenlik Sensörü/g, 'Conductivity Sensor']
+];
+
+const EN_NAME_LAST = [
+  [/Aktüator/g, 'Actuator'],
+  [/İçi/g, 'Interior'],
+  [/Hattı/g, 'Line'],
+  [/\bHat\b/g, 'Line'],
+  [/Geri Dönüş/g, 'Return'],
+  [/Dönüş/g, 'Return'],
+  [/Gidiş/g, 'Supply'],
+  [/\bAna\b/g, 'Main'],
+  [/Temizleme/g, 'Cleaning'],
+  [/Kollektör/g, 'Manifold'],
+  [/Oto\./g, 'Auto'],
+  [/Dolum/g, 'Filling'],
+  [/Kaskat/g, 'Cascade'],
+  [/Eşanjör/g, 'Heat Exchanger'],
+  [/Şebeke Suyu ile/g, 'Mains Water'],
+  [/Conta Şişirme/g, 'Seal Inflation'],
+  [/Conta Söndürme/g, 'Seal Deflation'],
+  [/Alma Kont(?:r)?ol/g, 'Pickup Control'],
+  [/Kontrol/g, 'Control'],
+  [/Pistonu/g, 'Cylinder'],
+  [/Açık/g, 'Open'],
+  [/Kapalı/g, 'Closed'],
+  [/Basınç/g, 'Pressure'],
+  [/Vakum/g, 'Vacuum'],
+  [/\bSu\b/g, 'Water'],
+  [/Hava/g, 'Air'],
+  [/Tankı/g, 'Tank'],
+  [/Proses/g, 'Process'],
+  [/Tambur/g, 'Drum'],
+  [/Kapı/g, 'Door'],
+  [/Yükleme\s*\(\s*Conveyor\)/g, 'Loading Conveyor'],
+  [/Yükleme/g, 'Loading'],
+  [/Sızıntı Tavası/g, 'Leak Tray'],
+  [/Uyarı/g, 'Warning'],
+  [/Pano/g, 'Panel'],
+  [/Egzos/g, 'Exhaust'],
+  [/Nozul/g, 'Nozzle'],
+  [/Arıtma/g, 'Purification'],
+  [/Boşaltma/g, 'Discharge'],
+  [/Giriş/g, 'Inlet'],
+  [/Çıkış/g, 'Outlet'],
+  [/İnterlock/g, 'Interlock'],
+  [/Kilit/g, 'Lock'],
+  [/Işın Bariyeri/g, 'Light Barrier'],
+  [/SENSÖRÜ/g, 'SENSOR'],
+  [/KAPAK/g, 'LID'],
+  [/Otomatik/g, 'Automatic'],
+  [/Kapağı/g, 'Lid'],
+  [/\(\s+/g, '(']
+];
+
 const EN_NAME_RULES = [
+  ...EN_NAME_FIRST,
   [/Tank Otomatik Dolum Solenoid Vanası/g, 'Tank Automatic Filling Solenoid Valve'],
   [/Tank Kapağı Açık Sensörü/g, 'Tank Lid Open Sensor'],
   [/Tank Kapağı Kapalı Sensörü/g, 'Tank Lid Closed Sensor'],
@@ -152,10 +227,106 @@ const EN_NAME_RULES = [
   [/Besleme/g, 'Feed'],
   [/Tahliye/g, 'Discharge'],
   [/Kapak/g, 'Lid'],
-  [/Sepet/g, 'Basket']
+  [/Sepet/g, 'Basket'],
+  ...EN_NAME_LAST
+];
+
+const DE_NAME_FIRST = [
+  [/Hücre Kapağı Kontrol Switchi/g, 'Zellendeckel-Kontrollschalter'],
+  [/Sepet (\d+)\. Pozisyon Switchi/g, 'Korb-Positionsschalter $1'],
+  [/Sepet Pozisyon (\d+) Sensörü/g, 'Korb-Positionssensor $1'],
+  [/Flow\s+Switchi/g, 'Strömungswächter'],
+  [/Hücre Kapak Açık Konumda Switchi/g, 'Zellendeckel-offen-Positionsschalter'],
+  [/Hücre Kapak Kapalı Konumda Switchi/g, 'Zellendeckel-geschlossen-Positionsschalter'],
+  [/Tank Kapağı Açık Konumda Switchi/g, 'Tank Deckel-offen-Positionsschalter'],
+  [/Tank Kapağı Kapalı Konumda Switchi/g, 'Tank Deckel-geschlossen-Positionsschalter'],
+  [/Ana Hücre Kapak Pistonu/g, 'Hauptzellen-Deckelzylinder'],
+  [/Hücre Tahliye Pistonu/g, 'Zellen-Ablasszylinder'],
+  [/Hücre Boşaltma Pistonu Vanası/g, 'Zellenentleerungszylinderventil'],
+  [/Yönlendirme Pistonu/g, 'Umlenkzylinder'],
+  [/Lift Pistonu/g, 'Hubzylinder'],
+  [/Kapak Pistonu Valfi/g, 'Deckelzylinderventil'],
+  [/zylinder Açık Sensörü/g, 'zylinder-offen-Sensor'],
+  [/zylinder Kapalı Sensörü/g, 'zylinder-geschlossen-Sensor'],
+  [/zylinder Ara Sensörü/g, 'zylinder-Mittelstellungssensor'],
+  [/Proses Tankından Pompaya Emiş/g, 'Saugseite Prozesstank-Pumpe'],
+  [/Hücreden Pompaya Emiş/g, 'Saugseite Zelle-Pumpe'],
+  [/Proses Pompa(?:sı)? Emiş/g, 'Prozesspumpen-Saugseite'],
+  [/Akt[üu]at[öo]r Vanası [vV]alfi/g, 'Stellantriebsventil-Vorsteuerventil'],
+  [/Akt[üu]at[öo]r Vanası Switch ?[bB]ox/g, 'Stellantriebsventil-Schaltbox'],
+  [/Akt[üu]at[öo]r Vanası/g, 'Stellantriebsventil'],
+  [/Tahliye Vanası Aç Valfi/g, 'Ablassventil-Öffnungsventil'],
+  [/Tahliye Vanası Kapat Valfi/g, 'Ablassventil-Schließventil'],
+  [/ventil Aç Valf'i/g, 'ventil-Öffnungsventil'],
+  [/ventil Kapat Valf'i/g, 'ventil-Schließventil'],
+  [/Kapak Aç Valf'i/g, 'Deckel-Öffnungsventil'],
+  [/Kapak Kapat Valf'i/g, 'Deckel-Schließventil'],
+  [/Ana Valf/g, 'Hauptventil'],
+  [/Sepet Alma Kont(?:r)?ol Switch Box/g, 'Korbaufnahme-Kontrollschaltbox'],
+  [/Sepet Alma Kont(?:r)?ol Valfi/g, 'Korbaufnahme-Steuerventil'],
+  [/Conta Şişirme/g, 'Dichtungsaufblasung'],
+  [/Conta Söndürme/g, 'Dichtungsentlüftung'],
+  [/Kurutma Hattı/g, 'Trocknungsleitung'],
+  [/Hücre Drenaj/g, 'Zellenablauf'],
+  [/Hücre Emiş/g, 'Zellensaugung'],
+  [/Proses Ana Geri Dönüş/g, 'Prozess-Hauptrücklauf'],
+  [/Proses Geri Dönüş/g, 'Prozessrücklauf'],
+  [/Hat Temizleme/g, 'Leitungsreinigung'],
+  [/By-Pass Hattı/g, 'Bypassleitung'],
+  [/Ana Yıkama No(?:zul|zzle)/g, 'Hauptwaschdüsen'],
+  [/Emiş Kollektör Temizleme/g, 'Saugsammler-Reinigung'],
+  [/Oto\. Dolum/g, 'Auto-Befüllung'],
+  [/Kaskat/g, 'Kaskade'],
+  [/Tank Drenaj/g, 'Tankablauf'],
+  [/Arıtma Dönüş(?! Pompası)/g, 'Aufbereitungsrücklauf'],
+  [/Eşanjör Gidiş/g, 'Wärmetauscher-Vorlauf'],
+  [/Tank İçi Yıkama/g, 'Tankinnenreinigung'],
+  [/Şebeke Suyu ile Durulama/g, 'Netzwasserspülung'],
+  [/Proses Hattı/g, 'Prozessleitung'],
+  [/Egzos Hattı/g, 'Abluftleitung'],
+  [/Process Tankı/g, 'Prozesstank'],
+  [/Hücre İçi Aydınlatma Lambası/g, 'Zelleninnenbeleuchtung'],
+  [/Pano Lambası/g, 'Schaltschrankleuchte'],
+  [/Hücre İçi Isı Ölçer/g, 'Zelleninnenraum-Temperaturfühler'],
+  [/Hücre İçi Vakum Sensörü/g, 'Zelleninnenraum-Vakuumsensor'],
+  [/Hücre İçi (\d+)\. Seviye Sensörü/g, 'Zelleninnenraum $1. Füllstandsensor'],
+  [/Drenaj Hattı (\d+)\. Seviye Sensörü/g, 'Ablaufleitung $1. Füllstandsensor'],
+  [/Vakum Pompası Tank/g, 'Vakuumpumpentank'],
+  [/Alt Seviye Sensörü/g, 'Füllstandsensor unten'],
+  [/Orta Seviye Sensörü/g, 'Füllstandsensor Mitte'],
+  [/Üst Seviye Sensörü/g, 'Füllstandsensor oben'],
+  [/Sızıntı Tavası Uyarı Seviye Sensörü/g, 'Leckagewanne Warn-Füllstandsensor'],
+  [/İnterlock Kilit Sensörü/g, 'Verriegelungsschloss-Sensor'],
+  [/Interlock Kilit/g, 'Verriegelungsschloss'],
+  [/Işın Bariyeri Safety Sensörü/g, 'Lichtschranken-Sicherheitssensor'],
+  [/KAPAK RFID SENSÖRÜ/g, 'DECKEL-RFID-SENSOR'],
+  [/Konveyör Giriş Prox Sensörü/g, 'Förderband-Einlauf-Näherungssensor'],
+  [/Konveyör Çıkış Prox Sensörü/g, 'Förderband-Auslauf-Näherungssensor'],
+  [/Prox Sensörü/g, 'Näherungssensor'],
+  [/Proses Pompası Basınç Sensörü/g, 'Prozesspumpen-Drucksensor'],
+  [/Giriş Su Basınç Sensörü/g, 'Eingangs-Wasserdrucksensor'],
+  [/Giriş Hava Basınç Sensörü/g, 'Eingangs-Luftdrucksensor'],
+  [/İletkenlik Sensörü/g, 'Leitfähigkeitssensor'],
+  [/Yıkama Hattı pH Sensörü/g, 'Waschleitung pH-Sensor'],
+  [/Tambur Redüktör Motoru/g, 'Trommel-Getriebemotor'],
+  [/Kapı Redüktör Motoru/g, 'Tür-Getriebemotor'],
+  [/Yükleme\s*\(\s*Konveyör\)\s*Redüktör Motoru/g, 'Beladeförderband-Getriebemotor'],
+  [/Konveyör\s+Redüktör Motoru/g, 'Förderband-Getriebemotor'],
+  [/Yağ Sıyırıcı Redüktör Motoru/g, 'Ölskimmer-Getriebemotor'],
+  [/Otomatik Yükleme Motoru/g, 'Automatischer Beladungsmotor'],
+  [/Vibrasyon\s+Motoru/g, 'Vibrationsmotor']
+];
+
+const DE_NAME_LAST = [
+  [/Lambası/g, 'Leuchte'],
+  [/Proses/g, 'Prozess'],
+  [/Vakum/g, 'Vakuum'],
+  [/Konveyör/g, 'Förderband'],
+  [/\(\s+/g, '(']
 ];
 
 const DE_NAME_RULES = [
+  ...DE_NAME_FIRST,
   [/El Koruma Sensörü/g, 'Handschutzsensor'],
   [/Tank Otomatik Dolum Solenoid Vanası/g, 'Tank Magnetventil für automatische Befüllung'],
   [/Tank Kapağı Açık Sensörü/g, 'Tank Deckel-offen-Sensor'],
@@ -213,7 +384,8 @@ const DE_NAME_RULES = [
   [/Drenaj/g, 'Ablauf'],
   [/Kurutma/g, 'Trocknung'],
   [/Kapak/g, 'Deckel'],
-  [/Sepet/g, 'Korb']
+  [/Sepet/g, 'Korb'],
+  ...DE_NAME_LAST
 ];
 
 const EN_DESC_RULES = [
@@ -341,6 +513,16 @@ const OVERRIDE_DESCRIPTIONS = {
     en: 'Detects a hand, any other body part or any object entering the hazardous zone; on this signal the control unit (PLC/relay) immediately stops the motion in the hazardous zone. The motion does not restart until the detected hand or object has left the zone. This protects the operator from injury and the object in the zone from damage. Connected to the safety circuit of the control unit (PLC/relay).',
     de: 'Erkennt, wenn eine Hand, ein anderer Körperteil oder ein beliebiger Gegenstand in den Gefahrenbereich gelangt; auf dieses Signal hin stoppt die Steuereinheit (SPS/Relais) die Bewegung im Gefahrenbereich sofort. Die Bewegung startet erst wieder, wenn die erkannte Hand bzw. der erkannte Gegenstand den Bereich verlassen hat. So werden der Bediener vor Verletzungen und der Gegenstand im Bereich vor Beschädigung geschützt. Angeschlossen an den Sicherheitskreis der Steuereinheit (SPS/Relais).'
   },
+  waterPressure: {
+    tr: 'Besleme su hattı basıncını izler. Su besleme vanası, basınç şalteri ve kontrol ünitesine (PLC/Röle) bağlıdır.',
+    en: 'Monitors the supply water line pressure. Connected to the water supply valve, pressure switch and control unit (PLC/relay).',
+    de: 'Überwacht den Druck der Wasserzuleitung. Angeschlossen an Wasserzulaufventil, Druckschalter und Steuereinheit (SPS/Relais).'
+  },
+  airPressure: {
+    tr: 'Pnömatik hava hattı basıncını izler. Hava regülatörü, basınç şalteri ve kontrol ünitesine (PLC/Röle) bağlıdır.',
+    en: 'Monitors the pneumatic air line pressure. Connected to the air regulator, pressure switch and control unit (PLC/relay).',
+    de: 'Überwacht den Druck der Pneumatikleitung. Angeschlossen an Luftregler, Druckschalter und Steuereinheit (SPS/Relais).'
+  },
   lid: {
     tr: 'Tank kapağının açma/kapatma hareketi için pnömatik komutu uygular. Kapak pistonu, konum sensörleri ve kontrol ünitesine (PLC/Röle) bağlıdır.',
     en: 'Applies the pneumatic command for opening/closing the tank lid. Connected to the lid cylinder, position sensors and control unit (PLC/relay).',
@@ -357,6 +539,8 @@ function overrideDescription(kod, lang) {
   else if (p === 'V' && num >= 67 && num <= 72) key = 'lid';
   else if (p === 'SS' && (num === 2 || num === 4)) key = 'interlock';
   else if (p === 'SS' && num === 1) key = 'hand';
+  else if (p === 'PS' && num === 6) key = 'waterPressure';
+  else if (p === 'PS' && num === 7) key = 'airPressure';
   return key ? OVERRIDE_DESCRIPTIONS[key][lang] : null;
 }
 
