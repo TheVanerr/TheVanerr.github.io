@@ -47,7 +47,8 @@
   const OUTPUT_FOLDER = { id: 'pnomatik/cikti', label: 'Pnömatik Çıktıları' };
   const DRAWING_FILE = 'pnomatik/cizim.json';
   const META_FILE = 'proje.json';
-  const EXPORT_SUFFIX = 'PNÖMATİK DİYAGRAM';
+  /** PDF'in belge adı (DOCX'in ortak kuralı, İngilizce; 09.12.2026'ya kadar PNÖMATİK DİYAGRAM) */
+  const EXPORT_SUFFIX = 'PNEUMATIC DIAGRAM';
 
   /* ─── Metin ve ad yardımcıları ────────────────────────── */
 
@@ -78,6 +79,35 @@
 
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  /* ─── PDF dosya adı (DOCX'in ortak kuralı): "<proje klasörü> PNEUMATIC DIAGRAM[ COVER].pdf" ─────
+     Dil eki, Rev. ve doküman no yok; birden çok dil de aynı adla tek dosyadır. DOCX Toplu PDF de bu adı kullanır.
+     P&ID'deki kopyasıyla aynı (P-IDX/P&ID/codes/host.js). */
+
+  /** Windows'ta yasak karakterler ve kontrol karakterleri "-" olur; boşluklar korunur */
+  function pdfSafeName(text) {
+    return String(text || '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[. ]+$/, '');
+  }
+
+  /** Adın başı proje klasörünün adıdır (sondaki "-01" gibi sıra eki atılır); klasör yoksa ya da adında seri no yoksa
+      seri no, müşteri ve modelden kurulur (boş olan atlanır) */
+  function pdfBaseName(projectId, meta) {
+    const m = meta || {};
+    const seri = String(m.seriNo || '').trim();
+    let id = String(projectId || '').trim();
+    if (id.split('-').length > 3) id = id.replace(/-\d{2}$/, '');
+    if (id && (!seri || id.includes(seri))) return id;
+    return [m.seriNo, m.musteri, m.model].map((v) => String(v || '').trim()).filter(Boolean).join('-');
+  }
+
+  /** @param part alt çıktının eki (yalnız kapak: COVER, yalnız açıklama: DESCRIPTION); yoksa tam belge */
+  function pdfFileName(base, part) {
+    return `${pdfSafeName(base) || 'pnomatik'} ${EXPORT_SUFFIX}${part ? ` ${part}` : ''}.pdf`;
   }
 
 
@@ -840,6 +870,8 @@
     mergeCatalog,
     parseCsvContent,
     pathSegments,
+    pdfBaseName,
+    pdfFileName,
     sanitizeName
   };
 
@@ -1174,11 +1206,15 @@
     return { ok: true, filePath: name, downloaded: true };
   }
 
-  /** Görseller hazır olana kadar bekler; sekme arka plandaysa çözme hiç bitmeyebilir, bu yüzden süre sınırı var */
+  /** Görseller yüklenene kadar bekler. img.decode() yerine load olayı: arka plandaki sekmede ya da gizli çerçevede
+      (DOCX Toplu PDF) decode hiç dönmeyebilir. Yine de süre sınırı var. */
   function imagesDecoded(root) {
     const images = root === document ? Array.from(document.images) : Array.from(root.querySelectorAll('img'));
-    const decoded = Promise.all(images.map((img) => (img.decode ? img.decode().catch(() => {}) : null)));
-    return Promise.race([decoded, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    const loaded = Promise.all(images.map((img) => (img.complete ? null : new Promise((resolve) => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    }))));
+    return Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, 3000))]);
   }
 
   /** Düzenin oturması için iki kare bekler; arka plan sekmesinde kare gelmezse süre dolunca devam eder */
@@ -1274,14 +1310,15 @@
     readSettings: bound((s) => s.engine.readSettings),
     saveSettings: bound((s) => s.engine.saveSettings),
     openFile: bound(() => openFile),
-    /** Hazır PDF doğrudan indirilir; içeriği olmayan çağrı (tek dosyalık önizleme) yazdırma penceresine gider */
+    /** Hazır PDF doğrudan indirilir; içeriği olmayan çağrı (tek dosyalık önizleme) yazdırma penceresine gider.
+        fileName adın başı (pdfBaseName), part alt çıktı eki; yazdırmada da aynı ad (Chrome başlığı dosya adı yapar) */
     exportPdf: bound(() => async (payload) => {
+      const name = pdfFileName(payload && payload.fileName, payload && payload.part);
       if (payload && payload.bytes) {
-        const name = `${sanitizeName(payload.fileName) || 'pnomatik'} ${payload.suffix || EXPORT_SUFFIX}.pdf`;
         downloadBlob(new Blob([payload.bytes], { type: 'application/pdf' }), name);
         return { ok: true, filePath: name, downloaded: true };
       }
-      await printDocument(`${sanitizeName(payload && payload.fileName) || 'pnomatik'} ${(payload && payload.suffix) || EXPORT_SUFFIX}`);
+      await printDocument(name.replace(/\.pdf$/i, ''));
       return { ok: true };
     }),
     exportSvg: bound((s) => async (payload) => {

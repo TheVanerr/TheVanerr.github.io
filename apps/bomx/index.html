@@ -18,7 +18,8 @@
       manifest.rel = 'manifest';
       manifest.href = 'manifest.webmanifest';
       document.head.appendChild(manifest);
-      if ('serviceWorker' in navigator) {
+      // DOCX Toplu PDF (gizli çerçeve, ?docx-pdf=1): hizmet çalışanı kaydedilmez
+      if ('serviceWorker' in navigator && !/[?&]docx-pdf=1(&|$)/.test(location.search)) {
         window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}));
       }
     }

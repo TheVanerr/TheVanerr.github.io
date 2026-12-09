@@ -575,7 +575,7 @@ dialog.pdfdlg::backdrop { background: rgba(0, 0, 0, .55) }
     const { SRC, M } = source(input);
     const META = Object.assign({}, M);
     META.firma = LOGO_FILES[META.firma] ? META.firma : 'DOLFIN';
-    const file = M.dosya_adi || `${String(M.model).split(' ').join('-')}-Layout`;
+    const file = outName(M);
     const lf = LOGO_FILES[META.firma];
     const logos = {};
     logos[lf.split('.')[0]] = (input.assets.logos || {})[META.firma] || '';
@@ -631,11 +631,21 @@ ${js}
 `;
   }
 
-  /** Dosya adı (uzantısız) */
+  /* Çıktı adı (uzantısız), DOCX'in ortak biçimi: "<proje klasörü> INSTALLATION LAYOUT". Klasör "<seri>-<MÜŞTERİ>-<MODEL>";
+     eski, yalnız modelle adlanmış klasörde ad seri, müşteri ve modelden kurulur. Dil ve bölüm seçimi adı değiştirmez. */
+  const OUT_DOC = 'INSTALLATION LAYOUT';
+  function outName(m) {
+    m = m || {};
+    let base = str(m.proje).trim();
+    if (!/^\d{7}-/.test(base)) {
+      const mus = isObj(m.musteri) ? l3(m.musteri)[0] : str(m.musteri);
+      base = [m.seri_no, mus, m.model].map((x) => str(x).trim()).filter(Boolean).join('-') || base || 'Layout';
+    }
+    return `${base} ${OUT_DOC}`.replace(/[\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim();
+  }
   function fileName(data) {
-    const m = data.makine || {};
-    return m.dosya_adi || `${String(m.model || 'Layout').split(' ').join('-')}-Layout`;
+    return outName((data && data.makine) || {});
   }
 
-  return { build, source, fileName, LOGO_FILES, BRAND_COLORS, pyRound, tekFaz, akimKatsayi, dusumKatsayi, varsayilanGerilim };
+  return { build, source, fileName, OUT_DOC, LOGO_FILES, BRAND_COLORS, pyRound, tekFaz, akimKatsayi, dusumKatsayi, varsayilanGerilim };
 });

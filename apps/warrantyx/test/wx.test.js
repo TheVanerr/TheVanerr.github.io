@@ -98,11 +98,13 @@ test('silme onayı GitHub gibi: seri no ve /onaylıyorum baştan sona aynen yaz�
   assert.ok(!WxKayit.silmeOnaylandi('', '/onaylıyorum'), 'seri no boşsa silme açılmaz');
 });
 
-test('PDF dosya adı eski programdaki gibi: seri-müşteri-model başlık', () => {
-  const b = { seriNo: '0699051', musteri: 'ÖRNEK', model: 'ULT M200 3B' };
-  assert.equal(WxKayit.pdfDosyaAdi(b, 'GARANTİ BELGESİ'), '0699051-ÖRNEK-ULT M200 3B GARANTİ BELGESİ.pdf');
-  assert.equal(WxKayit.pdfDosyaAdi(b, 'GARANTİ BELGESİ', ['tr', 'en']), '0699051-ÖRNEK-ULT M200 3B GARANTİ BELGESİ TR-EN.pdf');
-  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: 'A/B' }, 'X'), 'A_B X.pdf');
+test('PDF dosya adı: seri-müşteri-model WARRANTY CERTIFICATE; dil eki yok', () => {
+  const b = { seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1', dil: 'de' };
+  assert.equal(WxKayit.pdfDosyaAdi(b), '1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf');
+  assert.equal(WxKayit.pdfDosyaAdi(b, 'garanti'), '1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf');
+  // Boş alan atlanır; Windows'ta yasak işaretler "-" olur
+  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: '1234567', model: 'MAKINE 1' }), '1234567-MAKINE 1 WARRANTY CERTIFICATE.pdf');
+  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: 'A/B', musteri: 'C:D' }), 'A-B-C-D WARRANTY CERTIFICATE.pdf');
   assert.equal(WxKayit.tarihYaz('2026-11-10'), '10.11.2026');
   assert.equal(WxKayit.tarihYaz(''), '');
 });
@@ -177,14 +179,11 @@ test('CE belgesi ce/ klasöründe durur; garanti belgesiyle aynı seri no çakı
   assert.equal(WxKayit.imzaAdiTemizle('.png'), 'imza');
 });
 
-test('CE PDF dosya adı eski CE dosyaları gibi: seri-müşteri-model CE CONFORMITY (EN-DEU)', () => {
-  const b = { seriNo: '0299089', musteri: 'FIRMA', model: 'LYM 1350 NS' };
-  assert.equal(WxKayit.cePdfDosyaAdi(b, 'CE CONFORMITY', ['DEU']), '0299089-FIRMA-LYM 1350 NS CE CONFORMITY (DEU).pdf');
-  assert.equal(WxKayit.cePdfDosyaAdi(b, 'CE CONFORMITY', ['EN', 'DEU']), '0299089-FIRMA-LYM 1350 NS CE CONFORMITY (EN-DEU).pdf');
-  assert.equal(WxMetin.ceDil('de').dosyaEtiketi, 'DEU');
-  const etiketler = WxMetin.CE_DIL_SIRASI.map(([id]) => WxMetin.ceDil(id).dosyaEtiketi);
-  assert.deepEqual(etiketler, ['TR', 'EN', 'DEU'], 'CE dilleri TR, EN, DE sırasıyla');
-  assert.equal(WxKayit.cePdfDosyaAdi(b, 'CE CONFORMITY', etiketler), '0299089-FIRMA-LYM 1350 NS CE CONFORMITY (TR-EN-DEU).pdf');
+test('CE PDF dosya adı: seri-müşteri-model EC DECLARATION OF CONFORMITY; dil eki yok', () => {
+  const b = { seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1', dil: 'de' };
+  assert.equal(WxKayit.pdfDosyaAdi(b, 'ce'), '1234567-FIRMA-MAKINE 1 EC DECLARATION OF CONFORMITY.pdf');
+  assert.equal(WxKayit.pdfDosyaAdi({ seriNo: '1234567', musteri: '', model: 'MAKINE 1' }, 'ce'), '1234567-MAKINE 1 EC DECLARATION OF CONFORMITY.pdf');
+  assert.deepEqual(WxMetin.CE_DIL_SIRASI.map(([id]) => id), ['tr', 'en', 'de'], 'CE dilleri TR, EN, DE sırasıyla');
 });
 
 /** Sıralı deneme üreteci: Math.random yerine */

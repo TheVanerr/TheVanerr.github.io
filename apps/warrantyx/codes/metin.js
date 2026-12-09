@@ -310,7 +310,6 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
   const CE_TR = {
     kod: 'TR',
     ad: 'Türkçe',
-    dosyaEtiketi: 'TR',
     ust: [
       ['Ürünlerin pazarlanmasına ilişkin akreditasyon ve piyasa', 'gözetimi gerekliliklerini belirleyen Avrupa Parlamentosu ve', 'Konseyinin 765/2008 sayılı (AT) Tüzüğü'],
       ['EN ISO/IEC 17050-1:2010 | Uygunluk değerlendirmesi -', 'Tedarikçinin uygunluk beyanı']
@@ -403,7 +402,6 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     kod: 'EN',
     ad: 'English',
     // PDF dosya adındaki dil etiketi: eski dosyalardaki gibi (EN), (DEU)
-    dosyaEtiketi: 'EN',
     ust: [
       ['Regulation (EC) No:765/2008 of the European parliament and of', 'the council setting out the requirements for accreditation and', 'market surveillance relating to the marketing of products'],
       ['EN ISO/IEC 17050-1:2010 | Conformity assessment-Supplier’s', 'declaration of conformity']
@@ -498,7 +496,6 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
   const CE_DE = {
     kod: 'DE',
     ad: 'Deutsch',
-    dosyaEtiketi: 'DEU',
     ust: [
       ['Verordnung (EG) Nr. 765/2008 des Europäischen Parlaments und des', 'Rates: Diese Verordnung legt die Anforderungen an die Akkreditierung', 'sowie an die Marktüberwachung im Zusammenhang mit der', 'Vermarktung von Produkten fest.'],
       ['EN ISO/IEC 17050-1:2010 – Konformitätsbewertung –', 'Konformitätserklärung von Lieferanten: Diese Norm beschreibt die', 'allgemeinen Anforderungen und Grundsätze für die Ausstellung einer', 'Konformitätserklärung durch den Hersteller bzw. Lieferanten.']
@@ -591,8 +588,6 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
 
   const CE = { tr: CE_TR, en: CE_EN, de: CE_DE };
   const CE_DIL_SIRASI = [['tr', 'TR', 'Türkçe'], ['en', 'EN', 'English'], ['de', 'DE', 'Deutsch']];
-  /** PDF dosya adındaki belge adı (eski dosyalardaki "CE COMFORMITY", yazımı düzeltildi) */
-  const CE_DOSYA_ADI = 'CE CONFORMITY';
   const ceDil = (id) => CE[id] || CE_EN;
 
   /* ─── Metin → bloklar ─────────────────────────────────── */
@@ -667,5 +662,5 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     return bloklar(doldur(t.sartlar, t.yer(etkin)));
   }
 
-  return { DILLER, DIL_SIRASI, dil, esc, satir, doldur, bloklar, sartBloklari, CE, CE_DIL_SIRASI, CE_DOSYA_ADI, ceDil };
+  return { DILLER, DIL_SIRASI, dil, esc, satir, doldur, bloklar, sartBloklari, CE, CE_DIL_SIRASI, ceDil };
 });

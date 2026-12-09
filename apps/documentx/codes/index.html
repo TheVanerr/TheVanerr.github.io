@@ -2,7 +2,8 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <script>/* DOCX kabuğunun çerçevesinde: logo kabuğun sol çubuğunda (CSS: html.docx-gomulu) */ if (window.top !== window.self) document.documentElement.classList.add('docx-gomulu');</script>
+  <script>/* DOCX kabuğunun çerçevesinde: logo kabuğun sol çubuğunda (CSS: html.docx-gomulu) */ if (window.top !== window.self) document.documentElement.classList.add('docx-gomulu');
+    /* DOCX makine sayfasının Toplu PDF'i gizli çerçevede ?docx-pdf=1 ile açar (web/docx-pdf.js) */ window.DX_DOCX_PDF = new URLSearchParams(location.search).get('docx-pdf') === '1';</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DocumentX</title>
   <link rel="icon" href="icon/documentx.png" />
@@ -491,5 +492,6 @@
   <script src="dashboard.js"></script>
   <script src="editor.js"></script>
   <script src="renderer.js"></script>
+  <script src="web/docx-pdf.js"></script>
 </body>
 </html>

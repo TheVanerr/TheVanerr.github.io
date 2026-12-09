@@ -5,6 +5,7 @@ Dolfin (CNK Elektronik Makine San. A.Ş.) endüstriyel parça yıkama makineleri
 - md biçimi: [app/MD-SEMASI.md](app/MD-SEMASI.md) — yazmadan önce oku, birebir uy.
 - Kurallar ve eşikler: [app/KURALLAR.md](app/KURALLAR.md).
 - LVD test raporu (elektriksel güvenlik, EN 60204-1 Bölüm 18) biçimi: [app/LVD-SEMASI.md](app/LVD-SEMASI.md) — risk analizinden ayrı modül ve klasör (`lvd/`).
+- PDF adı (DOCX ortak kuralı, `RaUtil.pdfBase` / `pdfName`): `<proje klasör adı> RISK ASSESSMENT REPORT.pdf`, `… LVD TEST REPORT.pdf` (LVD klasörünün `-01` eki atılır; makine raporu `<iş>-<MÜŞTERİ>-<model klasörü>`); dil, rev, doküman no yok. DOCX Toplu PDF kancası `window.DocxPdf` (`app/js/docx-pdf.js`, sayfa `app/index.html?docx-pdf=1`): düğmeyle aynı üretim (`RaApp.pdfFor`, `RaLvdApp.pdfFor`), belgenin bütün dilleri tek PDF'te, indirmez / yazmaz. PDF üretimi değişirse ikisi de denenir.
 - Tam örnek proje: veri deposundaki `rax/CLAUDE.md`'de yazılı (açık depoya seri no ve müşteri adı yazılmaz) · tam örnek model şablonu: `models/KBN/KBN 1B/`.
 
 ## Depolar

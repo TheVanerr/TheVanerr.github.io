@@ -714,6 +714,26 @@
     return parts.join('-');
   }
 
+  /** PDF'in İngilizce belge adı (bütün DOCX uygulamalarında `<proje klasörü> <BELGE ADI>.pdf`) */
+  const PDF_DOC_NAME = 'BILL OF MATERIALS';
+
+  /**
+   * PDF dosya adı: "<proje klasörü> BILL OF MATERIALS.pdf". Dil eki, Rev ve doküman no yoktur; birden çok dil de
+   * aynı adı alır. Klasör adı seri taşımıyorsa (eski proje) seri, müşteri, modelden kurulur; sondaki sıra eki
+   * (-01) atılır. Windows'ta yasak işaretler "-" olur.
+   */
+  function pdfFileName(project) {
+    const p = plainObject(project);
+    const fields = [p.seriNo, p.musteri, p.model].map(clean).filter(Boolean);
+    let base = clean(p.id);
+    const seri = clean(p.seriNo);
+    if (!base || (seri && !base.includes(seri))) base = fields.join('-');
+    const seq = /^(.+)-\d{2}$/.exec(base);
+    if (seq && !/-\d{2}$/.test(clean(p.model))) base = seq[1];
+    const name = `${base} ${PDF_DOC_NAME}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim();
+    return `${name}.pdf`;
+  }
+
   const projectPath = (id) => `${PATHS.projects}/${id}/proje.json`;
   const isProjectPath = (path) => /^BOM\/projeler\/[^/]+\/proje\.json$/.test(path);
   const revisionPath = (id, rev) => `${PATHS.projects}/${id}/revizyon/${rev}.json`;
@@ -2018,6 +2038,8 @@
     categoryCounts,
     compareComponents,
     projectId,
+    PDF_DOC_NAME,
+    pdfFileName,
     projectPath,
     isProjectPath,
     revisionPath,

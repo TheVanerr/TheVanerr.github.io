@@ -156,9 +156,11 @@
   <script src="js/lvd-app.js"></script>
   <!-- md düzenleyici (Ctrl+E): açık raporun md dosyaları; kaydedince rapor yenilenir -->
   <script src="js/md-duzenle.js"></script>
+  <!-- DOCX Toplu PDF kancası (window.DocxPdf): makine sayfası bu sayfayı gizli çerçevede ?docx-pdf=1 ile açar -->
+  <script src="js/docx-pdf.js"></script>
   <script>
-    // PWA: https veya localhost'ta service worker (file:// kısayolunda çalışmaz, gerekmez)
-    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    // PWA: https veya localhost'ta service worker (file:// kısayolunda çalışmaz, gerekmez; Toplu PDF çerçevesinde kaydedilmez)
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !(window.RaApp && window.RaApp.docxPdf)) {
       window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker kaydedilemedi', e)));
     }
   </script>

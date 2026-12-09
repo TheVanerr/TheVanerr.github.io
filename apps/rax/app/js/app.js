@@ -6,10 +6,13 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
-  const { esc, safeName, todayStr, pad2 } = root.RaUtil;
+  const { esc, todayStr, pad2 } = root.RaUtil;
   const store = root.RaStore;
   const LANG_NAMES = { tr: 'Türkçe', en: 'English', de: 'Deutsch' };
   const isMd = (name) => /\.md$/i.test(name) && !/^readme/i.test(name);
+  // DOCX makine sayfasının Toplu PDF'i bu sayfayı gizli çerçevede ?docx-pdf=1 ile açar (bkz. js/docx-pdf.js):
+  // ana ekran, son açılan rapor, bağlantı ekranı ve kayıtlı arayüz durumu atlanır; yalnız veri bağlantısı kurulur.
+  const DOCX_PDF = new URLSearchParams(location.search).get('docx-pdf') === '1';
 
   const S = {
     entries: { projects: [], models: [], units: [] },
@@ -24,7 +27,7 @@
     sig: ''
   };
   try { Object.assign(S, JSON.parse(localStorage.getItem('ra-ui') || '{}'), { entries: S.entries, entry: null, doc: null, busy: false, imgs: S.imgs, therm: S.therm, sig: '' }); } catch (e) { /* tarayıcı depolaması kapalı */ }
-  const saveUI = () => { try { localStorage.setItem('ra-ui', JSON.stringify({ lang: S.lang, zoom: S.zoom, homeTab: S.homeTab, last: S.entry ? S.entry.path : S.last })); } catch (e) { /* yok */ } };
+  const saveUI = () => { if (DOCX_PDF) return; try { localStorage.setItem('ra-ui', JSON.stringify({ lang: S.lang, zoom: S.zoom, homeTab: S.homeTab, last: S.entry ? S.entry.path : S.last })); } catch (e) { /* yok */ } };
 
   /* ─── Küçük yardımcılar ─────────────────────────────────── */
   let toastTimer = null;
@@ -129,6 +132,12 @@
   }
   async function connect() {
     const res = await store.auto();
+    if (res !== true && DOCX_PDF) {
+      // Gizli çerçevede bağlantı ekranı beklenmez: anlaşılır hatayla durulur
+      if (res.github) throw new Error(`R&AX veri deposuna bağlanılamadı: ${gateError(res.github)}`);
+      if (res.saved) throw new Error("R&AX klasör modunda ve klasör izni yenilenmeli: R&AX'i açıp klasöre izin verin");
+      throw new Error(`R&AX: ${store.NO_KEY}`);
+    }
     if (res !== true) {
       if (res.github) await connectGate({ error: res.github });
       else await connectGate({ saved: res.saved || null });
@@ -522,7 +531,7 @@
     const ev = root.RaRules.evaluate(raw, { exists: (f) => known.has(f), lvd });
     const p = root.RaRules.apply(raw, ev);
     const sig = [...sources.map((s) => s.sig), ...(entry.kind !== 'model' ? [`lvd:${lvdF.map((f) => `${f.dir}:${f.sig}`).join('|')}`] : [])].join('||');
-    return { raw, p, ev, sources, imagePaths: [...paths].filter((x) => known.has(x)), sig };
+    return { raw, p, ev, sources, imagePaths: [...paths].filter((x) => known.has(x)), missingImages: [...paths].filter((x) => !known.has(x)), sig };
   }
   const ctx = {
     img: (path) => {
@@ -664,7 +673,7 @@
     const live = ((e.model && e.model.meta) || {}).templateRev || '00';
     const langs = S.doc.p.meta.langs;
     modal(`<h2>Güncel şablonla yeni revizyon</h2>
-      <p>Bu makine raporu güncel şablona (<b>rev ${esc(live)}</b>) bağlanır. Ölçümler ve fotoğraflar korunur; revizyon tablosuna yeni satır eklenir. Kontrol edip yeniden <b>Yayınla</b> deyin. Önceki revizyonun PDF'ini <code>cikti/</code> klasörüne kaydettiyseniz orada kalır; yeni PDF'in adı yeni revizyon numarasını taşır.</p>
+      <p>Bu makine raporu güncel şablona (<b>rev ${esc(live)}</b>) bağlanır. Ölçümler ve fotoğraflar korunur; revizyon tablosuna yeni satır eklenir. Kontrol edip yeniden <b>Yayınla</b> deyin. PDF adında revizyon yoktur: yeni PDF'i <code>cikti/</code> klasörüne kaydederseniz öncekinin yerine geçer (depoda eskisi geçmişte kalır).</p>
       <div class="field-row"><div class="field"><label>Yeni rapor revizyonu</label><input class="field-input" id="rnRev" value="${next}"></div><div class="field"><label>Rapor tarihi</label><input class="field-input" type="date" id="rnDate" value="${isoDate(todayStr())}"></div></div>
       ${descFields('rn', langs, `Şablon rev ${live} ile güncellendi`)}
       <div class="modal-actions"><button type="button" class="btn" data-x>Vazgeç</button><button type="button" class="btn btn-primary" id="rnGo">Yeni revizyon aç</button></div>`, (box, close) => {
@@ -1414,27 +1423,36 @@
       };
     });
   }
-  async function exportPdf(langs, saveToFolder, onProgress) {
-    const d = S.doc;
+  /** PDF dosya adı: "<proje klasör adı> RISK ASSESSMENT REPORT.pdf". Makine raporunun klasörü <iş>-<MÜŞTERİ>, adına şablonun
+      (model klasörünün) adı eklenir: <iş>-<MÜŞTERİ>-<model>. Klasör adında seri yoksa iş no, müşteri, modelden kurulur. */
+  function pdfNameOf(entry, m) {
+    const folder = entry.kind === 'birim' ? `${entry.name}-${String(entry.modelPath || '').split('/').pop()}` : entry.name;
+    return root.RaUtil.pdfName(root.RaUtil.pdfBase(folder, [m.job, m.customer, m.model]), 'risk');
+  }
+  /** PDF baytlarını üretir (indirmez, yazmaz): düğme ve DOCX Toplu PDF kancası (DocxPdf) aynı yolu kullanır.
+      Birden çok dil seçilirse her dil kapağıyla birlikte arka arkaya tek belgede. */
+  async function buildPdf(entry, d, langs, onProgress) {
     const m = d.p.meta;
-    S.busy = true;
     const pr = $('printRoot');
+    const warn = [];
+    S.busy = true;
     try {
       await root.RaPdfDom.loadFonts();
       onProgress(0, 1, 'Fotoğraflar hazırlanıyor…');
-      await ensureImages();
+      await ensureImages(d.imagePaths);
       pr.replaceChildren();
       for (const lang of langs) {
         onProgress(0, 1, `${lang.toUpperCase()} sayfaları diziliyor…`);
-        await new Promise((r) => setTimeout(r, 20));
+        await root.RaPdfDom.yieldTask();
         const r = root.RaLayout.renderLang(d.p, d.ev, lang, ctx, $('stage'));
+        if (lang !== 'tr' && r.stats && r.stats.missing) warn.push(`${lang.toUpperCase()}: ${r.stats.missing} eksik çeviri (Türkçe metin basıldı)`);
         const wrap = document.createElement('div');
         wrap.lang = lang;
         wrap.append(...r.pages);
         if (langs.length > 1) root.RaLayout.prefixIds(wrap, `${lang}-`);
         pr.appendChild(wrap);
       }
-      await Promise.all([...pr.querySelectorAll('img')].map((i) => (i.decode ? i.decode().catch(() => {}) : null)));
+      await root.RaPdfDom.imagesReady(pr);
       const pngs = new Set([...S.imgs.values()].filter((x) => x.png).map((x) => x.url));
       root.RaPdfDom.begin();
       let out;
@@ -1445,20 +1463,47 @@
           onProgress: (i, n) => onProgress(i, n, `Sayfa ${i} / ${n} PDF'e yazılıyor…`)
         });
       } finally { root.RaPdfDom.end(); }
-      // Dosya adında rapor revizyonu: yeni revizyonun PDF'i öncekinin üzerine yazılmaz
-      const name = `${safeName(m.docNo)}_Rev${safeName(m.rev || '00')}_${safeName(m.model)}_${langs.map((l) => l.toUpperCase()).join('-')}.pdf`;
-      const blob = new Blob([out.bytes], { type: 'application/pdf' });
-      download(name, blob);
-      let saved = false;
-      if (saveToFolder) {
-        try { await store.write(`${S.entry.path}/cikti/${name}`, blob); saved = true; } catch (e) { toast(`cikti/ klasörüne yazılamadı: ${e.message}`, true); }
-      }
       if (out.missing.length) console.warn('Yazı tipinde olmayan karakterler:', out.missing.join(' '));
-      return { name, saved, pages: out.pages, size: blob.size, missing: out.missing, failedImages: out.failedImages };
+      if ((d.missingImages || []).length) warn.push(`Bulunamayan görsel: ${d.missingImages.join(', ')}`);
+      if (out.failedImages) warn.push(`${out.failedImages} görsel PDF'e işlenemedi`);
+      if (out.missing.length) warn.push(`Yazı tipinde olmayan karakterler: ${out.missing.join(' ')}`);
+      return { bytes: out.bytes, name: pdfNameOf(entry, m), pages: out.pages, missing: out.missing, failedImages: out.failedImages, warnings: warn };
     } finally {
       pr.replaceChildren();
       S.busy = false;
     }
+  }
+  async function exportPdf(langs, saveToFolder, onProgress) {
+    const out = await buildPdf(S.entry, S.doc, langs, onProgress);
+    const name = out.name;
+    const blob = new Blob([out.bytes], { type: 'application/pdf' });
+    download(name, blob);
+    let saved = false;
+    if (saveToFolder) {
+      try { await store.write(`${S.entry.path}/cikti/${name}`, blob); saved = true; } catch (e) { toast(`cikti/ klasörüne yazılamadı: ${e.message}`, true); }
+    }
+    return { name, saved, pages: out.pages, size: blob.size, missing: out.missing, failedImages: out.failedImages };
+  }
+  /** DOCX Toplu PDF: verilen risk analizinin (projects/<ad> ya da models/…/raporlar/<ad>) PDF'i, belgenin bütün dilleriyle.
+      Arayüze dokunmaz (açık rapor, son açılan, ayarlar değişmez); indirmez, yazmaz. */
+  async function pdfFor(path) {
+    let entry = findEntry(path);
+    if (!entry) {
+      try { await store.refresh(true); } catch (e) { /* bağlantı hatası: liste kayıtlı kopyadan */ }
+      await scan();
+      entry = findEntry(path);
+    }
+    if (!entry) throw new Error(`R&AX: risk analizi bulunamadı (${path})`);
+    if (entry.empty) throw new Error(`R&AX: risk analizinin md dosyası yok (${path})`);
+    if (S.busy) throw new Error('R&AX: başka bir PDF üretiliyor');
+    const keep = S.fileSig;
+    try {
+      await root.RaPdfDom.loadFonts();
+      const d = await buildDoc(entry);
+      const langs = d.p.meta.langs && d.p.meta.langs.length ? d.p.meta.langs : ['tr'];
+      const out = await buildPdf(entry, d, langs, () => {});
+      return Object.assign(out, { langs });
+    } finally { S.fileSig = keep; }
   }
 
   /* ─── Ön bilgi yazımı (kapak seçimi vb.) ────────────────── */
@@ -1903,10 +1948,18 @@ hazirlayan: Fatih GÜRAL
     $('tbLogo').src = logo('assets/logos/dolfin.png');
     // DOCX ana ekranında ortak anahtar girilince (ya da yenilenince) bağlantı ekranı açıksa sayfa yeniden açılır ve bağlanır
     // (bağlıyken açılan "bağlantıyı değiştir" ekranında dokunulmaz: gönderilemeyen kayıtlar kaybolmasın; oradaki düğmeyle bağlanılır)
-    window.addEventListener('storage', (e) => {
-      if (e.key === 'docx_github' && e.newValue && !store.ready && !$('gate').classList.contains('hidden')) location.reload();
-    });
+    if (!DOCX_PDF) {
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'docx_github' && e.newValue && !store.ready && !$('gate').classList.contains('hidden')) location.reload();
+      });
+    }
     await connect();
+    if (DOCX_PDF) {
+      // Kayıtlı listeyle açıldıysa deponun arka plan denetimi beklenir: PDF depodaki son hâlden üretilir
+      try { await store.settled(); await store.refresh(); } catch (e) { /* bağlantı hatası: kayıtlı kopya kullanılır */ }
+      await scan();
+      return;
+    }
     await scan();
     const want = new URLSearchParams(location.search).get('ac');
     const target = findEntry(want || '') || null;
@@ -1920,6 +1973,8 @@ hazirlayan: Fatih GÜRAL
     }).catch(() => { /* bağlantı durumu düğmede görünür */ });
   }
 
-  root.RaApp = { logo, state: S, exportPdf: (langs, save) => exportPdf(langs, save, () => {}), open: (path) => openEntry(findEntry(path)), scan, reload, ctx };
-  init().catch((e) => { console.error(e); gate(`<h1>Uygulama başlatılamadı</h1><p>${esc(e.message)}</p>`); });
+  root.RaApp = { logo, state: S, exportPdf: (langs, save) => exportPdf(langs, save, () => {}), pdfFor, docxPdf: DOCX_PDF, open: (path) => openEntry(findEntry(path)), scan, reload, ctx };
+  // ready: bağlantı kuruldu ve liste okundu (DocxPdf.hazir bunu bekler); başlatılamazsa hata ile reddedilir
+  root.RaApp.ready = init();
+  root.RaApp.ready.catch((e) => { console.error(e); gate(`<h1>Uygulama başlatılamadı</h1><p>${esc(e.message)}</p>`); });
 })(typeof self !== 'undefined' ? self : this);

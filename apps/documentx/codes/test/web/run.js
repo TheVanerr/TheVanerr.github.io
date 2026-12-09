@@ -6,6 +6,7 @@
       (seçilen klasörle aynı FileSystemDirectoryHandle yolu); paneller, görünümler,
       düzenleyici, project.yaml kaydı, canlı yenileme, yeni proje, toplu çıktı (PDF/HTML/Web).
    3) Web kılavuzu: üretilen tek dosyalık web çıktısının davranışı.
+   4) DOCX Toplu PDF kancası (?docx-pdf=1, window.DocxPdf) gizli çerçevede.
    projects/ klasörüne dokunulmaz; testler test/fixtures/projects kullanır. */
 const fs = require('fs');
 const path = require('path');
@@ -14,6 +15,8 @@ const H = require('./harness');
 const shotsIdx = process.argv.indexOf('--shots');
 const shotsDir = shotsIdx > 0 ? path.resolve(process.argv[shotsIdx + 1] || path.join(__dirname, 'out')) : null;
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
+// Fixture klasörü (DEMO-KNV-40) seri içermez: PDF adı [seri, müşteri, model] alanlarından (web/exporters.js > pdfFileName)
+const PDF_NAME = 'ORNEK-DEMO KNV 40 USER MANUAL';
 
 let passed = 0;
 let failed = 0;
@@ -307,6 +310,19 @@ async function uiTests(browser, base) {
   }));
   await js(async () => { await DXFS.remove('projects/mini'); await DXFS.remove('projects/1730000-XYZ-MINI-5'); });
 
+  // ── PDF adı: "<proje klasörü> USER MANUAL.pdf" (DOCX ortak kuralı) ──
+  const names = await js(() => [
+    DXExport.pdfFileName({ guideId: 'proje:1234567-FIRMA-MAKINE 1', seri: '9', musteri: 'X', model: 'Y' }),
+    DXExport.pdfFileName({ guideId: 'proje:1234567-FIRMA-MAKINE 1-01' }),
+    DXExport.pdfFileName({ guideId: 'proje:1234567-FIRMA-KNV-30' }),
+    DXExport.pdfFileName({ guideId: 'proje:knv', seri: '', musteri: '', model: 'KNV 40' }),
+    DXExport.pdfFileName({ guideId: 'proje:makine1', seri: '1234567', musteri: 'FIRMA', model: 'A/B: 2' }),
+    DXExport.target({ guideId: 'proje:1234567-FIRMA-MAKINE 1', lang: 'tr-en', rev: '02' }, 'pdf').dir
+  ]);
+  check('PDF adı: klasör adı + USER MANUAL; sıra eki atılır, model sonundaki sayı kalır; seri yoksa alanlardan; yasak karakter "-"',
+    JSON.stringify(names) === JSON.stringify(['1234567-FIRMA-MAKINE 1 USER MANUAL.pdf', '1234567-FIRMA-MAKINE 1 USER MANUAL.pdf',
+      '1234567-FIRMA-KNV-30 USER MANUAL.pdf', 'KNV 40 USER MANUAL.pdf', '1234567-FIRMA-A-B- 2 USER MANUAL.pdf', 'exports/1234567-FIRMA-MAKINE 1']), JSON.stringify(names));
+
   // ── Toplu çıktı: PDF, HTML, Web (exports/<proje>/ altına) ──
   section('Toplu çıktı (çalışma klasörüne)');
   const html = await js(() => runBatch([currentLang], ['html'], () => {}));
@@ -338,7 +354,7 @@ async function uiTests(browser, base) {
     return { r, printed, head, markers, ui };
   });
   check('PDF: DocumentX.vbs olmadan uygulamanın PDF motoruyla yazılır, yazdırma penceresi açılmaz, geçici öğeler kalmaz',
-    noDirect.r.ok && noDirect.printed === 0 && noDirect.head.startsWith('%PDF-') && noDirect.markers === 0, JSON.stringify(noDirect));
+    noDirect.r.ok && noDirect.r.files[0] === 'exports/DEMO-KNV-40/' + PDF_NAME + '.pdf' && noDirect.printed === 0 && noDirect.head.startsWith('%PDF-') && noDirect.markers === 0, JSON.stringify(noDirect));
   check('Toplu çıktı penceresi: PDF seçilebilir, varsayılan bütün diller',
     !noDirect.ui.disabled && noDirect.ui.langs === noDirect.ui.total, JSON.stringify(noDirect.ui));
   check('Word seçeneği yok', await js(() => !document.querySelector('#beFormats input[value="docx"]') && typeof buildDocxHtml === 'undefined' && !window.dxApi.exportDocx));
@@ -394,15 +410,15 @@ async function uiTests(browser, base) {
       outline: !!(doc && doc.catalog.lookup(PDFLib.PDFName.of('Outlines'))),
       titleMeta: doc ? doc.getTitle() : '',
       spool: (await DXFS.list('exports/.pdf-spool')).map(e => e.name).sort(),
-      listedSame: saved ? String(await DXFS.readBytes('exports/.pdf-spool/DEMO-KNV-40_TR_Rev01.pdf')) === String(saved) : false,
+      listedSame: saved ? String(await DXFS.readBytes('exports/.pdf-spool/' + r.files[0].split('/').pop())) === String(saved) : false,
       titleRestored: document.title === startTitle,
       printCount: printed.count,
       printTitle: printed.token,
     };
   }, fakePrint);
   check('PDF doğrudan kayıt: tek baskı, son adla; indirme listesindeki dosya son hali, eski ham dosya silinir, başlık geri gelir',
-    direct.r.ok && direct.r.files[0] === 'exports/DEMO-KNV-40/DEMO-KNV-40_TR_Rev01.pdf' && !direct.r.warnings.length &&
-    direct.printCount === 1 && direct.printTitle === 'DEMO-KNV-40_TR_Rev01' && direct.spool.join() === 'DEMO-KNV-40_TR_Rev01.pdf' &&
+    direct.r.ok && direct.r.files[0] === 'exports/DEMO-KNV-40/' + PDF_NAME + '.pdf' && !direct.r.warnings.length &&
+    direct.printCount === 1 && direct.printTitle === PDF_NAME && direct.spool.join() === PDF_NAME + '.pdf' &&
     direct.listedSame && direct.titleRestored, JSON.stringify(direct));
   check('PDF doğrudan kayıt: sayfa sayısı, yer imleri ve meta veri eklenir',
     direct.pages === direct.rawPages && direct.pages > 0 && direct.outline && !!direct.titleMeta && direct.titleMeta !== 'dxpdf', JSON.stringify(direct));
@@ -417,7 +433,7 @@ async function uiTests(browser, base) {
     return { r, spool: (await DXFS.list('exports/.pdf-spool')).map(e => e.name).sort() };
   }, fakePrint);
   check('PDF aynı adla yeniden: tarayıcının "(1)" kopyası bulunur, exports/ kopyası güncellenir',
-    again.r.ok && again.spool.includes('DEMO-KNV-40_TR_Rev01 (1).pdf') && again.r.files[0] === 'exports/DEMO-KNV-40/DEMO-KNV-40_TR_Rev01.pdf', JSON.stringify(again));
+    again.r.ok && again.spool.includes(PDF_NAME + ' (1).pdf') && again.r.files[0] === 'exports/DEMO-KNV-40/' + PDF_NAME + '.pdf', JSON.stringify(again));
 
   // Seçilen diller her biçimde tek dosyada: HTML görünümünden başlatılır, tek tıkta PDF + HTML.
   const merged = await js(async (setup) => {
@@ -456,16 +472,16 @@ async function uiTests(browser, base) {
       htmlText: r.ok ? await DXFS.readText(r.files[1]) : ''
     };
   }, fakePrint);
-  const mergedName = 'exports/DEMO-KNV-40/DEMO-KNV-40_' + merged.langs.join('-').toUpperCase() + '_Rev01';
+  const mergedHtml = 'exports/DEMO-KNV-40/DEMO-KNV-40_' + merged.langs.join('-').toUpperCase() + '_Rev01.html';
   check('Çok dil PDF: tek dosya, kırık veya başka dile giden bağlantı yok, kimlikler tekil',
-    merged.r.ok && merged.r.files[0] === mergedName + '.pdf' && merged.langs.length === 2 &&
+    merged.r.ok && merged.r.files[0] === 'exports/DEMO-KNV-40/' + PDF_NAME + '.pdf' && merged.langs.length === 2 &&
     merged.dom && merged.dom.langs.join() === merged.langs.join() && merged.dom.links > 0 && merged.dom.broken === 0 && merged.dom.otherLang === 0 &&
     merged.dom.dupIds === 0 && merged.pages === merged.dom.count, JSON.stringify({ ...merged, htmlText: 0 }));
   check('Çok dil PDF: dil başına yer imi, sayfa adları; görünüm, dil ve sayfalar geri gelir',
     merged.firstBookmark === 'Türkçe' && merged.labels && merged.view === 'html' && merged.lang === merged.startLang && !merged.prefixed &&
-    merged.spool.includes('DEMO-KNV-40_' + merged.langs.join('-').toUpperCase() + '_Rev01.pdf') && merged.printCount === 1 &&
+    merged.spool.includes(PDF_NAME + ' (2).pdf') && merged.printCount === 1 &&
     !merged.running && !merged.progress, JSON.stringify({ ...merged, htmlText: 0 }));
-  check('Çok dil HTML: tek tıkta PDF ile birlikte, aynı adla', merged.r.files[1] === mergedName + '.html', JSON.stringify(merged.r));
+  check('Çok dil HTML: tek tıkta PDF ile birlikte, aynı adla', merged.r.files[1] === mergedHtml, JSON.stringify(merged.r));
   const mp = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const mpErrors = collectErrors(mp);
   await mp.setContent(merged.htmlText, { waitUntil: 'load' });
@@ -496,6 +512,113 @@ async function uiTests(browser, base) {
   check('arayüz: konsolda hata yok', real.length === 0, '\n  ' + real.join('\n  '));
   await page.close();
   return webHtml;
+}
+
+/* ── 4) DOCX Toplu PDF kancası: makine sayfası gibi aynı kökenli gizli çerçevede index.html?docx-pdf=1 ── */
+async function docxPdfTests(browser, base) {
+  section('DOCX Toplu PDF kancası (window.DocxPdf, gizli çerçeve)');
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  // Çerçevelere de işler: ana sayfa __izinsiz derse klasör izni sorulunca 'prompt' döner, izin isteği kaydedilir.
+  // (Çerçevede betik ilk about:blank belgesinde çalışır; pencere aynı kökenli sayfaya geçerken korunur.)
+  await ctx.addInitScript(() => {
+    let izinsiz = false;
+    try { izinsiz = window.parent !== window && window.parent.__izinsiz === true; } catch (e) { /* başka köken */ }
+    if (!izinsiz || typeof FileSystemHandle === 'undefined') return;
+    FileSystemHandle.prototype.queryPermission = async () => 'prompt';
+    FileSystemHandle.prototype.requestPermission = async () => { window.__izinIstendi = true; return 'denied'; };
+    window.showDirectoryPicker = async () => { window.__seciciAcildi = true; throw new DOMException('iptal', 'AbortError'); };
+  });
+  let downloads = 0;
+  ctx.on('page', p => p.on('download', () => { downloads++; }));
+  const app = await ctx.newPage();
+  await app.goto(base + '/codes/index.html');
+  await app.waitForSelector('#dxConnect', { timeout: 15000 });
+  await H.mountWorkspace(app, H.workspaceFiles({ 'DEMO-KNV-40': 'codes/test/fixtures/projects/DEMO-KNV-40' }));
+  // Kullanıcının DocumentX'i daha önce açıp klasörü seçtiği durum: tutamaç saklı, arayüz durumu kayıtlı
+  await app.evaluate(async () => {
+    await DXFS.saveHandle(await navigator.storage.getDirectory());
+    localStorage.setItem('dx.lastGuide', JSON.stringify('proje:baska'));
+    localStorage.setItem('dx.view', JSON.stringify('html'));
+  });
+  await app.close();
+
+  const host = await ctx.newPage();
+  downloads = 0;
+  const errors = collectErrors(host);
+  await host.route(base + '/makine.html', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><html><body>makine</body></html>' }));
+  await host.goto(base + '/makine.html');
+  const r = await host.evaluate(async () => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1400px;height:1000px;border:0';
+    f.src = '/codes/index.html?docx-pdf=1';
+    document.body.appendChild(f);
+    const t0 = Date.now();
+    while (!(f.contentWindow && f.contentWindow.DocxPdf)) await new Promise(res => setTimeout(res, 50));
+    const w = f.contentWindow;
+    let printed = 0;
+    w.print = () => { printed++; };
+    await w.DocxPdf.hazir;
+    const belge = { uygulama: 'documentx', tur: 'kilavuz', ad: 'DEMO-KNV-40', anahtar: 'DEMO-KNV-40', seri: '', dosyalar: [{ yol: 'projects/DEMO-KNV-40/' }] };
+    const out = await w.DocxPdf.uret(belge);
+    const again = await w.DocxPdf.uret(belge);   // aynı çerçevede sırayla ikinci çağrı
+    let notFound = '';
+    try { await w.DocxPdf.uret({ ...belge, ad: 'YOK-1', anahtar: 'YOK-1', dosyalar: [] }); } catch (e) { notFound = e.message; }
+    const doc = await w.PDFLib.PDFDocument.load(out.bayt, { updateMetadata: false });
+    const outlines = doc.catalog.lookup(w.PDFLib.PDFName.of('Outlines'));
+    const titles = [];
+    for (let it = outlines && outlines.lookup(w.PDFLib.PDFName.of('First')); it; it = it.lookup(w.PDFLib.PDFName.of('Next'))) titles.push(it.lookup(w.PDFLib.PDFName.of('Title')).decodeText());
+    return {
+      surum: w.DocxPdf.surum,
+      isBytes: out.bayt instanceof w.Uint8Array,
+      head: new TextDecoder('latin1').decode(out.bayt.subarray(0, 5)),
+      sayfa: out.sayfa,
+      pdfPages: doc.getPageCount(),
+      ad: out.ad,
+      uyari: out.uyari,
+      again: again.sayfa === out.sayfa && again.ad === out.ad,
+      langTitles: titles,
+      langs: w.eval('currentDiller.slice()'),
+      notFound,
+      printed,
+      connectShown: !!w.document.getElementById('dxConnect'),
+      exportsDir: await w.eval("DXFS.exists('exports')"),
+      lastGuide: localStorage.getItem('dx.lastGuide'),
+      view: localStorage.getItem('dx.view'),
+      ms: Date.now() - t0
+    };
+  });
+  check('kanca: surum 1, hazir çözülür, bayt Uint8Array ve %PDF ile başlar',
+    r.surum === 1 && r.isBytes && r.head === '%PDF-', JSON.stringify({ ...r, uyari: r.uyari.length }));
+  check('kanca: kılavuzun bütün dilleri sırayla tek PDF (dil başına yer imi), sayfa sayısı doğru',
+    r.langs.join() === 'tr,en' && r.langTitles.join() === 'Türkçe,English' && r.sayfa === r.pdfPages && r.sayfa > 4, JSON.stringify({ langs: r.langs, t: r.langTitles, s: r.sayfa, p: r.pdfPages }));
+  check('kanca: ad = PDF düğmesinin adı', r.ad === PDF_NAME + '.pdf', r.ad);
+  check('kanca: aynı çerçevede ikinci çağrı aynı sonucu verir; bulunmayan belge anlaşılır hata',
+    r.again && /bulunamadı/.test(r.notFound), r.notFound);
+  check('kanca: indirme yok, yazdırma yok, exports/ yazılmadı, bağlantı ekranı yok',
+    downloads === 0 && r.printed === 0 && !r.exportsDir && !r.connectShown, JSON.stringify({ downloads, printed: r.printed, exportsDir: r.exportsDir, connect: r.connectShown }));
+  check('kanca: kullanıcının son kılavuzu ve görünümü değişmedi',
+    r.lastGuide === JSON.stringify('proje:baska') && r.view === JSON.stringify('html'), `${r.lastGuide} ${r.view}`);
+  check('kanca: uyarı listesi dizi', Array.isArray(r.uyari), JSON.stringify(r.uyari));
+
+  // Saklı klasörün izni yoksa: izin istenmez, seçici açılmaz, uret anlaşılır Türkçe hata fırlatır
+  const deny = await host.evaluate(async () => {
+    const f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1400px;height:1000px;border:0';
+    window.__izinsiz = true;
+    f.src = '/codes/index.html?docx-pdf=1';
+    document.body.appendChild(f);
+    while (!(f.contentWindow && f.contentWindow.DocxPdf)) await new Promise(res => setTimeout(res, 50));
+    const w = f.contentWindow;
+    await w.DocxPdf.hazir;
+    let err = '';
+    try { await w.DocxPdf.uret({ uygulama: 'documentx', tur: 'kilavuz', ad: 'DEMO-KNV-40', dosyalar: [] }); } catch (e) { err = e.message; }
+    return { err, istendi: !!w.__izinIstendi, secici: !!w.__seciciAcildi, connectShown: !!w.document.getElementById('dxConnect') };
+  });
+  check('kanca: izin yoksa "DocumentX klasörüne izin yok" hatası; izin istenmez, seçici ve bağlantı ekranı açılmaz',
+    /^DocumentX klasörüne izin yok/.test(deny.err) && !deny.istendi && !deny.secici && !deny.connectShown, JSON.stringify(deny));
+  const real = errors.filter(m => !/favicon/.test(m));
+  check('kanca: konsolda hata yok', real.length === 0, real.join(' | '));
+  await ctx.close();
 }
 
 /* ── 3) Web kılavuzu davranışı ── */
@@ -662,6 +785,7 @@ async function previewTests(browser) {
     await renderTests(browser, base);
     await folderPickTests(browser, base);
     const webHtml = await uiTests(browser, base);
+    await docxPdfTests(browser, base);
     await webManualTests(browser, webHtml);
     await nativeGitTests(browser);
     await previewTests(browser);

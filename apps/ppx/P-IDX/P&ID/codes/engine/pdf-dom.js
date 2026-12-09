@@ -177,12 +177,32 @@
     return { rgb, alpha };
   }
 
+  function loadImage(href) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Görsel yüklenemedi'));
+      img.src = href;
+    });
+  }
+
+  /** Sıradaki işe geçmeden önce tarayıcıya sıra verir (MessageChannel arka planda kısılmaz) */
+  function yieldTask() {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  }
+
   async function rasterize(href, widthMm, heightMm, state) {
     if (state.images.has(href)) return state.images.get(href);
     const job = (async () => {
-      const img = new Image();
-      img.src = href;
-      await img.decode();
+      // decode() yerine load olayı: arka plandaki sekmede ve gizli çerçevede (DOCX Toplu PDF) decode dönmeyebilir
+      const img = await loadImage(href);
       const limitW = Math.ceil((widthMm / 25.4) * MAX_IMAGE_DPI);
       const limitH = Math.ceil((heightMm / 25.4) * MAX_IMAGE_DPI);
       // Vektör logoların doğal boyutu küçük olabilir: basım çözünürlüğünde çizilir
@@ -716,8 +736,8 @@
       state.page = doc.addPage(Math.round(rect.width * PX * 100) / 100, Math.round(rect.height * PX * 100) / 100);
       await paintElement(sheets[i], { ox: rect.left, oy: rect.top, alpha: 1 }, state);
       if (opts.onProgress) opts.onProgress(i + 1, sheets.length);
-      // Uzun belgede arayüz donmasın
-      await new Promise((resolve) => setTimeout(resolve));
+      // Uzun belgede arayüz donmasın. setTimeout değil: arka plandaki sekmede saniyede bire kısılır
+      await yieldTask();
     }
     const bytes = await doc.save();
     return { bytes, pages: sheets.length, missing: [...state.missing], failedImages: state.failedImages };

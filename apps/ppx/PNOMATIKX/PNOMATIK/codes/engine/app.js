@@ -8,6 +8,10 @@ const PidApp = (() => {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const DEFAULT_TITLE = 'Pnömatik Devre Şeması';
+  /** PDF penceresinin varsayılan bölümleri (DOCX Toplu PDF de bunlarla üretir; eşleştirme sayfası gerekirse zorunlu) */
+  const PDF_DEFAULTS = { cover: true, sheets: true, components: true, logic: true, safety: true, mapping: true };
+  /** DOCX Toplu PDF: sayfa gizli çerçevede ?docx-pdf=1 ile açıldı (window.DocxPdf, aşağıda); hiçbir şey kaydedilmez */
+  const DOCX_PDF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('docx-pdf') === '1';
 
   const state = {
     editor: null,
@@ -17,7 +21,7 @@ const PidApp = (() => {
     catalogSource: '',
     mapping: new Map(),
     coverDesign: PidCovers.DEFAULT_DESIGN,
-    pdfOptions: { cover: true, sheets: true, components: true, logic: true, safety: true, mapping: true },
+    pdfOptions: Object.assign({}, PDF_DEFAULTS),
     pidProjectCodes: [],
     pidSource: '',
     projects: [],
@@ -251,12 +255,13 @@ const PidApp = (() => {
     return { ok: false };
   }
 
+  /** @returns { ok, error } (DOCX Toplu PDF açılıp açılmadığını buradan anlar) */
   async function openProject(id, options) {
     const opts = options || {};
     const res = await api().readProject(id);
     if (!res.ok) {
       toast(res.error, 'error');
-      return;
+      return { ok: false, error: res.error };
     }
     state.projectId = id;
     state.isSample = false;
@@ -278,6 +283,7 @@ const PidApp = (() => {
     PidPanels.renderFiles();
     PidReport.render();
     if (opts.generate) openGenerator();
+    return { ok: true };
   }
 
   async function openSample() {
@@ -311,7 +317,8 @@ const PidApp = (() => {
   }
 
   function scheduleSave() {
-    if (state.isSample || !state.projectId) return;
+    // DOCX Toplu PDF yalnız okur: açılışta bağlantı düzeltmesi gibi değişiklikler de yazılmaz
+    if (DOCX_PDF || state.isSample || !state.projectId) return;
     state.dirty = true;
     setSaveState('Kaydediliyor…', 'dirty');
     clearTimeout(state.saveTimer);
@@ -321,7 +328,7 @@ const PidApp = (() => {
   async function saveNow() {
     clearTimeout(state.saveTimer);
     if (state.saving) return state.saving;
-    if (state.isSample || !state.projectId || !state.dirty) return undefined;
+    if (DOCX_PDF || state.isSample || !state.projectId || !state.dirty) return undefined;
     state.dirty = false;
     state.saving = runSave().finally(() => { state.saving = null; });
     return state.saving;
@@ -963,46 +970,72 @@ const PidApp = (() => {
     return out;
   }
 
-  /** @param options hangi bölümler basılacak; suffix PDF dosya adının sonu */
+  /** PDF adının başı: proje klasörünün adı (DOCX'in ortak kuralı, host.js > pdfBaseName) */
+  function pdfBase() {
+    return PidxHost.pdfBaseName(state.projectId, state.editor.project);
+  }
+
+  /** Belgeyi (seçilen dillerde, TR, EN, DE sırasıyla) yazdırma alanına dizer */
+  function layoutDocument(root, options) {
+    const editor = state.editor;
+    root.innerHTML = '';
+    const original = editor.project.dil || 'tr';
+    const wanted = new Set(options.langs && options.langs.length ? options.langs : [original]);
+    const langs = DOC_LANGS.map(([id]) => id).filter((id) => wanted.has(id));
+    try {
+      for (const lang of langs) {
+        useLanguage(lang);
+        appendDocument(root, options);
+      }
+    } finally {
+      useLanguage(original);
+    }
+  }
+
+  /**
+   * Açık projenin PDF'ini üretir, indirmez (PDF İndir düğmeleri ve DOCX Toplu PDF ortak kullanır).
+   * @param options hangi bölümler basılacak; langs birden çok dilse her dil tam belge olarak arka arkaya;
+   *   part dosya adındaki alt çıktı eki (COVER, DESCRIPTION)
+   * @returns {{ bytes, pages, missing, failedImages, name }} name: PDF dosya adı
+   */
+  async function buildPdf(options, onProgress) {
+    const root = $('printRoot');
+    try {
+      await PidPdfDom.loadFonts((file) => api().assetBytes(`../assets/fonts/${file}`));
+      PidPdfDom.begin();
+      layoutDocument(root, options);
+      await PidxHost.imagesDecoded(root);
+      await PidxHost.nextPaint();
+      // Dil eki yok: birden çok dil de aynı adla tek dosyadır
+      const name = PidxHost.pdfFileName(pdfBase(), options.part);
+      const pdf = await PidPdfDom.render(root, { title: name.replace(/\.pdf$/i, ''), onProgress });
+      return Object.assign(pdf, { name });
+    } finally {
+      root.innerHTML = '';
+      PidPdfDom.end();
+    }
+  }
+
+  /** @param options hangi bölümler basılacak; part PDF dosya adının alt çıktı eki */
   async function runPdf(options) {
     if (state.pdfBusy) return;
     state.pdfBusy = true;
     const direct = !PidxHost.preview;
     if (direct) toast('PDF hazırlanıyor…');
-    const editor = state.editor;
     const root = $('printRoot');
     try {
       await flushSave();
-      if (direct) {
-        await PidPdfDom.loadFonts((file) => api().assetBytes(`../assets/fonts/${file}`));
-        PidPdfDom.begin();
-      }
-      root.innerHTML = '';
-      const original = editor.project.dil || 'tr';
-      const wanted = new Set(options.langs && options.langs.length ? options.langs : [original]);
-      const langs = DOC_LANGS.map(([id]) => id).filter((id) => wanted.has(id));
-      try {
-        for (const lang of langs) {
-          useLanguage(lang);
-          appendDocument(root, options);
-        }
-      } finally {
-        useLanguage(original);
-      }
-      const langTag = langs.length > 1 || langs[0] !== original ? ` ${langs.map((l) => l.toUpperCase()).join('-')}` : '';
-      const suffix = options.suffix ? `${options.suffix}${langTag}` : (langTag ? `PNOMATIK DIYAGRAM${langTag}` : undefined);
-      await PidxHost.imagesDecoded(root);
-      await PidxHost.nextPaint();
       if (!direct) {
-        const printed = await api().exportPdf({ id: state.projectId, fileName: exportBaseName(), suffix });
+        // Tek dosyalık önizleme: yazdırma penceresi; Chrome önerilen dosya adını belge başlığından alır (host.js)
+        layoutDocument(root, options);
+        await PidxHost.imagesDecoded(root);
+        await PidxHost.nextPaint();
+        const printed = await api().exportPdf({ id: state.projectId, fileName: pdfBase(), part: options.part });
         if (!printed.ok) toast(`PDF oluşturulamadı: ${printed.error}`, 'error');
         return;
       }
-      const pdf = await PidPdfDom.render(root, {
-        title: `${exportBaseName()} ${suffix || 'PNÖMATİK DİYAGRAM'}`,
-        onProgress: (done, total) => toast(`PDF hazırlanıyor: ${done} / ${total} sayfa`)
-      });
-      const res = await api().exportPdf({ id: state.projectId, fileName: exportBaseName(), suffix, bytes: pdf.bytes });
+      const pdf = await buildPdf(options, (done, total) => toast(`PDF hazırlanıyor: ${done} / ${total} sayfa`));
+      const res = await api().exportPdf({ id: state.projectId, fileName: pdfBase(), part: options.part, bytes: pdf.bytes });
       if (!res.ok) {
         toast(`PDF oluşturulamadı: ${res.error}`, 'error');
       } else if (pdf.missing.length || pdf.failedImages) {
@@ -1017,7 +1050,6 @@ const PidApp = (() => {
       toast(`PDF oluşturulamadı: ${e.message}`, 'error');
     } finally {
       root.innerHTML = '';
-      if (direct) PidPdfDom.end();
       state.pdfBusy = false;
     }
   }
@@ -1133,7 +1165,7 @@ const PidApp = (() => {
       return;
     }
     if (PidxHost.preview) toast('Hedef olarak "PDF olarak kaydet" seçin');
-    runPdf({ cover: true, suffix: 'KAPAK' });
+    runPdf({ cover: true, part: 'COVER' });
   }
 
   function exportReportPdf() {
@@ -1148,7 +1180,7 @@ const PidApp = (() => {
       return;
     }
     if (PidxHost.preview) toast('Hedef olarak "PDF olarak kaydet" seçin');
-    runPdf(Object.assign(wanted, { suffix: 'ACIKLAMA' }));
+    runPdf(Object.assign(wanted, { part: 'DESCRIPTION' }));
   }
 
   async function setCoverDesign(id) {
@@ -1513,6 +1545,61 @@ const PidApp = (() => {
     state
   };
 
-  document.addEventListener('DOMContentLoaded', boot);
+  /* ─── DOCX Toplu PDF kancası (window.DocxPdf) ─────────────
+     DOCX makine sayfası bu sayfayı gizli çerçevede cizim.html?docx-pdf=1 ile açar, hazir'i bekler ve uret(belge) ile
+     pnömatik diyagramın PDF baytlarını alır (kabuk/makine-cekirdek.js > topla'daki belge kaydı). İndirme, yazdırma ve
+     kayıt yoktur: bu kipte çizim kaydedilmez (scheduleSave), PDF düğmelerinin indirme yolu (runPdf) kullanılmaz.
+     PDF, PDF penceresinin varsayılan bölümleriyle (eşleştirme sayfası gerekirse zorunlu) ve penceredeki BÜTÜN dillerle
+     (TR, EN, DE; her dil kapağıyla tam belge, pencerenin sırasıyla) tek dosya olarak üretilir (DOCX kararı, 09.12.2026). */
+
+  /** Belgenin pnömatik proje klasörü: önce dosya yolundan (PNOMATIK/projects/<klasör>/pnomatik/cizim.json), yoksa anahtar / ad */
+  function docxProjectId(belge) {
+    for (const d of belge.dosyalar || []) {
+      const m = /^PNOMATIK\/projects\/([^/]+)\//.exec(String((d && d.yol) || ''));
+      if (m) return m[1];
+    }
+    return String(belge.anahtar || belge.ad || '').trim();
+  }
+
+  async function docxGenerate(belge) {
+    await docxReady;
+    const b = belge || {};
+    if (b.uygulama && b.uygulama !== 'ppx') throw new Error(`Bu sayfa P&PX belgesi üretir; gelen belge "${b.uygulama}" uygulamasının`);
+    if (b.tur !== 'pnomatik') {
+      throw new Error(b.tur === 'pid'
+        ? 'P&ID diyagramı bu sayfada üretilmez: P-IDX/P&ID/codes/cizim.html?docx-pdf=1 sayfasını kullanın'
+        : `Bu sayfa yalnız pnömatik diyagram üretir (tür "pnomatik"); gelen tür "${b.tur || '?'}"`);
+    }
+    const id = docxProjectId(b);
+    if (!id) throw new Error('Belgenin pnömatik proje klasörü bulunamadı');
+    if (state.pdfBusy) throw new Error('Önceki PDF henüz bitmedi');
+    state.pdfBusy = true;
+    try {
+      const opened = await openProject(id);
+      if (!opened.ok) throw new Error(`Pnömatik proje açılamadı (${id}): ${opened.error}`);
+      const pdf = await buildPdf(withRequired(Object.assign({}, PDF_DEFAULTS, { langs: DOC_LANGS.map(([lang]) => lang) })));
+      const uyari = [];
+      const sync = window.PpxBoot && window.PpxBoot.syncWarning ? window.PpxBoot.syncWarning() : '';
+      if (sync) uyari.push(sync);
+      if (pdf.missing.length) uyari.push(`Yazı tipinde olmayan karakterler PDF'e girmedi: ${pdf.missing.join(' ')}`);
+      if (pdf.failedImages) uyari.push(`${pdf.failedImages} görsel PDF'e eklenemedi`);
+      return { bayt: pdf.bytes, sayfa: pdf.pages, ad: pdf.name, uyari };
+    } finally {
+      state.pdfBusy = false;
+    }
+  }
+
+  let docxStarted;
+  const docxReady = new Promise((resolve, reject) => { docxStarted = { resolve, reject }; });
+  if (DOCX_PDF) {
+    // Çağıran beklemeden önce açılış başarısız olursa tarayıcı "yakalanmamış hata" demesin; hata hazir'de yine döner
+    docxReady.catch(() => {});
+    window.DocxPdf = { surum: 1, hazir: docxReady, uret: docxGenerate };
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const run = boot();
+    run.then(docxStarted.resolve, docxStarted.reject);
+  });
   return publicApi;
 })();

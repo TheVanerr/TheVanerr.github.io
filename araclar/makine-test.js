@@ -161,6 +161,36 @@ test('her kural bilinen bir türe, her tür bir uygulamaya bağlı', () => {
   }
 });
 
+test('Toplu PDF: ortak ad, klasör, plan; sayfası olan her türün dosyası var', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const kok = path.join(__dirname, '..');
+  const m = C.topla([
+    { uygulama: 'rax', yol: 'projects/1234567-FIRMA-MAKINE 1/rapor.md' },
+    { uygulama: 'rax', yol: 'lvd/1234567-FIRMA-MAKINE 1/lvd.md' },
+    { uygulama: 'rax', yol: 'lvd/1234567-FIRMA-MAKINE 1-01/lvd.md' },
+    { uygulama: 'electricx', yol: 'SEMA/projeler/1234567-FIRMA-MAKINE 1/proje.json' },
+    { uygulama: 'layoutx', yol: 'projects/1234567-FIRMA-MAKINE 1/x-layout-veri.json' },
+    { uygulama: 'ppx', yol: 'ML/kayitlar/1234567.json' }
+  ])[0];
+  assert.strictEqual(C.makineAdi(m), '1234567-FIRMA-MAKINE 1');
+  assert.strictEqual(C.topluKlasorAdi(m), '1234567-FIRMA-MAKINE 1 TECHNICAL DOCUMENTS');
+  assert.strictEqual(C.dosyaTemizle('a/b: c?. '), 'a-b- c-');
+  const plan = C.topluPlan(m);
+  assert.deepStrictEqual(plan.filter((p) => p.dosya).map((p) => p.dosya), [
+    '1234567-FIRMA-MAKINE 1 ELECTRICAL SCHEMATIC.pdf',
+    '1234567-FIRMA-MAKINE 1 RISK ASSESSMENT REPORT.pdf',
+    '1234567-FIRMA-MAKINE 1 LVD TEST REPORT.pdf',
+    '1234567-FIRMA-MAKINE 1 LVD TEST REPORT (2).pdf'
+  ]);
+  assert.deepStrictEqual(plan.filter((p) => p.yok).map((p) => p.tur.id), ['layout']);
+  assert.ok(!plan.some((p) => p.tur.id === 'kodlar'), 'makine kodlarının PDF\'i yok');
+  for (const t of C.TURLER) {
+    if (t.pdfSayfa) assert.ok(fs.existsSync(path.join(kok, t.pdfSayfa)), `${t.id}: ${t.pdfSayfa} yok`);
+    if (t.pdfSayfa || t.pdfYok) assert.ok(t.pdf, `${t.id}: PDF adı yok`);
+  }
+});
+
 for (const [ad, fn] of testler) {
   try {
     fn();

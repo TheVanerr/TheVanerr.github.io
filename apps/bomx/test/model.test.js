@@ -48,6 +48,17 @@ test('proje adı seri no-müşteri-model olur, dosya adında yasak işaretler te
   assert.equal(M.projectId('', 'A', 'B'), '');
 });
 
+test('PDF dosya adı: proje klasörü + BILL OF MATERIALS; dil eki, Rev yok', () => {
+  const p = { id: '1234567-FIRMA-MAKINE 1', seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1', rev: '02', dil: 'en' };
+  assert.equal(M.pdfFileName(p), '1234567-FIRMA-MAKINE 1 BILL OF MATERIALS.pdf');
+  // Sondaki sıra eki atılır; model öyle bitiyorsa kalır
+  assert.equal(M.pdfFileName(Object.assign({}, p, { id: '1234567-FIRMA-MAKINE 1-01' })), '1234567-FIRMA-MAKINE 1 BILL OF MATERIALS.pdf');
+  assert.equal(M.pdfFileName({ id: '1234567-FIRMA-MAKINE-01', seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE-01' }), '1234567-FIRMA-MAKINE-01 BILL OF MATERIALS.pdf');
+  // Klasör adında seri yoksa alanlardan kurulur (boş olan atlanır); yasak işaretler "-" olur
+  assert.equal(M.pdfFileName({ id: 'makine1', seriNo: '1234567', musteri: '', model: 'MAKINE 1' }), '1234567-MAKINE 1 BILL OF MATERIALS.pdf');
+  assert.equal(M.pdfFileName({ id: '1234567-A:B-X?', seriNo: '1234567' }), '1234567-A-B-X- BILL OF MATERIALS.pdf');
+});
+
 /* ─── Komponentler ──────────────────────────────────────── */
 
 test('komponent alanları temizlenir, kod tekrarı ve hatalı bağlantı bildirilir', () => {

@@ -692,7 +692,7 @@
     document.body.appendChild(root);
     document.body.classList.add('printing');
     const oldTitle = document.title;
-    document.title = `${cfg.file || 'Layout'}-${langs.join('-').toUpperCase()}`;
+    document.title = cfg.file || 'INSTALLATION LAYOUT';
     const done = () => {
       window.removeEventListener('afterprint', done);
       root.remove();
@@ -846,7 +846,7 @@
         printDoc(cfg, srcEl, langs.length ? langs : [state.lang]);
       });
     }
-    const fileName = (langs) => `${cfg.file || 'Layout'}-${langs.join('-').toUpperCase()}`;
+    const fileName = () => cfg.file || 'INSTALLATION LAYOUT';
     const bytesOf = (b64) => {
       const s = atob(b64);
       const u = new Uint8Array(s.length);

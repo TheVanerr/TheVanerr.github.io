@@ -603,11 +603,11 @@ test('web uygulaması: anahtarsız sayfa giriş ekranına döner, yerel mod ve k
   const boot = fs.readFileSync(path.join(ROOT, 'ortak/ppx-boot.js'), 'utf8');
   // Yalnız hizmet çalışanının app/ altından sunduğu sayfa web uygulamasıdır; dosyadan açılış eskisi gibi çalışır
   assert.match(boot, /const pwa = !!\(navigator\.serviceWorker && navigator\.serviceWorker\.controller\) && \/\\\/app\\\/\$\/\.test\(appRoot\.pathname\);/);
-  assert.match(boot, /const locked = exposed \|\| \(pwa && !hasKey\(\)\);\s*if \(locked\) \{[\s\S]*?location\.replace\(exposed \? new URL\('\.\.\/pwa\/', ortak\)\.href : shellUrl\);/);
-  assert.match(boot, /if \(locked\) return new Promise\(\(\) => \{\}\);/);
+  assert.match(boot, /const locked = exposed \|\| \(pwa && !hasKey\(\)\);\s*if \(locked && !docxPdf\) \{[\s\S]*?location\.replace\(exposed \? new URL\('\.\.\/pwa\/', ortak\)\.href : shellUrl\);/);
+  assert.match(boot, /if \(locked\) \{\s*if \(docxPdf\) return Promise\.reject\([\s\S]*?return new Promise\(\(\) => \{\}\);/);
   assert.match(boot, /if \(pwa && s\.state === 'error' && s\.code === 401\) toShell\(\);/);
   // Pages yanlışlıkla deponun tamamını yayınlarsa program doğrudan açılmaz, giriş ekranına gidilir
-  assert.match(boot, /const exposed = !pwa && \/\^https\?:\$\/\.test\(location\.protocol\) && \/\\\.github\\\.io\$\/i\.test\(location\.hostname\);/);
+  assert.match(boot, /const exposed = !pwa && \/\^https\?:\$\/\.test\(location\.protocol\) && \/\\\.github\\\.io\$\/i\.test\(location\.hostname\) && !\(docxPdf && sameOriginFrame\);/);
   const logout = boot.slice(boot.indexOf('async function logout'), boot.indexOf('const locked'));
   assert.ok(logout.indexOf('db.sync()') < logout.indexOf('LOGOUT_FLAG'), 'çıkıştan önce eşitlenmeli');
   assert.match(logout, /if \(s\.pending\) return/);

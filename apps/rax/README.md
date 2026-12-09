@@ -24,7 +24,7 @@ Uygulama depodaki değişiklikleri 15 saniyede bir denetler (yalnız `rax/` klas
 
 1. **Model / proje seçin.** Üstteki kutuya yazın (`KBN`, `0399066`, `LYM` …) veya listeden seçin. Kartlara tıklayarak da açılır.
 2. **Raporu inceleyin.** Solda içindekiler, ortada A4 sayfalar, sağda özet (riskler, PL, ölçümler) ve **Kontrol** listesi. TR / EN / DE düğmeleri rapor dilini değiştirir.
-3. **PDF İndir.** Diller seçilir; PDF doğrudan İndirilenler'e iner ve belgenin `cikti/` klasörüne de kaydedilir. Yazdırma penceresi açılmaz, sayfalar vektördür, metin aranabilir.
+3. **PDF İndir.** Diller seçilir; PDF doğrudan İndirilenler'e iner ve belgenin `cikti/` klasörüne de kaydedilir. Yazdırma penceresi açılmaz, sayfalar vektördür, metin aranabilir. Dosya adı `<proje klasör adı> RISK ASSESSMENT REPORT.pdf` (LVD: `… LVD TEST REPORT.pdf`, klasörün `-01` eki atılır; makine raporunda `<iş>-<MÜŞTERİ>-<model>`); dil, rev ve doküman no adda yoktur.
 4. **Kapak** düğmesiyle üç tasarımdan biri seçilir (Kırmızı Bant, Üst Bant, Köşe Blok).
 
 md dosyaları değiştiğinde açık rapor birkaç saniye içinde kendiliğinden yenilenir.

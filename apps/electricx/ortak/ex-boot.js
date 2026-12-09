@@ -39,7 +39,9 @@
   // DOCX ana ekranı (Veri bağlantısı burada): sitede /docx/apps/electricx/ → /docx/index.html, yerel testte depo kökü aynı düzende
   const docxUrl = new URL('../../../index.html', ortak).href;
   const kabuk = !!window.EX_KABUK;
-  const gomulu = !kabuk && window.parent !== window;
+  // DOCX Toplu PDF (?docx-pdf=1): DOCX makine sayfasının gizli çerçevesi; ELECTRICX kabuğu yoktur, sayfa kendisi eşitler
+  const docxPdf = /[?&]docx-pdf=1(&|$)/.test(location.search);
+  const gomulu = !kabuk && !docxPdf && window.parent !== window;
 
   let db = null;
   let readyPromise = null;
@@ -206,7 +208,8 @@
     if (remote) {
       // Yerel veri varsa açılış ağa takılmaz; yoksa ilk alma bitmeden gösterilecek bir şey yok
       const first = db.sync();
-      if (ExAktar.hasProgramData(await db.list())) await Promise.race([first, new Promise((r) => setTimeout(r, FIRST_SYNC_WAIT_MS))]);
+      // Toplu PDF güncel veriden üretir: ilk alma her zaman beklenir
+      if (!docxPdf && ExAktar.hasProgramData(await db.list())) await Promise.race([first, new Promise((r) => setTimeout(r, FIRST_SYNC_WAIT_MS))]);
       else await first;
       watchPage();
     }

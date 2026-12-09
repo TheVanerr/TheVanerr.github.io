@@ -399,13 +399,20 @@ const BomxOutput = (() => {
 
   let busyPdf = false;
 
+  /** PDF penceresinin ilk seçimi: bu tarayıcıda son seçilen diller, hiç seçilmediyse belgenin dili (TR, EN, DE sırasıyla) */
+  function defaultPdfLangs(project) {
+    const saved = U.pref('pdfDiller', null);
+    const ids = M.DOC_LANGS.map(([id]) => id);
+    const langs = Array.isArray(saved) ? ids.filter((id) => saved.includes(id)) : [];
+    return langs.length ? langs : [project.dil];
+  }
+
   /** Dil seçimi kalıcıdır (bu tarayıcıda); hiç seçilmediyse belgenin dili */
   function openPdfDialog(projectArg) {
     const project = projectArg || openProjectNow();
     if (!project || busyPdf) return;
     const out = M.normalizeOutput(project.cikti);
-    const saved = U.pref('pdfDiller', null);
-    const initial = new Set(Array.isArray(saved) && saved.length ? saved : [project.dil]);
+    const initial = new Set(defaultPdfLangs(project));
     const m = U.modal(`
       <h2>PDF İndir <button type="button" class="icon-btn sm x" data-close title="Kapat">×</button></h2>
       <div class="field-label">Belge dili</div>
@@ -432,17 +439,20 @@ const BomxOutput = (() => {
     });
   }
 
-  /** @param options.langs belge dilleri (TR, EN, DE sırasıyla tek PDF), options.cover kapak */
-  async function downloadPdf(projectArg, options) {
+  /**
+   * PDF baytları: indirme yapmaz, yalnız üretir (PDF İndir düğmesi ve DOCX Toplu PDF kancası kullanır).
+   * Kütüphane ve fotoğraflar BomxApp.state'ten, sayfalar #printRoot'ta dizilir.
+   * @param options.langs belge dilleri (TR, EN, DE sırasıyla tek PDF), options.cover kapak (yoksa projenin seçimi)
+   * @param options.onProgress (bitti, toplam)
+   * @returns {{ bytes: Uint8Array, pages: number, missing: string[], failedImages: number, name: string }}
+   */
+  async function pdfBytes(project, options) {
     const o = options || {};
-    const project = projectArg || openProjectNow();
-    if (!project || busyPdf) return;
+    if (busyPdf) throw new Error('Başka bir PDF hazırlanıyor');
     busyPdf = true;
-    const b = U.busy('PDF hazırlanıyor…');
     const root = U.$('printRoot');
     let began = false;
     try {
-      await ed().flush();
       await loadEngine();
       const logos = await loadLogos();
       await PidPdfDom.loadFonts(async (file) => {
@@ -454,19 +464,34 @@ const BomxOutput = (() => {
       await document.fonts.ready;
       root.innerHTML = '';
       // Sayfalar gömülecek yazı tipiyle yeniden dizilir: ölçü ve PDF aynı harf genişliğini kullanır
-      const langs = o.langs && o.langs.length ? o.langs : [project.dil];
+      const ids = M.DOC_LANGS.map(([id]) => id);
+      const chosen = o.langs && o.langs.length ? ids.filter((id) => o.langs.includes(id)) : [];
+      const langs = chosen.length ? chosen : [project.dil];
       for (const lang of langs) {
         buildPages(Object.assign({}, project, { dil: lang }), logos, o.cover === undefined ? undefined : { cover: o.cover }).forEach((p) => root.appendChild(p));
       }
       await imagesDecoded(root);
       await nextPaint();
       const T = M.docText(langs[0]);
-      const pdf = await PidPdfDom.render(root, {
-        title: `${project.id} ${T.title} Rev.${project.rev}`,
-        onProgress: (done, total) => b.update(`PDF hazırlanıyor: ${done} / ${total} sayfa`)
-      });
-      const tag = langs.length > 1 || langs[0] !== 'tr' ? ` ${langs.map((l) => l.toUpperCase()).join('-')}` : '';
-      const name = `${U.fileName(project.id)} BOM Rev.${project.rev}${tag}.pdf`;
+      const pdf = await PidPdfDom.render(root, { title: `${project.id} ${T.title} Rev.${project.rev}`, onProgress: o.onProgress });
+      return Object.assign({ name: M.pdfFileName(project), langs }, pdf);
+    } finally {
+      root.innerHTML = '';
+      if (began) PidPdfDom.end();
+      busyPdf = false;
+    }
+  }
+
+  /** @param options.langs belge dilleri (TR, EN, DE sırasıyla tek PDF), options.cover kapak */
+  async function downloadPdf(projectArg, options) {
+    const o = options || {};
+    const project = projectArg || openProjectNow();
+    if (!project || busyPdf) return;
+    const b = U.busy('PDF hazırlanıyor…');
+    try {
+      await ed().flush();
+      const pdf = await pdfBytes(project, Object.assign({}, o, { onProgress: (done, total) => b.update(`PDF hazırlanıyor: ${done} / ${total} sayfa`) }));
+      const name = pdf.name;
       U.download(new Blob([pdf.bytes], { type: 'application/pdf' }), name);
       const notes = [];
       if (pdf.missing.length) notes.push(`yazı tipinde olmayan karakterler: ${pdf.missing.join(' ')}`);
@@ -476,10 +501,7 @@ const BomxOutput = (() => {
       console.error(e);
       U.toast(`PDF oluşturulamadı: ${e.message}`, 'error');
     } finally {
-      root.innerHTML = '';
-      if (began) PidPdfDom.end();
       b.close();
-      busyPdf = false;
     }
   }
 
@@ -572,5 +594,5 @@ const BomxOutput = (() => {
     U.$('btnCsv').addEventListener('click', () => exportCsv());
   }
 
-  return { init, exportExcel, exportCsv, openStudio, close, isOpen: () => S.open, downloadPdf, openPdfDialog, buildPages };
+  return { init, exportExcel, exportCsv, openStudio, close, isOpen: () => S.open, downloadPdf, openPdfDialog, defaultPdfLangs, pdfBytes, buildPages };
 })();

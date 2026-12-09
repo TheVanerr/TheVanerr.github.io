@@ -14,20 +14,36 @@
   /* ─── Belge türleri: makine sayfasında bu gruplarla, bu sırayla ── */
 
   const GRUPLAR = ['Mühendislik', 'Doküman', 'Belge'];
+  /* pdf: belgenin PDF adındaki İngilizce adı; bütün uygulamalarda PDF "<seri>-<FİRMA>-<MODEL> <pdf>.pdf" (dil, rev eki yok).
+     Uygulamaların PDF düğmeleri de bu adı kullanır; biri değişirse uygulamadakini de değiştir.
+     pdfSayfa: Toplu PDF'in belgeyi ürettiği uygulama sayfası (kabuk/toplu-pdf.js gizli çerçevede ?docx-pdf=1 ile açar,
+     sayfanın window.DocxPdf kancasını çağırır). Yoksa (pdfYok: nedeni) Toplu PDF o belgeyi üretemez. */
   const TURLER = [
-    { id: 'layout', ad: 'Layout paftası', kisa: 'Layout', uygulama: 'layoutx', grup: 'Mühendislik' },
-    { id: 'pid', ad: 'P&ID diyagramı', kisa: 'P&ID', uygulama: 'ppx', grup: 'Mühendislik' },
-    { id: 'pnomatik', ad: 'Pnömatik diyagram', kisa: 'Pnömatik', uygulama: 'ppx', grup: 'Mühendislik' },
+    { id: 'layout', ad: 'Layout paftası', kisa: 'Layout', uygulama: 'layoutx', grup: 'Mühendislik', pdf: 'INSTALLATION LAYOUT',
+      pdfYok: 'LayoutX PDF\'i yalnız LayoutX masaüstü programında üretilir (PDF iste düğmesi)' },
+    { id: 'pid', ad: 'P&ID diyagramı', kisa: 'P&ID', uygulama: 'ppx', grup: 'Mühendislik', pdf: 'P&ID DIAGRAM',
+      pdfSayfa: 'apps/ppx/P-IDX/P&ID/codes/cizim.html' },
+    { id: 'pnomatik', ad: 'Pnömatik diyagram', kisa: 'Pnömatik', uygulama: 'ppx', grup: 'Mühendislik', pdf: 'PNEUMATIC DIAGRAM',
+      pdfSayfa: 'apps/ppx/PNOMATIKX/PNOMATIK/codes/cizim.html' },
     { id: 'kodlar', ad: 'Makine kodları', kisa: 'Kodlar', uygulama: 'ppx', grup: 'Mühendislik' },
-    { id: 'bom', ad: 'Malzeme listesi (BOM)', kisa: 'BOM', uygulama: 'bomx', grup: 'Mühendislik' },
-    { id: 'pano', ad: 'Pano malzeme listesi', kisa: 'Pano', uygulama: 'electricx', grup: 'Mühendislik' },
-    { id: 'etiket', ad: 'Pano etiketi', kisa: 'Etiket', uygulama: 'electricx', grup: 'Mühendislik' },
-    { id: 'sema', ad: 'Elektrik şeması', kisa: 'Şema', uygulama: 'electricx', grup: 'Mühendislik' },
-    { id: 'risk', ad: 'Risk analizi', kisa: 'Risk', uygulama: 'rax', grup: 'Doküman' },
-    { id: 'lvd', ad: 'LVD test raporu', kisa: 'LVD', uygulama: 'rax', grup: 'Doküman' },
-    { id: 'kilavuz', ad: 'Kullanım kılavuzu', kisa: 'Kılavuz', uygulama: 'documentx', grup: 'Doküman' },
-    { id: 'garanti', ad: 'Garanti belgesi', kisa: 'Garanti', uygulama: 'warrantyx', grup: 'Belge' },
-    { id: 'ce', ad: 'CE uygunluk beyanı', kisa: 'CE', uygulama: 'warrantyx', grup: 'Belge' }
+    { id: 'bom', ad: 'Malzeme listesi (BOM)', kisa: 'BOM', uygulama: 'bomx', grup: 'Mühendislik', pdf: 'BILL OF MATERIALS',
+      pdfSayfa: 'apps/bomx/index.html' },
+    { id: 'pano', ad: 'Pano malzeme listesi', kisa: 'Pano', uygulama: 'electricx', grup: 'Mühendislik', pdf: 'ELECTRICAL PANEL PARTS LIST',
+      pdfSayfa: 'apps/electricx/KUTU/index.html' },
+    { id: 'etiket', ad: 'Pano etiketi', kisa: 'Etiket', uygulama: 'electricx', grup: 'Mühendislik', pdf: 'ELECTRICAL PANEL LABEL',
+      pdfSayfa: 'apps/electricx/ETIKET/index.html' },
+    { id: 'sema', ad: 'Elektrik şeması', kisa: 'Şema', uygulama: 'electricx', grup: 'Mühendislik', pdf: 'ELECTRICAL SCHEMATIC',
+      pdfSayfa: 'apps/electricx/SEMA/index.html' },
+    { id: 'risk', ad: 'Risk analizi', kisa: 'Risk', uygulama: 'rax', grup: 'Doküman', pdf: 'RISK ASSESSMENT REPORT',
+      pdfSayfa: 'apps/rax/app/index.html' },
+    { id: 'lvd', ad: 'LVD test raporu', kisa: 'LVD', uygulama: 'rax', grup: 'Doküman', pdf: 'LVD TEST REPORT',
+      pdfSayfa: 'apps/rax/app/index.html' },
+    { id: 'kilavuz', ad: 'Kullanım kılavuzu', kisa: 'Kılavuz', uygulama: 'documentx', grup: 'Doküman', pdf: 'USER MANUAL',
+      pdfSayfa: 'apps/documentx/codes/index.html' },
+    { id: 'garanti', ad: 'Garanti belgesi', kisa: 'Garanti', uygulama: 'warrantyx', grup: 'Belge', pdf: 'WARRANTY CERTIFICATE',
+      pdfSayfa: 'apps/warrantyx/index.html' },
+    { id: 'ce', ad: 'CE uygunluk beyanı', kisa: 'CE', uygulama: 'warrantyx', grup: 'Belge', pdf: 'EC DECLARATION OF CONFORMITY',
+      pdfSayfa: 'apps/warrantyx/index.html' }
   ];
   const TUR = new Map(TURLER.map((t, i) => [t.id, Object.assign({ sira: i }, t)]));
 
@@ -307,5 +323,44 @@
     });
   }
 
-  return { GRUPLAR, TURLER, TUR, KURALLAR, seriBul, adCoz, icerikCoz, eslestir, seriIcerikGerekir, icerikOkunur, birlestir, topla, sirala, ara, oyla };
+  /* ─── Toplu PDF (kabuk/toplu-pdf.js) ───────────────────────── */
+
+  /** Windows'ta yasak karakterler tire, boşluklar tek; sondaki nokta / boşluk atılır */
+  function dosyaTemizle(s) {
+    return bosluk(String(s == null ? '' : s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')).replace(/[. ]+$/, '');
+  }
+
+  /** Makinenin adı: "<seri>-<FİRMA>-<MODEL>" (proje klasör adlarından; boş olan atlanır) */
+  function makineAdi(m) {
+    return dosyaTemizle([m.seri, m.firma, m.model].filter(Boolean).join('-'));
+  }
+
+  /** Toplu PDF'in klasörü: "<seri>-<FİRMA>-<MODEL> TECHNICAL DOCUMENTS" */
+  function topluKlasorAdi(m) {
+    return `${makineAdi(m)} TECHNICAL DOCUMENTS`;
+  }
+
+  /**
+   * Makinenin Toplu PDF planı, belge sırasıyla: [{ belge, tur, dosya, sayfa }] ya da üretilemeyende { belge, tur, yok }.
+   * dosya: "<seri>-<FİRMA>-<MODEL> <belge adı>.pdf"; aynı türden ikinci belge " (2)" alır. PDF'i olmayan türler (kodlar) girmez.
+   */
+  function topluPlan(m) {
+    const ad = makineAdi(m);
+    const say = new Map();
+    const out = [];
+    for (const b of m.belgeler) {
+      const t = TUR.get(b.tur);
+      if (!t || !t.pdf) continue;
+      if (!t.pdfSayfa) { out.push({ belge: b, tur: t, yok: t.pdfYok || 'Bu belgenin PDF\'i burada üretilemez' }); continue; }
+      const n = (say.get(t.id) || 0) + 1;
+      say.set(t.id, n);
+      out.push({ belge: b, tur: t, sayfa: t.pdfSayfa, dosya: `${dosyaTemizle(`${ad} ${t.pdf}`)}${n > 1 ? ` (${n})` : ''}.pdf` });
+    }
+    return out;
+  }
+
+  return {
+    GRUPLAR, TURLER, TUR, KURALLAR, seriBul, adCoz, icerikCoz, eslestir, seriIcerikGerekir, icerikOkunur, birlestir, topla, sirala, ara, oyla,
+    dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan
+  };
 });

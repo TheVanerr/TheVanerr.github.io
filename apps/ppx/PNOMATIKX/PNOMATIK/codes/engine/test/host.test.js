@@ -122,6 +122,21 @@ function makeApp(t) {
   return root;
 }
 
+test('PDF adı: proje klasörü + PNEUMATIC DIAGRAM; dil eki yok, alt çıktı eki sonda (DOCX ortak kuralı)', () => {
+  const meta = { seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1' };
+  assert.equal(Host.EXPORT_SUFFIX, 'PNEUMATIC DIAGRAM');
+  assert.equal(Host.pdfBaseName('1234567-FIRMA-MAKINE 1-01', meta), '1234567-FIRMA-MAKINE 1');
+  assert.equal(Host.pdfBaseName(null, meta), '1234567-FIRMA-MAKINE 1');
+  assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1'), '1234567-FIRMA-MAKINE 1 PNEUMATIC DIAGRAM.pdf');
+  assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1', 'COVER'), '1234567-FIRMA-MAKINE 1 PNEUMATIC DIAGRAM COVER.pdf');
+  assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1', 'DESCRIPTION'), '1234567-FIRMA-MAKINE 1 PNEUMATIC DIAGRAM DESCRIPTION.pdf');
+  // İki programın ad kuralı aynı kalmalı
+  const own = fs.readFileSync(path.join(__dirname, '../../host.js'), 'utf8');
+  const pid = fs.readFileSync(path.join(__dirname, '../../../../../P-IDX/P&ID/codes/host.js'), 'utf8');
+  const rule = (src) => /function pdfBaseName[\s\S]*?\n {2}\}\n/.exec(src)[0];
+  assert.equal(rule(own), rule(pid));
+});
+
 test('P&ID çiziminden kodlar: sembol kodu ve nottaki ikinci kod', () => {
   const codes = Host.drawingCodes({ sheets: [{ items: [
     { type: 'symbol', tag: 'v31', note: 'V32' },

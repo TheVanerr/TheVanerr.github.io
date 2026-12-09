@@ -18,6 +18,8 @@ Programlar her zaman bu veritabanıyla açılır, klasör izni istemez: `P-IDX` 
 
 Doğrudan bağlantı: giriş ekranı `#ac=pid` ya da `#ac=pnomatik` ile o programa geçer, `&proje=<proje klasörü>` eklenirse program o projeyi açar (program sayfası `?proje=` okur). Web sürümünde de çalışır: PWA giriş ekranı yalnız `ac` ve `proje` değerlerini programın giriş ekranına taşır (sorgu okunmaz). DOCX Makine sayfası belge kartlarında kullanır.
 
+DOCX Toplu PDF: makine sayfası program sayfasını gizli çerçevede `P-IDX/P%26ID/codes/cizim.html?docx-pdf=1` (P&ID) ya da `PNOMATIKX/PNOMATIK/codes/cizim.html?docx-pdf=1` (pnömatik) ile açar ve `window.DocxPdf.uret(belge)` ile PDF baytını alır (`engine/app.js` sonu). PDF, PDF İndir'in varsayılan bölümleriyle, penceredeki bütün dillerle (TR, EN, DE sırasıyla, her dil kapağıyla tam belge; tek dosya) ve aynı adla üretilir; bu kipte indirme, yazdırma ve kayıt yoktur, açılış depo eşitlemesini bekler. github.io'daki program kopyası (`/docx/apps/ppx/`) yalnız bu kipte ve aynı kökenli çerçevede kilitlenmez (`ortak/ppx-boot.js`). Gerçek tarayıcıda deneme: `npm run test:docx-pdf` (genel örnek veri; `PPX_VERI=<docx-veri/ppx>` ile gerçek projeler de yalnız okunarak denenir).
+
 ## Web uygulaması (PWA)
 
 Program klasörü olmadan her bilgisayardan kullanmak için `https://thevanerr.github.io/P-PX/` adresini Chrome ya da Edge ile açın. Anahtar sorulmaz: aynı sitedeki DOCX'in (`https://thevanerr.github.io/docx/`) ortak anahtarı kullanılır, veri `TheVanerr/docx-veri` deposunun `ppx/` klasöründedir (sahip site adresinden anlaşılır, sitede depo adı yazmaz). Adres çubuğundaki **Yükle** simgesiyle ya da ana ekrandaki **Uygulama olarak yükle** ile masaüstü uygulaması olur. İnternet yokken de açılır; kayıtlar cihazda bekler, bağlantı gelince gider.

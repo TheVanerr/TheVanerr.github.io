@@ -13,7 +13,7 @@ const LayoutWeb = (() => {
   const active = !!(meta && meta.content === 'web') || /[?&]web=1/.test(location.search) ||
     (/^https?:$/.test(location.protocol) && !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname));
   const TOP_FILES = ['tools/sablon-layout-veri.json', 'tools/ayarlar.json'];
-  const OUTPUT_RE = /-Layout(-[A-Z]{2})*(-secim)?\.(pdf|html)$/i;
+  const OUTPUT_RE = /(-Layout(-[A-Z]{2})*(-secim)?| INSTALLATION LAYOUT)\.(pdf|html)$/i;
   const MAX_BYTES = 50 * 1024 * 1024;
   const enc = new TextEncoder();
   const dec = new TextDecoder();
@@ -138,7 +138,7 @@ const LayoutWeb = (() => {
         name, veri: true, meta: { seri_no: m.seri_no, musteri: m.musteri, model: m.model, tam_ad: m.tam_ad, rev: m.rev, tarih: m.tarih, firma: m.firma, hazirlayan: m.hazirlayan },
         step: '', stepSize: 0, views,
         pdfs: files.filter((r) => r.path.endsWith('.pdf')).map((r) => r.path.split('/').pop()),
-        htmls: files.filter((r) => /-Layout.*\.html$/.test(r.path)).map((r) => r.path.split('/').pop()),
+        htmls: files.filter((r) => /(-Layout.*| INSTALLATION LAYOUT)\.html$/.test(r.path)).map((r) => r.path.split('/').pop()),
         doc: { exists: false },
         updated: Math.max(...files.map((r) => r.mtime)) / 1000, job: null
       });

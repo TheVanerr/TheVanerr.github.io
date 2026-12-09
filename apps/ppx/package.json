@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test test/ppx.test.js test/pwa.test.js test/iec81346.test.js && npm --prefix P-IDX test && npm --prefix PNOMATIKX test",
     "veri-surumu": "node P-IDX/tools/veri-surumu.js",
-    "test:tarayici": "node test/pwa-tarayici.js"
+    "test:tarayici": "node test/pwa-tarayici.js",
+    "test:docx-pdf": "node test/docx-pdf-tarayici.js"
   }
 }

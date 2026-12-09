@@ -217,7 +217,11 @@ export async function cevir(a) {
   const etiket = kaynak.tarama.sayfalar.reduce((n, s) => n + s.etiketler.length, 0);
   const eksik = cevrilen.length ? Ceviri.eksikler(kaynak, cevrilen) : [];
   const onaysiz = cevrilen.length ? Ceviri.onaysizlar(kaynak, cevrilen) : [];
-  const cikti = await Motor.ciktilar({ kaynak, diller, ad, yedekAd, tarih, tasarim, ayri: !a.tek });
+  // Dosya adı DOCX'in ortak biçiminde: "<proje klasörü> ELECTRICAL SCHEMATIC" (klasör Kaydet'teki gibi bulunur)
+  let kok;
+  try { kok = await ProjeKayit.bul(projeler, { klasor: a.proje, sha: await ProjeKayit.sha256(kaynakBayt), ad: kaynakAdi }); }
+  catch { kok = ProjeKayit.klasorAdi(kaynakAdi, []); }
+  const cikti = await Motor.ciktilar({ kaynak, diller, ad, yedekAd, tarih, tasarim, ayri: !a.tek, kok });
 
   const dilOzet = new Map();
   const uyari = new Set();

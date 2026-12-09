@@ -198,7 +198,14 @@
     const diller = U.seciliDiller();
     const ayri = (sec.ayri != null ? !!sec.ayri : $("bicimAyri").checked) && diller.length > 1;
     const hazir = !ayri && sec.kaynak === hal.kaynak && hal.sonuc && sec.ad === $("ad").value ? hal.sonuc : null;
-    return Motor.ciktilar(Object.assign(ortakAyar(sec.kaynak, diller, sec.ad), { yedekAd: sec.yedekAd, ayri, hazir }));
+    // Dosya adı DOCX'in ortak biçiminde: "<proje klasörü> ELECTRICAL SCHEMATIC" (klasör yoksa bırakılan dosyanın adından)
+    let kok = sec.kok;
+    if (kok === undefined) {
+      const dosya = sec.kaynak === hal.kaynak && hal.dosya ? hal.dosya.name : (sec.yedekAd || "") + ".pdf";
+      kok = (sec.kaynak === hal.kaynak && hal.proje)
+        || (U.projeler && U.projeler.etkin() ? U.projeler.klasorTahmin(dosya) : window.ProjeKayit && sec.yedekAd ? ProjeKayit.sade(dosya) : null);
+    }
+    return Motor.ciktilar(Object.assign(ortakAyar(sec.kaynak, diller, sec.ad), { yedekAd: sec.yedekAd, ayri, hazir, kok: kok || null }));
   }
 
   /** Kaydet: indirir ve (Projeye kaydet açıksa) projesine yazar. sec.ayri: her dil ayrı PDF (verilmezse menüdeki seçim) */
@@ -225,7 +232,7 @@
       const c = await ciktiUret({ kaynak: hal.kaynak, ad: $("ad").value, yedekAd: U.kok(), ayri: sec.ayri });
       let ad;
       if (c.dosyalar.length === 1) { ad = c.dosyalar[0].ad; await Bulut.kaydet(ad, c.dosyalar[0].bayt); }
-      else { ad = U.dosyaAdi($("ad").value, U.kok()) + ".zip"; await Bulut.kaydet(ad, Zip.olustur(c.dosyalar)); }
+      else { ad = c.taban + ".zip"; await Bulut.kaydet(ad, Zip.olustur(c.dosyalar)); }
       let proje = "", sorun = false;
       if (U.projeler.acik()) {
         try {
@@ -310,7 +317,7 @@
   rozetler();
   durum("PDF'i sürükleyip bırakın veya PDF aç ile seçin. Birden çok PDF Toplu sekmesinde birlikte işlenir.");
 
-  Bulut.hazir.then(async ({ db, projeler }) => {
+  const acilis = Bulut.hazir.then(async ({ db, projeler }) => {
     hal.db = db;
     hal.projeler = projeler;
     hal.kullanici = await Bulut.kullanici;
@@ -325,6 +332,49 @@
     }
     rozetler();
   });
+
+  // ---------------------------------------------------------------- DOCX Toplu PDF kancası
+  // Makine sayfası bu sayfayı gizli çerçevede ?docx-pdf=1 ile açar ve uret(belge) ile şemanın PDF'ini alır: projenin
+  // kaynağı kayıtlı ayarıyla (kapak adı, tarih, tasarım) güncel kütüphaneyle, kayıtlı bütün diller tek PDF'te üretilir.
+  // Kaynağı olmayan projede kaydedilmiş çıktılar tek PDF'te birleşir. Hiçbir yere yazmaz, indirmez, ekranı değiştirmez.
+  window.DocxPdf = {
+    surum: 1,
+    hazir: acilis.then(() => {}),
+    async uret(belge) {
+      await acilis;
+      const proj = hal.projeler;
+      if (!proj) throw new Error("Şema projeleri bu sürümde yok.");
+      const klasor = belge && belge.ad;
+      const p = klasor && await ProjeKayit.oku(proj, klasor);
+      if (!p) throw new Error(`Şema projesi bulunamadı: ${klasor}`);
+      const ad = Motor.projeDosyaAdi(klasor) + ".pdf";
+      if (!p.kaynak) {
+        const d = await ProjeKayit.dosyalar(proj, klasor);
+        if (!d.ciktilar.length) throw new Error(`${klasor}: projede kaynak PDF de kaydedilmiş çıktı da yok.`);
+        const hedef = await PDFLib.PDFDocument.create();
+        for (const c of d.ciktilar) {
+          const kaynakPdf = await PDFLib.PDFDocument.load(await ProjeKayit.dosyaOku(proj, c.yol), { ignoreEncryption: true });
+          (await hedef.copyPages(kaynakPdf, kaynakPdf.getPageIndices())).forEach((s) => hedef.addPage(s));
+        }
+        return { bayt: await hedef.save(), sayfa: hedef.getPageCount(), ad, uyari: ["Kaynak PDF yok: kaydedilmiş çıktılar kullanıldı."] };
+      }
+      const ay = p.ayar || {};
+      const diller = Motor.sirala((ay.diller && ay.diller.length ? ay.diller : ["EN"]).filter((d) => U.secilebilir().includes(d)));
+      if (!diller.length) throw new Error(`${klasor}: kayıtlı dil bu cihazda seçilemiyor (${(ay.diller || []).join(", ")}).`);
+      const kaynak = await Motor.kaynakAc(await ProjeKayit.kaynakOku(proj, p));
+      await Ceviri.hazirla(kaynak);
+      const tasarim = ay.tasarim && Object.keys(ay.tasarim).length ? ay.tasarim : Tasarim.secimOku();
+      const c = await Motor.ciktilar({
+        kaynak, diller, ad: ay.ad != null ? ay.ad : "", yedekAd: p.kaynak.ad.replace(/\.pdf$/i, ""),
+        tarih: ay.tarih || U.bugun(), tasarim, ayri: false, kok: klasor,
+      });
+      const cevrilen = diller.filter((d) => d !== Motor.KAYNAK_DIL);
+      const eksik = cevrilen.length ? Ceviri.eksikler(kaynak, cevrilen).length : 0;
+      const uyari = [...new Set(c.sonuclar.flatMap((y) => y.uyari || []))];
+      if (eksik) uyari.unshift(`${eksik} terimin karşılığı yok (kaynak dilde kaldı)`);
+      return { bayt: c.dosyalar[0].bayt, sayfa: c.sayfa, ad, uyari };
+    },
+  };
 
   U.belgeAc = belgeAc;
   U.ciktiUret = ciktiUret;

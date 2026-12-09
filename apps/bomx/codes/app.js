@@ -473,6 +473,55 @@ const BomxApp = (() => {
     });
   }
 
+  /* ─── DOCX Toplu PDF kancası (window.DocxPdf) ────────────
+     DOCX makine sayfası BOMX'i gizli çerçevede ?docx-pdf=1 ile açar ve projenin PDF'ini bayt olarak alır.
+     İndirme, kayıt penceresi, yazdırma ve depoya yazma yoktur; proje düzenleyicide açılmaz (son proje yazılmaz). */
+
+  const DOCX_PDF = new URLSearchParams(location.search).get('docx-pdf') === '1';
+  let hazirCoz = null;
+  let hazirRed = null;
+  const hazir = new Promise((resolve, reject) => {
+    hazirCoz = resolve;
+    hazirRed = reject;
+  });
+  hazir.catch(() => {});
+
+  /** Açılış eşitlemesinin tamamı beklenir; geç gelen kütüphane ve fotoğraf değişiklikleri alınır */
+  async function docxHazirla() {
+    try {
+      await state.db.sync();
+    } catch { /* çevrimdışı: bu cihazdaki kopya kullanılır */ }
+    const [lib, photos] = await Promise.all([state.store.loadLibrary(), state.store.loadPhotos()]);
+    setLibrary(lib.components);
+    state.photos = photos;
+  }
+
+  /** @param belge makine sayfasının belge kaydı { tur: 'bom', ad, anahtar, dosyalar: [{ yol }] } */
+  async function docxUret(belge) {
+    await hazir;
+    const b = belge && typeof belge === 'object' ? belge : {};
+    const yol = (Array.isArray(b.dosyalar) ? b.dosyalar : []).map((d) => d && d.yol).find((y) => y && M.isProjectPath(y));
+    const id = yol ? yol.split('/')[2] : String(b.anahtar || b.ad || '');
+    if (!id) throw new Error('BOMX: belge kaydında proje adı yok');
+    let project = await state.store.readProject(id);
+    if (!project) {
+      const gercek = await state.store.findProjectId(id);
+      if (gercek) project = await state.store.readProject(gercek);
+    }
+    if (!project) throw new Error(`BOMX: "${id}" projesi bulunamadı`);
+    const uyari = [];
+    if (!project.kalemler.length) uyari.push('Malzeme listesi boş');
+    const kayip = project.kalemler.filter((k) => k.komponentId && !state.libraryById.has(k.komponentId)).length;
+    if (kayip) uyari.push(`${kayip} kalemin komponenti kütüphanede yok`);
+    // Toplu PDF: bütün diller tek PDF'te, her dil kapağıyla
+    const pdf = await BomxOutput.pdfBytes(project, { langs: M.DOC_LANGS.map(([id]) => id) });
+    if (pdf.missing.length) uyari.push(`Yazı tipinde olmayan karakterler: ${pdf.missing.join(' ')}`);
+    if (pdf.failedImages) uyari.push(`${pdf.failedImages} görsel eklenemedi`);
+    return { bayt: pdf.bytes, sayfa: pdf.pages, ad: pdf.name, uyari };
+  }
+
+  window.DocxPdf = { surum: 1, hazir, uret: docxUret };
+
   async function boot() {
     // Kurulum ekranı yok: ortak anahtar varsa depoya, yoksa bu tarayıcının veritabanına açılır
     const settings = BomxBoot.settings();
@@ -492,6 +541,7 @@ const BomxApp = (() => {
     } catch (e) {
       b.close();
       showFatal(e);
+      hazirRed(new Error(`BOMX veritabanı açılamadı: ${e && e.message ? e.message : e}`));
       return;
     }
     b.close();
@@ -504,16 +554,23 @@ const BomxApp = (() => {
     bindGlobalKeys();
     onStatus(state.db.status());
     await showHome(U.pref('sekme', 'projects'));
+    if (DOCX_PDF) {
+      // Toplu PDF: proje açılmaz, P&PX okunmaz; kanca açılış eşitlemesinden sonra hazır olur
+      await docxHazirla().then(hazirCoz, (e) => hazirRed(e));
+      return;
+    }
     // Doğrudan bağlantı (DOCX Makine sayfası): ?proje=<proje klasörü> o projeyi açar
     const istenen = new URLSearchParams(location.search).get('proje');
     if (istenen) await openProject(istenen);
     loadPpx();
+    hazirCoz();
   }
 
   document.addEventListener('DOMContentLoaded', () => {
     boot().catch((e) => {
       console.error(e);
       showFatal(e);
+      hazirRed(e);
     });
   });
 

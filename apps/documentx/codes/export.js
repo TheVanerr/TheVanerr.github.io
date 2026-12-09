@@ -1,6 +1,6 @@
 /* ── Dışa aktarım: Toplu çıktı (PDF / HTML / Web) ──
-   Seçilen diller her biçimde tek dosyada birleşir. Hedef:
-   exports/<proje>/<proje>_<DİLLER>_Rev<xx>.<uzantı> (web/exporters.js); dosya ayrıca indirilir. */
+   Seçilen diller her biçimde tek dosyada birleşir. Hedef: exports/<proje>/ — PDF
+   "<proje> USER MANUAL.pdf", HTML / Web <proje>_<DİLLER>_Rev<xx>.html (web/exporters.js); dosya ayrıca indirilir. */
 
 /* Gizli pencerede (CLI) requestAnimationFrame çalışmaz; kısa zamanlayıcıyla bekle. */
 function settle(ms = 60) {
@@ -17,8 +17,19 @@ async function waitForImages(root) {
   }));
 }
 
+/* seri / musteri / model: PDF adı proje klasöründen kurulamazsa (klasör adında seri yok) kullanılır
+   (web/exporters.js > pdfFileName). Müşteri = kapaktaki firma (DOLFIN değilse). */
 function exportOpts(extra) {
-  return { guideId: currentGuideId, lang: currentLang, rev: currentRev, ...(extra || {}) };
+  const model = currentCoverDesign && typeof currentCoverDesign.modelName === 'string' && currentCoverDesign.modelName.trim();
+  return {
+    guideId: currentGuideId,
+    lang: currentLang,
+    rev: currentRev,
+    seri: (currentCoverDesign && currentCoverDesign.serial) || '',
+    musteri: currentFirma && currentFirma !== DEFAULT_BRAND ? currentFirma : '',
+    model: model || currentModel,
+    ...(extra || {})
+  };
 }
 
 /* PDF meta verisi: başlık, yazar (hazırlayan), konu, anahtar kelimeler, dil. */
@@ -132,7 +143,10 @@ async function assemblePdfPages(langs, onLang) {
   return { meta, outline: { items, pageCount: pages.length }, labels };
 }
 
-async function doExportPdf(langs) {
+/* Seçilen dilleri PDF görünümünde hazırlar (birden çoksa art arda, tek belgede) ve produce(opts) ile
+   PDF'e çevirir. produce: dxApi.printPdf (düğme: exports/'a yazar, indirir) ya da DXExport.pdfBytes
+   (DOCX Toplu PDF: yalnız baytlar; web/docx-pdf.js). */
+async function producePdf(langs, produce) {
   return withView('pdf', async () => {
     const container = document.getElementById('pagesContainer');
     const common = { pageSize: paperSize(), pdfa: outputOption('pdfa') };
@@ -144,7 +158,7 @@ async function doExportPdf(langs) {
       // Büyük görseller geçici olarak küçültülmüş kopyalarla değiştirilir (PDF boyutu)
       const restore = await swapOptimizedImages(container);
       try {
-        return await window.dxApi.printPdf(exportOpts({ ...common, meta: pdfMeta() }));
+        return await produce(exportOpts({ ...common, meta: pdfMeta() }));
       } finally {
         restore();
       }
@@ -152,8 +166,12 @@ async function doExportPdf(langs) {
     const { meta, outline, labels } = await assemblePdfPages(langs, (lang, i) => exportProgress(`PDF hazırlanıyor: ${lang.toUpperCase()} (${i + 1}/${langs.length})…`));
     exportProgress(`PDF oluşturuluyor: ${outline.pageCount} sayfa…`);
     await swapOptimizedImages(container);
-    return window.dxApi.printPdf(exportOpts({ ...common, lang: langs.join('-'), meta, outline, labels }));
+    return produce(exportOpts({ ...common, lang: langs.join('-'), meta, outline, labels }));
   });
+}
+
+async function doExportPdf(langs) {
+  return producePdf(langs, (opts) => window.dxApi.printPdf(opts));
 }
 
 /* ── HTML ve web kılavuzu ── */

@@ -11,6 +11,12 @@ const DXConnect = (() => {
   const SILENT_MS = 5000;   // açılışta saklı klasöre sessiz bağlanma için üst süre
   const REQUEST_MS = 30000; // "… klasörüne bağlan" izin isteği için üst süre
   const STALE_MSG = 'Kayıtlı klasör bağlantısı yanıt vermiyor (tarayıcı güncellemesinden sonra olabiliyor). Klasörü bir kez yeniden seçin; sonraki açılışlarda sorulmaz.';
+  /* DOCX Toplu PDF (?docx-pdf=1, gizli çerçeve): yalnız saklı klasöre sessiz bağlanılır; izin istenmez,
+     klasör seçtirilmez, ekran gösterilmez. Bağlanamazsa neden failed'e yazılır (web/docx-pdf.js fırlatır). */
+  const DOCX_PDF = window.DX_DOCX_PDF === true;
+  let failResolve;
+  let failure = '';
+  const failed = new Promise(r => { failResolve = r; });
 
   /* Klasörü denetler; uygunsa bağlar. current() false ise (deneme geçersiz) bağlamaz. */
   async function validate(backend, current = () => true, sub = '') {
@@ -61,7 +67,7 @@ const DXConnect = (() => {
     }
     const err = await validate(backend, current, sub);
     if (err) return err;
-    await DXFS.saveHandle(handle);
+    if (!DOCX_PDF) await DXFS.saveHandle(handle);
     return '';
   }
 
@@ -185,6 +191,7 @@ const DXConnect = (() => {
     if (DXFS.isMounted()) { done(); return ready; }
     let stored = null;
     let stale = false;
+    let silentErr = '';
     if (DXFS.supportsHandles()) {
       stored = await DXFS.loadHandle();
       if (stored) {
@@ -192,8 +199,19 @@ const DXConnect = (() => {
           const r = await mountWithin(stored, false, SILENT_MS);
           if (!r.timeout && !r.err) { done(); return ready; }
           stale = !!r.timeout;
-        } catch (e) { /* izin sorulacak */ }
+          silentErr = r.err || '';
+        } catch (e) { silentErr = e.message; /* izin sorulacak */ }
       }
+    }
+    if (DOCX_PDF) {
+      const izin = 'DocumentX klasörüne izin yok: DocumentX\'i bir kez açıp klasör iznini verin';
+      if (!DXFS.supportsHandles()) failure = 'Bu tarayıcı DocumentX klasörünü okuyamıyor (Chrome veya Edge gerekir)';
+      else if (!stored) failure = 'DocumentX klasörü seçilmemiş: DocumentX\'i bir kez açıp veri klasörünü seçin';
+      else if (stale) failure = 'DocumentX klasörü yanıt vermiyor: DocumentX\'i bir kez açıp klasörü yeniden seçin';
+      else if (!silentErr || /izni verilmedi|permission/i.test(silentErr)) failure = izin;
+      else failure = 'DocumentX klasörü açılamadı: ' + silentErr;
+      failResolve(failure);
+      return ready;
     }
     /* Yanıt vermeyen tutamaçla "bağlan" düğmesi de takılır: yalnız klasör seçimi gösterilir. */
     show({ stored: stale ? null : stored, stale });
@@ -218,6 +236,9 @@ const DXConnect = (() => {
       started = Promise.resolve();
       done();
     },
-    ready
+    ready,
+    /* DOCX Toplu PDF: sessiz bağlanma olmadıysa nedeni (Türkçe); bağlandıysa hiç dönmez */
+    failed,
+    failure: () => failure
   };
 })();

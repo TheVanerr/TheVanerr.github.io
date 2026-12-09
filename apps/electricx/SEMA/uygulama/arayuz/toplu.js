@@ -21,7 +21,7 @@
   kok.append(
     el("div", { class: "panel-ust" }, el("h2", { metin: "Toplu işlem" }), ozet, el("span", { class: "bosluk" }), temizleDugme, durdurDugme, uretDugme),
     birak, liste, giris,
-    el("p", { class: "not", metin: "Her PDF için kapak adı dosya adından gelir; kutudan değiştirebilirsiniz. Kaydetmede dosya adları kapak adı + ELECTRICAL SCHEMATIC olur ve hepsi tek zip içinde verilir." }));
+    el("p", { class: "not", metin: "Her PDF için kapak adı dosya adından gelir; kutudan değiştirebilirsiniz. Kaydetmede dosya adları proje klasörü (seri-firma-model) + ELECTRICAL SCHEMATIC olur ve hepsi tek zip içinde verilir." }));
   giris.addEventListener("change", (e) => { ekle([...e.target.files]); e.target.value = ""; });
 
   /** PDF'leri listeye ekler ve sırayla tarar. */
@@ -104,7 +104,7 @@
         await new Promise((r) => setTimeout(r));
       }
       const zip = Zip.olustur(dosyalar);
-      const ad = sec.length === 1 ? U.dosyaAdi(sec[0].ad, sec[0].dosya.name.replace(/\.pdf$/i, "")) + ".zip" : `Elektrik şemaları ${U.bugun()} (${sec.length} PDF).zip`;
+      const ad = sec.length === 1 ? sec[0].cikti.taban + ".zip" : `Elektrik şemaları ${U.bugun()} (${sec.length} PDF).zip`;
       await Bulut.kaydet(ad, zip);
       U.durum(`Kaydedildi: ${ad} (${dosyalar.length} dosya, ${U.boyutYaz(zip.length)})`, "tamam");
     } catch (e) {

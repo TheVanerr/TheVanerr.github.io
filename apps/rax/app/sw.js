@@ -26,7 +26,7 @@ const SHELL = [
   'js/md.js', 'js/util.js', 'js/library.js', 'js/calc.js', 'js/thermal.js', 'js/texts.js', 'js/doc.js',
   'js/rules.js', 'js/covers.js', 'js/report.js', 'js/layout.js', 'js/pdf.js', 'js/pdf-dom.js',
   'js/github.js', 'js/store.js', 'js/app.js',
-  'js/lvd-lib.js', 'js/lvd.js', 'js/lvd-report.js', 'js/lvd-app.js', 'js/md-duzenle.js'
+  'js/lvd-lib.js', 'js/lvd.js', 'js/lvd-report.js', 'js/lvd-app.js', 'js/md-duzenle.js', 'js/docx-pdf.js'
 ];
 
 self.addEventListener('install', (e) => {

@@ -8,7 +8,7 @@
 
   const $ = (id) => document.getElementById(id);
   const U = root.RaUtil;
-  const { esc, todayStr, safeName } = U;
+  const { esc, todayStr } = U;
   const store = root.RaStore;
   const LIB = root.RA_LVD;
   const LVD = root.RaLvd;
@@ -872,9 +872,12 @@
       };
     });
   }
-  async function exportPdf(langs, saveCopy, onProgress) {
-    const m = S.m;
+  /** PDF dosya adı: "<proje klasör adı> LVD TEST REPORT.pdf"; klasörün sıra eki (-01, yeniden test) atılır */
+  const pdfNameOf = (path, m) => U.pdfName(U.pdfBase(String(path || '').split('/').pop(), [m.meta.serial || m.meta.job, m.meta.customer, m.meta.model], true), 'lvd');
+  /** PDF baytlarını üretir (indirmez, yazmaz): düğme ve DOCX Toplu PDF kancası (DocxPdf) aynı yolu kullanır */
+  async function buildPdf(path, m, ev, langs, onProgress) {
     const pr = $('lvdPrint');
+    const warn = [];
     S.busy = true;
     try {
       await root.RaPdfDom.loadFonts();
@@ -883,31 +886,62 @@
       pr.replaceChildren();
       for (const lang of langs) {
         onProgress(0, 1, `${lang.toUpperCase()} sayfaları diziliyor…`);
-        await new Promise((r) => setTimeout(r, 20));
-        const r = REP.render(m, S.ev, lang, ctx, $('lvdStage'));
+        await root.RaPdfDom.yieldTask();
+        const r = REP.render(m, ev, lang, ctx, $('lvdStage'));
+        if (lang !== 'tr' && r.stats && r.stats.missing) warn.push(`${lang.toUpperCase()}: ${r.stats.missing} eksik çeviri (Türkçe metin basıldı)`);
         const wrap = document.createElement('div');
         wrap.lang = lang;
         wrap.append(...r.pages);
         if (langs.length > 1) root.RaLayout.prefixIds(wrap, `${lang}-`);
         pr.appendChild(wrap);
       }
-      await Promise.all([...pr.querySelectorAll('img')].map((i) => (i.decode ? i.decode().catch(() => {}) : null)));
+      await root.RaPdfDom.imagesReady(pr);
       const pngs = new Set([...imgs.values()].filter((x) => x.png).map((x) => x.url));
       root.RaPdfDom.begin();
       let out;
       try {
         out = await root.RaPdfDom.render(pr, { title: `${m.meta.docNo} · ${m.meta.model}`, pngHint: (href) => pngs.has(href), onProgress: (i, n) => onProgress(i, n, `Sayfa ${i} / ${n} PDF'e yazılıyor…`) });
       } finally { root.RaPdfDom.end(); }
-      const name = `${safeName(m.meta.docNo || 'LVD')}_Rev${safeName(m.meta.rev || '00')}_${safeName(m.meta.model)}_${langs.map((l) => l.toUpperCase()).join('-')}.pdf`;
-      const blob = new Blob([out.bytes], { type: 'application/pdf' });
-      download(name, blob);
-      let saved = false;
-      if (saveCopy) { try { await store.write(`${S.path}/cikti/${name}`, blob); saved = true; } catch (e) { toast(`cikti/ klasörüne yazılamadı: ${e.message}`, true); } }
-      return { name, saved, pages: out.pages, size: blob.size };
+      if (out.failedImages) warn.push(`${out.failedImages} görsel PDF'e işlenemedi`);
+      if (out.missing.length) warn.push(`Yazı tipinde olmayan karakterler: ${out.missing.join(' ')}`);
+      return { bytes: out.bytes, name: pdfNameOf(path, m), pages: out.pages, missing: out.missing, failedImages: out.failedImages, warnings: warn };
     } finally {
       pr.replaceChildren();
       S.busy = false;
     }
+  }
+  async function exportPdf(langs, saveCopy, onProgress) {
+    const out = await buildPdf(S.path, S.m, S.ev, langs, onProgress);
+    const name = out.name;
+    const blob = new Blob([out.bytes], { type: 'application/pdf' });
+    download(name, blob);
+    let saved = false;
+    if (saveCopy) { try { await store.write(`${S.path}/cikti/${name}`, blob); saved = true; } catch (e) { toast(`cikti/ klasörüne yazılamadı: ${e.message}`, true); } }
+    return { name, saved, pages: out.pages, size: blob.size };
+  }
+  /** DOCX Toplu PDF: lvd/<klasör> raporunun PDF'i, raporun bütün dilleriyle. Görüntüleyiciye dokunmaz (açık rapor
+      değişmez); indirmez, yazmaz. */
+  async function pdfFor(path) {
+    if (S.busy) throw new Error('R&AX: başka bir PDF üretiliyor');
+    if (!(await store.exists(`${path}/lvd.md`))) {
+      try { await store.refresh(true); } catch (e) { /* bağlantı hatası: kayıtlı kopya */ }
+      if (!(await store.exists(`${path}/lvd.md`))) throw new Error(`R&AX: LVD raporu bulunamadı (${path}/lvd.md)`);
+    }
+    try { await scanList(); } catch (e) { /* numara denetimi için; okunamazsa boş */ }
+    const keep = { files: S.files, fileSig: S.fileSig, sig: S.sig, m: S.m, ev: S.ev };
+    try {
+      await loadReport(path);
+      const m = S.m;
+      const langs = m.meta.langs && m.meta.langs.length ? m.meta.langs : ['tr'];
+      const known = new Set(S.files);
+      const lost = [];
+      for (const k of LIB.MEAS) m.meas[k].rows.forEach((r) => r.photo && !known.has(r.photo) && lost.push(r.photo));
+      m.visual.forEach((v) => v.photo && !known.has(v.photo) && lost.push(v.photo));
+      m.photos.forEach((ph) => ph.file && !known.has(ph.file) && lost.push(ph.file));
+      const out = await buildPdf(path, m, S.ev, langs, () => {});
+      if (lost.length) out.warnings.unshift(`Bulunamayan görsel: ${[...new Set(lost)].join(', ')}`);
+      return Object.assign(out, { langs });
+    } finally { Object.assign(S, keep); }
   }
 
   /* ─── Veri penceresi (stüdyo) ───────────────────────────── */
@@ -1454,7 +1488,7 @@
     }, 300);
   }
 
-  root.RaLvdApp = { openList, openReport, fromRA, openStudio: (t) => openStudio(t), close: closeAll, state: S, exportPdf: (langs, save) => exportPdf(langs, save, () => {}), reload, importFromRA, takeFiles: (files) => takeFiles(files), get work() { return W; } };
+  root.RaLvdApp = { openList, openReport, fromRA, openStudio: (t) => openStudio(t), close: closeAll, state: S, exportPdf: (langs, save) => exportPdf(langs, save, () => {}), pdfFor, reload, importFromRA, takeFiles: (files) => takeFiles(files), get work() { return W; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })(typeof self !== 'undefined' ? self : this);

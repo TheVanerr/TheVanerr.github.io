@@ -298,5 +298,7 @@
   if (!/^#p\//.test(location.hash)) U.sekmeAc("projeler");
   olay.on("bulut", () => { if (!etkin() && hal.sekme === "projeler" && !hal.kaynak) U.sekmeAc("onizleme"); });
   adresOku();
-  U.projeler = { etkin, acik, acikBelge, kaynakKoy, ciktiKoy, yaz };
+  /** Dosya adından gideceği proje klasörü (kaydın bulduğu gibi; içerikle eşleşme kayıtta ayrıca yapılır) */
+  const klasorTahmin = (ad) => ProjeKayit.klasorAdi(ad, a.liste) || null;
+  U.projeler = { etkin, acik, acikBelge, kaynakKoy, ciktiKoy, yaz, klasorTahmin };
 })();

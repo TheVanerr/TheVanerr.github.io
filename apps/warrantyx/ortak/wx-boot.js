@@ -47,7 +47,9 @@
   };
 
   // Yayında uygulama katmanı (sw.js): kurulabilir uygulama, çevrimdışı açılış, açılışta son sürüm
-  if (PUBLISHED && 'serviceWorker' in navigator) {
+  // DOCX Toplu PDF (gizli çerçeve, ?docx-pdf=1): uygulama katmanı kaydedilmez
+  const DOCX_PDF = typeof location !== 'undefined' && /[?&]docx-pdf=1(&|$)/.test(location.search);
+  if (PUBLISHED && 'serviceWorker' in navigator && !DOCX_PDF) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* uygulama katmanı olmadan da çalışır */ });
     });

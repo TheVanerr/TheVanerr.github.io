@@ -55,6 +55,18 @@
   let readyPromise = null;
   let initialSyncDone = false;
 
+  /* DOCX Toplu PDF (engine/app.js > window.DocxPdf): DOCX makine sayfası program sayfasını gizli çerçevede ?docx-pdf=1 ile
+     açar. Açılış depo eşitlemesini sonuna kadar bekler; veri yoksa ana ekrana gitmek yerine hata verir. Aynı kökenli
+     çerçevede açıldıysa sitedeki program kopyası da (/docx/apps/ppx/) kilitlenmez: DOCX yalnız okur ve PDF baytı alır. */
+  const docxPdf = new URLSearchParams(location.search).get('docx-pdf') === '1';
+  const sameOriginFrame = (() => {
+    try {
+      return window.parent !== window && window.parent.location.origin === location.origin;
+    } catch {
+      return false;
+    }
+  })();
+
   /* Ortak veri deposu ve P&PX klasörü (ppx-veri 30.11.2026'dan beri arşivde). Depo adı yazımı değişmez: cihazdaki
      veritabanı bağlı olduğu depoyu bu adla tanır (ppx-db.js > adopt), başka yazım her şeyi yeniden gönderilecek sayar. */
   const VERI = { repo: 'TheVanerr/docx-veri', klasor: 'ppx' };
@@ -222,7 +234,8 @@
       // eşitlenmiş sayfa hiç beklemez (eşitleme arkada sürer), öbürleri en çok birkaç saniye bekler.
       const first = db.sync();
       const recent = Date.now() - Number(localStorage.getItem(LAST_SYNC_KEY) || 0) < RECENT_SYNC_MS;
-      if (!PpxFs.hasProgramData(await db.listPaths())) await first;
+      // DOCX Toplu PDF depodaki son hâlden üretir
+      if (docxPdf || !PpxFs.hasProgramData(await db.listPaths())) await first;
       else if (!recent && !window.PPX_LAUNCHER) await Promise.race([first, new Promise((r) => setTimeout(r, FIRST_SYNC_WAIT_MS))]);
       watchPage();
     }
@@ -230,6 +243,7 @@
 
     // Veri henüz aktarılmamışsa programlar boş açılmasın, ana ekrana dönülür
     if (!window.PPX_LAUNCHER && !PpxFs.hasProgramData(await db.listPaths())) {
+      if (docxPdf) throw new Error(`P&PX verisi bu tarayıcıda yok ve depodan alınamadı${remote ? `: ${db.status().error || 'eşitleme bitmedi'}` : ' (DOCX ana ekranı → Veri bağlantısı)'}`);
       location.replace(launcherUrl);
       return new Promise(() => {});
     }
@@ -382,21 +396,36 @@
 
   // Sitede tek kapı giriş ekranıdır (pwa/). GitHub Pages yanlışlıkla deponun tamamını yayınlarsa program sayfası
   // doğrudan açılmaz; ortak anahtarsız açılan web uygulaması sayfası da hiçbir şey göstermeden giriş ekranına döner.
-  const exposed = !pwa && /^https?:$/.test(location.protocol) && /\.github\.io$/i.test(location.hostname);
+  // DOCX Toplu PDF'in aynı kökenli gizli çerçevesi bu kurala girmez (yukarıda docxPdf); kilitliyse yönlenmez, hata verir.
+  const exposed = !pwa && /^https?:$/.test(location.protocol) && /\.github\.io$/i.test(location.hostname) && !(docxPdf && sameOriginFrame);
   const locked = exposed || (pwa && !hasKey());
-  if (locked) {
+  if (locked && !docxPdf) {
     document.documentElement.style.visibility = 'hidden';
     location.replace(exposed ? new URL('../pwa/', ortak).href : shellUrl);
   }
 
+  /** DOCX Toplu PDF'in uyarısı: PDF depodaki son hâlden değil, bu cihazdaki kopyadan üretildiyse nedeni; yoksa boş */
+  function syncWarning() {
+    if (!db) return '';
+    const s = db.status();
+    if (s.mode === 'local' || !settings().token) return 'Veri bağlantısı yok: PDF bu tarayıcıdaki P&PX kopyasından üretildi';
+    if (s.state === 'error' || s.state === 'offline') return `Depoyla eşitlenemedi, PDF bu cihazdaki kopyadan üretildi: ${s.error || s.state}`;
+    return '';
+  }
+
   const api = {
     ready() {
-      if (locked) return new Promise(() => {});
+      if (locked) {
+        if (docxPdf) return Promise.reject(new Error(exposed ? 'P&PX programı bu adreste yalnız DOCX\'in içinden açılır' : MESAJ.anahtarYok));
+        return new Promise(() => {});
+      }
       if (!readyPromise) readyPromise = connect();
       return readyPromise;
     },
     db: () => db,
     settings,
+    docxPdf,
+    syncWarning,
     /** DOCX ana ekranının adresi: ortak anahtar orada (Veri bağlantısı) girilir */
     docxHome,
     MESAJ,

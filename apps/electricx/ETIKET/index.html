@@ -3517,23 +3517,27 @@ $('#expScope').addEventListener('click',e=>{const b=e.target.closest('[data-v]')
 $('#expLayout').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){expS.layout=b.dataset.v;syncExp()}});
 $('#fExp').addEventListener('change',syncExp);
 $('#dlgExp').addEventListener('close',()=>{if($('#dlgExp').returnValue==='ok')doExport()});
+/* PDF adı DOCX'in ortak biçiminde: "<proje adı> ELECTRICAL PANEL LABEL.pdf" (proje adı veritabanındaki dosyanın adı,
+   makineninkiler "<seri>-<FİRMA>-<MODEL>"; veritabanında değilse proje adı). Kapsam ve dil seçimi adı değiştirmez. */
+const PDF_BELGE='ELECTRICAL PANEL LABEL';
+const pdfFileName=b=>`${String(b||'Pano etiketi').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'-').replace(/\s+/g,' ').trim()} ${PDF_BELGE}.pdf`;
+function pdfName(){return pdfFileName(doc&&doc.gh&&doc.file?fileBase(doc.file):P.name)}
 async function doExport(){
   const o={cut:$('#xCut').checked,dims:$('#xDims').checked};
   const langs=$('input[name=xl]:checked').value==='pick'?pickedLangs():[null];
   const ls=expS.scope==='one'?[cur()]:P.labels;
   const list=[];for(const label of ls)for(const lang of langs)list.push({label,lang});
-  const base=safeName(P.name);
+  const base=safeName(P.name),pdfAd=pdfName();
   try{
     if(expS.layout==='sheet'){
       const pg=sheetPage(list,o);
-      if(expS.fmt==='pdf')download(await makePDF([pg],P.name),`${base}_seri.pdf`);
+      if(expS.fmt==='pdf')download(await makePDF([pg],P.name),pdfAd);
       else download(new Blob([svgDoc(pg)],{type:'image/svg+xml'}),`${base}_seri.svg`);
     }else{
       let pages=list.map(({label,lang})=>Object.assign(labelPage(label,Object.assign({},o,{lang})),{qty:label.qty}));
       if(expS.fmt==='pdf'){
         if($('#xQty').checked)pages=pages.flatMap(p=>Array(p.qty||1).fill(p));
-        const nm=pages.length===1?`${base}_${pages[0].name}.pdf`:`${base}_seri.pdf`;
-        download(await makePDF(pages,P.name),nm);
+        download(await makePDF(pages,P.name),pdfAd);
       }else if(pages.length===1){
         download(new Blob([svgDoc(pages[0])],{type:'image/svg+xml'}),`${base}_${pages[0].name}.svg`);
       }else{
@@ -3650,6 +3654,27 @@ async function hashOpen(){
   return true;
 }
 window.addEventListener('hashchange',hashOpen);
+
+/* ---------- DOCX Toplu PDF kancası ----------
+   Makine sayfası bu sayfayı gizli çerçevede ?docx-pdf=1 ile açar; uret(belge) veritabanındaki projenin bütün etiketlerini,
+   her biri kendi seçili dilleriyle (dışa aktarma penceresinin varsayılanı: kesim hatları açık, ölçüler kapalı) tek PDF'te
+   verir. Açık projeye, ekrana ve veritabanına dokunmaz; indirmez. */
+window.DocxPdf={
+  surum:1,
+  hazir:Promise.resolve(window.ExBoot?ExBoot.ready():null).then(()=>{}),
+  async uret(belge){
+    await this.hazir;
+    const ad=String(belge&&belge.ad||''),name=/\.json$/i.test(ad)?ad:ad+'.json';
+    const pr=parseProject((await ghGet(name)).text).project;
+    const keep=P;
+    try{
+      P=pr;
+      const pages=pr.labels.map(l=>labelPage(l,{cut:true,dims:false,lang:null}));
+      const blob=await makePDF(pages,fileBase(name));
+      return{bayt:new Uint8Array(await blob.arrayBuffer()),sayfa:pages.length,ad:pdfFileName(fileBase(name)),uyari:[]};
+    }finally{P=keep}
+  }
+};
 
 /* ---------- başlangıç ---------- */
 function boot(){

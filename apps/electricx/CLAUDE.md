@@ -32,6 +32,11 @@ Kullanıcı «elektrik panosu malzeme listesi hazırla», «elektrik kutusu yap�
 - Model yapısı (etiket yerleşimi, olmazsa olmazlar, opsiyonlar, modele ait kural listesi) `KUTU/kurallar/build_panolar.py` içindeki `MODELS`'tadır. Bir kural modele özel bir şeyi değiştiriyorsa orayı da güncelle. Malzeme adları ve kural metinleri KURALLAR.md'den okunur; kodu/kuralı bulunamazsa betik hata verir.
 - Karara bağlanan açık soru (Qn) ilgili kurala işlenir ve «Açık sorular» bölümünden silinir.
 
+## PDF adları ve Toplu PDF
+
+- PDF adı DOCX'in ortak biçiminde: `<proje klasörü> <BELGE ADI>.pdf` (`ELECTRICAL PANEL PARTS LIST`, `ELECTRICAL PANEL LABEL`, `ELECTRICAL SCHEMATIC`; dil ve rev eki yok; Şema'da yalnız dil başına ayrı dosyalarda sonda dil kodu). Adlar kökteki `kabuk/makine-cekirdek.js` > `TURLER` > `pdf` ile aynı kalmalı.
+- DOCX Toplu PDF kancası (`window.DocxPdf`, kök CLAUDE.md) üç programda: `KUTU/kutu.js` (paftayı yazdırma penceresi olmadan vektörel PDF'e çevirir: TR, EN, DE her biri bir sayfa; motor WarrantyX'inki, `apps/warrantyx/codes/pdf.js`, `pdf-dom.js`, `assets/fonts` çalışma anında yüklenir, yerleri ya da `PidPdfDom` arayüzü değişirse burayı da güncelle), `ETIKET/index.html` (bütün etiketler kendi dilleriyle) ve `SEMA/uygulama/arayuz/ana.js` (projenin kaynağı kayıtlı ayarıyla, kayıtlı diller tek PDF; kaynak yoksa kaydedilmiş çıktılar birleşir).
+
 ## Pano etiketi
 
 - Projeler `ETIKET/projeler/<ad>.panoetiket.json`. Program, kaydedilmemiş iş yoksa KUTU gibi proje kartlarıyla açılır (`ETIKET/index.html` > `homeFill`; küçük çizim programın kendi çıktı çizicisiyle, `svgDoc(sheetPage(...))`). Adres `#p/<ad>` (ELECTRICX kabuğunda `#etiket/p/<ad>`); DOCX makine sayfasının etiket kuralı bu yolu ve adresi kullanır (`kabuk/makine-cekirdek.js`), biri değişirse öbürünü de güncelle.

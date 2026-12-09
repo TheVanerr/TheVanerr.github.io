@@ -153,7 +153,7 @@ def summary(d):
             "step": os.path.basename(step) if step else "", "stepSize": os.path.getsize(step) if step else 0,
             "views": os.path.exists(os.path.join(d, "views", "views_meta.json")),
             "pdfs": [os.path.basename(p) for p in sorted(glob.glob(os.path.join(d, "*.pdf")))],
-            "htmls": [os.path.basename(p) for p in sorted(glob.glob(os.path.join(d, "*-Layout*.html")))],
+            "htmls": [os.path.basename(p) for p in sorted(set(glob.glob(os.path.join(d, "*-Layout*.html")) + glob.glob(os.path.join(d, "* INSTALLATION LAYOUT.html"))))],
             "updated": max(mtime(veri or ""), mtime(os.path.join(d, "views", "views_meta.json"))),
             "job": job.get("state"), "jobKind": job.get("kind")}
 

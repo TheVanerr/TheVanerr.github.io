@@ -392,22 +392,21 @@
   const ceYolu = (seri) => `${CE_DIR}/${dosyaAdi(seri)}.json`;
   const ceYoluMu = (path) => new RegExp(`^${CE_DIR}/[^/]+\\.json$`).test(path);
 
-  const dosyaAdiTemizle = (name) => `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim()}.pdf`;
+  /** PDF dosya adındaki İngilizce belge adı (bütün DOCX uygulamalarında "<makine> <BELGE ADI>.pdf") */
+  const PDF_BELGE_ADLARI = { garanti: 'WARRANTY CERTIFICATE', ce: 'EC DECLARATION OF CONFORMITY' };
 
-  /** "0699051-ÖRNEK-ULT M200 3B GARANTİ BELGESİ TR-EN.pdf" */
-  function pdfDosyaAdi(belge, baslik, diller) {
-    const b = belgeNormalize(belge);
-    const parts = [b.seriNo, b.musteri, b.model].filter(Boolean);
-    const tag = diller && diller.length > 1 ? ` ${diller.map((l) => l.toUpperCase()).join('-')}` : '';
-    return dosyaAdiTemizle(`${parts.join('-')}${parts.length ? ' ' : ''}${baslik}${tag}`);
-  }
-
-  /** "0299089-FIRMA-LYM 1350 NS CE CONFORMITY (EN-DEU).pdf": eski CE dosyalarının adı gibi */
-  function cePdfDosyaAdi(belge, baslik, etiketler) {
-    const b = ceNormalize(belge);
-    const parts = [b.seriNo, b.musteri, b.model].filter(Boolean);
-    const tag = etiketler && etiketler.length ? ` (${etiketler.join('-')})` : '';
-    return dosyaAdiTemizle(`${parts.join('-')}${parts.length ? ' ' : ''}${baslik}${tag}`);
+  /**
+   * "1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf", "… EC DECLARATION OF CONFORMITY.pdf".
+   * Belge dosyası yalnız seri no taşıdığı için ad seri, müşteri, modelden kurulur (boş olan atlanır). Dil eki yoktur:
+   * birden çok dil seçilse de ad aynıdır. Windows'ta yasak işaretler "-" olur.
+   * @param tur 'garanti' (varsayılan) ya da 'ce'
+   */
+  function pdfDosyaAdi(belge, tur) {
+    const t = tur === 'ce' ? 'ce' : 'garanti';
+    const b = t === 'ce' ? ceNormalize(belge) : belgeNormalize(belge);
+    const parts = [b.seriNo, b.musteri, b.model].map(clean).filter(Boolean);
+    const name = `${parts.join('-')}${parts.length ? ' ' : ''}${PDF_BELGE_ADLARI[t]}`;
+    return `${name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim()}.pdf`;
   }
 
   /* ─── Dosya içeriği ───────────────────────────────────── */
@@ -457,8 +456,8 @@
     belgeYoluMu,
     ceYolu,
     ceYoluMu,
+    PDF_BELGE_ADLARI,
     pdfDosyaAdi,
-    cePdfDosyaAdi,
     encode,
     decode
   };

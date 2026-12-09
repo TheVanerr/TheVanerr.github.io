@@ -154,6 +154,22 @@ test('ad: Windows sondaki nokta ve boşluğu kabul etmez', () => {
   assert.equal(Host.safeMachineFileName('kodlar'), 'kodlar_makine.json');
 });
 
+test('PDF adı: proje klasörü + İngilizce belge adı; dil eki yok, alt çıktı eki sonda (DOCX ortak kuralı)', () => {
+  const meta = { seriNo: '1234567', musteri: 'FIRMA', model: 'MAKINE 1' };
+  assert.equal(Host.EXPORT_SUFFIX, 'P&ID DIAGRAM');
+  assert.equal(Host.pdfBaseName('1234567-FIRMA-MAKINE 1', meta), '1234567-FIRMA-MAKINE 1');
+  assert.equal(Host.pdfBaseName('1234567-FIRMA-MAKINE 1-01', meta), '1234567-FIRMA-MAKINE 1', 'sıra eki atılır');
+  assert.equal(Host.pdfBaseName('1234567-FIRMA-MAKINE 02', meta), '1234567-FIRMA-MAKINE 02', 'modeldeki sayı kalır');
+  assert.equal(Host.pdfBaseName(null, meta), '1234567-FIRMA-MAKINE 1', 'proje yoksa (örnek) alanlardan');
+  assert.equal(Host.pdfBaseName('makine1', meta), '1234567-FIRMA-MAKINE 1', 'klasör adında seri yoksa alanlardan');
+  assert.equal(Host.pdfBaseName(null, { seriNo: '1234567', model: 'M' }), '1234567-M', 'boş alan atlanır');
+  assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1'), '1234567-FIRMA-MAKINE 1 P&ID DIAGRAM.pdf');
+  assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1', 'COVER'), '1234567-FIRMA-MAKINE 1 P&ID DIAGRAM COVER.pdf');
+  assert.equal(Host.pdfFileName('1234567-FIRMA-MAKINE 1', 'DESCRIPTION'), '1234567-FIRMA-MAKINE 1 P&ID DIAGRAM DESCRIPTION.pdf');
+  assert.equal(Host.pdfFileName('12/34:A*B  C'), '12-34-A-B C P&ID DIAGRAM.pdf', 'yasak karakter "-", boşluk korunur');
+  assert.equal(Host.pdfFileName(''), 'pid P&ID DIAGRAM.pdf');
+});
+
 test('CSV: tırnak ve ayırıcı doğru çözülür', () => {
   const { rows } = Host.parseCsvContent('A;B\n"x;y";"z ""q"""\n');
   assert.deepEqual(rows, [['x;y', 'z "q"']]);

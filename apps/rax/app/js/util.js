@@ -47,6 +47,21 @@
   /** Dosya adı için güvenli metin */
   const safeName = (s) => String(s || '').replace(/[\\/:*?"<>|[\]]+/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'rapor';
 
+  /* PDF dosya adı (DOCX ortak kuralı): "<proje klasör adı> <İNGİLİZCE BELGE ADI>.pdf", ör. "1234567-FIRMA-MAKINE 1 LVD TEST REPORT.pdf".
+     Dil, rev ve doküman no eklenmez; boşluklar korunur, yalnız Windows'ta yasak karakterler "-" olur. */
+  const PDF_DOC = { risk: 'RISK ASSESSMENT REPORT', lvd: 'LVD TEST REPORT' };
+  const fileSafe = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/\s+/g, ' ').trim();
+  /** Proje klasör adı <seri>-<FİRMA>-<MODEL>; sonEk: sondaki sıra eki (-01, LVD yeniden test) atılır.
+      Adda 7 haneli seri yoksa [seri, müşteri, model] alanlarından kurulur (boş olan atlanır). */
+  function pdfBase(folder, fields, sonEk) {
+    let f = fileSafe(folder);
+    if (sonEk) f = f.replace(/\s*-\s*[0-9]{1,2}$/, '');
+    if (/(?:^|[^0-9])[0-9]{7}(?![0-9])/.test(f)) return f;
+    const k = (fields || []).map(fileSafe).filter(Boolean).join('-');
+    return k || f || 'rapor';
+  }
+  const pdfName = (base, tur) => `${fileSafe(base) || 'rapor'} ${PDF_DOC[tur] || String(tur || '').toUpperCase()}.pdf`;
+
   /** Yol birleştirme: "projects/a" + "foto/x.jpg" → "projects/a/foto/x.jpg"; ".." desteklenir */
   function joinPath(dir, rel) {
     if (!rel) return dir || '';
@@ -86,5 +101,5 @@
     return [row('prepared'), { role: 'both', name: a.name, title: hasTitle(a.title) ? a.title : c.title, sign: a.sign || c.sign }];
   }
 
-  return { esc, pad2, todayStr, strip, rich, parseNum, num, fmtDec, fmtInt, safeName, joinPath, delPhrase, delOk, SIGN_ROLE, signRows };
+  return { esc, pad2, todayStr, strip, rich, parseNum, num, fmtDec, fmtInt, safeName, PDF_DOC, pdfBase, pdfName, joinPath, delPhrase, delOk, SIGN_ROLE, signRows };
 });

@@ -70,7 +70,7 @@ Başka bir bilgisayarda DOCX'i açıp ana ekrandaki Veri bağlantısına anahtar
 - **Ürün adı** her CE belgesinde aynıdır, sol menüde yoktur: *Endüstriyel Parça Yıkama Makinesi* (TR), *Industrial Parts Washing Machine* (EN), *Industrie-Teilereinigungsmaschine* (DE). Tüm makineler endüstriyel parça yıkama makinesidir; ad `codes/metin.js` içinde (`urun`) değişir.
 - **Yazı tipleri:** Orijinaldeki Aptos yerine ölçüleri aynı Selawik (Segoe UI), Cambria yerine ölçüleri aynı Caladea, Bahnschrift (DIN) yerine Barlow Semi Condensed. Üçü de açık lisanslıdır (OFL) ve PDF'e gömülür. Microsoft'un yazı tipleri depoya konamaz: depo herkese açıktır.
 - **İmza:** Her yeni CE belgesine imzalardan biri rastgele gelir; **bir önceki CE belgesindeki imza gelmez** (bir önceki: en son oluşturulan CE belgesi, silinmişse ondan öncekisi). İmza belgede kalır, PDF her alındığında aynıdır. Sağ paneldeki **Başka imza** rastgele yenisini seçer; bir önceki ve bir sonraki CE belgesindeki imza gelmez.
-- **PDF:** TR, EN, DE ya da birkaçı tek dosyada (TR, EN, DE sırasıyla). Dosya adı eski CE dosyalarının düzenindedir: `0299089-FIRMA-LYM 1350 NS CE CONFORMITY (EN-DEU).pdf`, üç dilde `(TR-EN-DEU)`.
+- **PDF:** TR, EN, DE ya da birkaçı tek dosyada (TR, EN, DE sırasıyla). Dosya adı `1234567-FIRMA-MAKINE 1 EC DECLARATION OF CONFORMITY.pdf` (seri-müşteri-model; dil eki yok, kaç dil seçilse de aynı).
 
 ### İmzalar
 
@@ -84,7 +84,9 @@ Başka bir bilgisayarda DOCX'i açıp ana ekrandaki Veri bağlantısına anahtar
 
 ## PDF
 
-**PDF İndir** penceresinde diller ve bölümler seçilir. Birden çok dil seçilirse her dil tam belge olarak TR, EN, DE sırasıyla tek dosyada arka arkaya gelir. Dosya adı: `0699051-ÖRNEK-ULT M200 3B GARANTİ BELGESİ TR-EN.pdf`.
+**PDF İndir** penceresinde diller ve bölümler seçilir. Birden çok dil seçilirse her dil tam belge olarak TR, EN, DE sırasıyla tek dosyada arka arkaya gelir. Dosya adı: `1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf` (seri-müşteri-model, boş olan atlanır; dil eki yok, kaç dil seçilse de aynı; bütün DOCX uygulamalarının düzeni).
+
+**DOCX Toplu PDF:** DOCX makine sayfası programı gizli çerçevede `index.html?docx-pdf=1` ile açar ve `window.DocxPdf.uret({ tur: 'garanti' | 'ce', ad, dosyalar })` ile belgenin PDF'ini bayt olarak alır (`codes/app.js` > `docxUret`, `pdfOlustur`'u kullanır). Bütün diller (TR, EN, DE) tek PDF'te, PDF penceresinin sırasıyla; bölümler belgede seçili olanlar. İndirme, kayıt penceresi ve depoya yazma yoktur; imzasız CE belgesine imza atanmaz (PDF imzasız olur, uyarı döner).
 
 PDF yazdırma penceresi olmadan doğrudan üretilir (P&ID motorundaki `pdf.js` / `pdf-dom.js`). Ekrandaki her kutu, çizgi ve harf ölçülüp aynı yere çizilir. Sayfalar vektördür, yazı seçilip aranabilir. Yazı tipleri gömülüdür (Calibri yerine ölçüleri aynı Carlito, Segoe UI yerine Selawik), bu yüzden belge her bilgisayarda aynı görünür. 3 dilli 13 sayfalık belge yaklaşık 120 KB'dir.
 

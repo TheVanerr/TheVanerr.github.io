@@ -188,15 +188,25 @@
   }
 
   const toBlob = (canvas, type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
+  /** JPEG baytları. toBlob boş zamanda kodlar: arka plandaki sekmede (DOCX Toplu PDF çerçevesi dahil) görsel başına
+      ≈1 sn bekler; sayfa gizliyken eşzamanlı toDataURL kullanılır. */
+  async function jpegBytes(canvas, q) {
+    if (!document.hidden) return new Uint8Array(await (await toBlob(canvas, 'image/jpeg', q)).arrayBuffer());
+    const b64 = canvas.toDataURL('image/jpeg', q).split(',')[1];
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out;
+  }
 
   /** Görseli PDF'e hazırlar: fotoğraf (saydamlığı yok) → JPEG, saydam görsel → kayıpsız RGB + maske */
   async function rasterize(href, widthMm, heightMm, state) {
     const key = `${href}|${Math.ceil(widthMm / 20)}|${Math.ceil(heightMm / 20)}`;
     if (state.images.has(key)) return state.images.get(key);
     const job = (async () => {
+      // load olayı: img.decode() gizli / ekran dışı çerçevede (DOCX Toplu PDF) dönmeyebilir
       const img = new Image();
-      img.src = href;
-      await img.decode();
+      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = href; });
       const isVector = /^data:image\/svg|\.svg(\?|$)/i.test(href);
       const maybeAlpha = isVector || /^data:image\/(png|gif|webp)|\.(png|gif|webp)(\?|$)/i.test(href) || state.pngHint(href);
       const dpi = maybeAlpha ? MAX_IMAGE_DPI : MAX_PHOTO_DPI;
@@ -222,8 +232,7 @@
           return { image: state.doc.addImage({ width: w, height: h, rgb, alpha }), naturalW: natW, naturalH: natH };
         }
       }
-      const blob = await toBlob(canvas, 'image/jpeg', JPEG_QUALITY);
-      const jpeg = new Uint8Array(await blob.arrayBuffer());
+      const jpeg = await jpegBytes(canvas, JPEG_QUALITY);
       return { image: state.doc.addImage({ width: w, height: h, jpeg }), naturalW: natW, naturalH: natH };
     })().catch(() => {
       state.failedImages += 1;
@@ -732,6 +741,19 @@
 
   /* ─── Belge ───────────────────────────────────────────── */
 
+  /** Arayüze sıra verir. setTimeout arka plandaki sekmede ve gizli çerçevede saniyede bire kısılır;
+      MessageChannel iletisi kısılmaz (DocumentX motorundaki çözüm). */
+  const yieldTask = () => new Promise((resolve) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => { ch.port1.close(); resolve(); };
+    ch.port2.postMessage(null);
+  });
+  /** Öğedeki bütün <img>'ler yüklenene (ya da hata verene) kadar bekler; img.decode() gizli çerçevede dönmeyebilir */
+  const imagesReady = (el) => Promise.all([...el.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((resolve) => {
+    i.addEventListener('load', resolve, { once: true });
+    i.addEventListener('error', resolve, { once: true });
+  }))));
+
   /**
    * @param root içinde .print-sheet sayfaları olan, dizilmiş öğe
    * @param options.onProgress (bitti, toplam)
@@ -750,11 +772,11 @@
       await paintElement(sheets[i], { ox: rect.left, oy: rect.top, alpha: 1 }, state);
       if (opts.onProgress) opts.onProgress(i + 1, sheets.length);
       // Uzun belgede arayüz donmasın
-      await new Promise((resolve) => setTimeout(resolve));
+      await yieldTask();
     }
     const bytes = await doc.save();
     return { bytes, pages: sheets.length, missing: [...state.missing], failedImages: state.failedImages };
   }
 
-  root.RaPdfDom = { loadFonts, begin, end, render, FACES };
+  root.RaPdfDom = { loadFonts, begin, end, render, yieldTask, imagesReady, FACES };
 })(typeof self !== 'undefined' ? self : this);

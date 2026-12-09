@@ -61,6 +61,34 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
 
+  /* ─── PDF dosya adı (DOCX'in ortak kuralı): "<proje klasörü> P&ID DIAGRAM[ COVER].pdf" ─────
+     Dil eki, Rev. ve doküman no yok; birden çok dil de aynı adla tek dosyadır. DOCX Toplu PDF de bu adı kullanır. */
+
+  /** Windows'ta yasak karakterler ve kontrol karakterleri "-" olur; boşluklar korunur */
+  function pdfSafeName(text) {
+    return String(text || '')
+      .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[. ]+$/, '');
+  }
+
+  /** Adın başı proje klasörünün adıdır (sondaki "-01" gibi sıra eki atılır); klasör yoksa ya da adında seri no yoksa
+      seri no, müşteri ve modelden kurulur (boş olan atlanır) */
+  function pdfBaseName(projectId, meta) {
+    const m = meta || {};
+    const seri = String(m.seriNo || '').trim();
+    let id = String(projectId || '').trim();
+    if (id.split('-').length > 3) id = id.replace(/-\d{2}$/, '');
+    if (id && (!seri || id.includes(seri))) return id;
+    return [m.seriNo, m.musteri, m.model].map((v) => String(v || '').trim()).filter(Boolean).join('-');
+  }
+
+  /** @param part alt çıktının eki (yalnız kapak: COVER, yalnız açıklama: DESCRIPTION); yoksa tam belge */
+  function pdfFileName(base, part) {
+    return `${pdfSafeName(base) || 'pid'} ${EXPORT_SUFFIX}${part ? ` ${part}` : ''}.pdf`;
+  }
+
   function safeMachineFileName(seriNo) {
     const base = String(seriNo).replace(/[^a-zA-Z0-9_-]/g, '_');
     return `${base.toLowerCase() === 'kodlar' ? `${base}_makine` : base}.json`;
@@ -1028,6 +1056,8 @@
     parseCodeCsv,
     parseCsvContent,
     pathSegments,
+    pdfBaseName,
+    pdfFileName,
     safeMachineFileName,
     sanitizeName
   };
@@ -1260,11 +1290,15 @@
     return { ok: true, filePath: name, downloaded: true };
   }
 
-  /** Görseller hazır olana kadar bekler; sekme arka plandaysa çözme hiç bitmeyebilir, bu yüzden süre sınırı var */
+  /** Görseller yüklenene kadar bekler. img.decode() yerine load olayı: arka plandaki sekmede ya da gizli çerçevede
+      (DOCX Toplu PDF) decode hiç dönmeyebilir. Yine de süre sınırı var. */
   function imagesDecoded(root) {
     const images = root === document ? Array.from(document.images) : Array.from(root.querySelectorAll('img'));
-    const decoded = Promise.all(images.map((img) => (img.decode ? img.decode().catch(() => {}) : null)));
-    return Promise.race([decoded, new Promise((resolve) => setTimeout(resolve, 3000))]);
+    const loaded = Promise.all(images.map((img) => (img.complete ? null : new Promise((resolve) => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    }))));
+    return Promise.race([loaded, new Promise((resolve) => setTimeout(resolve, 3000))]);
   }
 
   /** Düzenin oturması için iki kare bekler; arka plan sekmesinde kare gelmezse süre dolunca devam eder */
@@ -1350,9 +1384,9 @@
     saveDescriptions: bound((s) => s.engine.saveDescriptions),
     descriptionCatalog: bound((s) => s.engine.descriptionCatalog),
     openFile: bound(() => openFile),
-    /** Hazır PDF doğrudan indirilir: yazdırma ya da kayıt penceresi açılmaz */
+    /** Hazır PDF doğrudan indirilir: yazdırma ya da kayıt penceresi açılmaz. fileName adın başı (pdfBaseName), part alt çıktı eki */
     exportPdf: bound(() => async (payload) => {
-      const name = `${sanitizeName(payload?.fileName) || 'pid'} ${payload?.suffix || EXPORT_SUFFIX}.pdf`;
+      const name = pdfFileName(payload?.fileName, payload?.part);
       downloadBlob(new Blob([payload.bytes], { type: 'application/pdf' }), name);
       return { ok: true, filePath: name, downloaded: true };
     }),

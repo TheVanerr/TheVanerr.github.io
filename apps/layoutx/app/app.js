@@ -947,7 +947,7 @@ const LayoutApp = (() => {
       $('statusFolder').textContent = '';
       return;
     }
-    const outs = (state.detail.files || []).filter((f) => (f.kind === 'pdf' || f.kind === 'html') && /-Layout/.test(f.name));
+    const outs = (state.detail.files || []).filter((f) => (f.kind === 'pdf' || f.kind === 'html') && (/-Layout/.test(f.name) || / INSTALLATION LAYOUT\./.test(f.name)));
     $('statusDoc').textContent = t_('Çıktılar: {n} dosya (PDF / HTML)', { n: outs.length });
     $('statusFolder').textContent = `projects/${state.name}`;
   }
@@ -1301,7 +1301,7 @@ const LayoutApp = (() => {
           ['Görünümler', d.views_meta ? ['top', 'front', 'rear', 'side', 'iso'].filter((k) => vm[k]).map((k) => t_(VIEW_NAMES[k])).join(', ') : t_('üretilmedi')],
           ['Eksenler', axes],
           ['Yakın detay görünümleri', dets.length ? dets.map((k) => k.replace('detay_', '')).join(', ') : t_('yok')],
-          ['İmalat resmi (PDF)', (d.files || []).filter((f) => f.kind === 'pdf' && !/-Layout-/.test(f.name)).map((f) => f.name).join(', ') || t_('yok')]
+          ['İmalat resmi (PDF)', (d.files || []).filter((f) => f.kind === 'pdf' && !/-Layout-| INSTALLATION LAYOUT\./.test(f.name)).map((f) => f.name).join(', ') || t_('yok')]
         ] },
         ...(WEB ? [{ k: 'note', text: 'Web sürümü: STEP okuma ve görünüm üretme masaüstü uygulamasında yapılır; görünümler veritabanından hazır gelir.' }] : []),
         { k: 'actions', buttons: WEB ? [{ label: 'İmalat resmi ekle', act: 'uploadPdf' }] : [
@@ -1673,7 +1673,7 @@ const LayoutApp = (() => {
       $('pdfStatus').textContent = fmt === 'html' ? t_('HTML hazırlanıyor…') : t_('PDF hazırlanıyor…');
       try {
         await flushSave();
-        const file = `${LayoutKaynak.fileName(state.data)}-${c.langs.map((l) => l.toUpperCase()).join('-')}${c.only || !c.cover ? '-secim' : ''}`;
+        const file = LayoutKaynak.fileName(state.data);
         if (fmt === 'html') {
           const html = await buildDoc({ export: { langs: c.langs, only: c.only, cover: c.cover } });
           downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${file}.html`);

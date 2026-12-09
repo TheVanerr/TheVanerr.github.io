@@ -338,8 +338,12 @@
     }
   }
 
+  /* PDF adı DOCX'in ortak biçiminde: "<proje klasörü> ELECTRICAL PANEL PARTS LIST" (klasör "<seri>-<FİRMA>-<MODEL>") */
+  const PDF_BELGE = 'ELECTRICAL PANEL PARTS LIST';
+  const pdfAdi = (klasor) => depoAdi(`${klasor} ${PDF_BELGE}`);
+
   /* PDF: açık paftanın yazdırma penceresi (PDF olarak kaydet). Ekranda seçili dil PDF'e de geçer.
-     Dosya adı yazdırılan belgenin başlığından gelir; yazdırma süresince pafta adına çevrilir. */
+     Dosya adı yazdırılan belgenin başlığından gelir; yazdırma süresince PDF adına çevrilir. */
   function pdfIndir(p) {
     const f = $('paftaAlan').querySelector('iframe');
     const w = f && f.contentWindow;
@@ -349,7 +353,7 @@
     }
     const d = f.contentDocument;
     const eski = d.title;
-    d.title = p.pafta.replace(/\.html?$/i, '');
+    d.title = pdfAdi(p.id);
     const geri = () => { d.title = eski; };
     w.addEventListener('afterprint', geri, { once: true });
     toast('Yazdırma penceresinde hedef olarak «PDF olarak kaydet»i seçin.');
@@ -726,6 +730,92 @@
   try { yanKapat(localStorage.getItem(LISTE_KAPALI) === '1'); } catch { yanKapat(false); }
 
   window.addEventListener('hashchange', goster);
+
+  /* ─── DOCX Toplu PDF kancası ────────────────────────────── */
+  /* Makine sayfası bu sayfayı gizli çerçevede ?docx-pdf=1 ile açar; uret(belge) projenin paftasını yazdırma penceresi
+     açmadan vektörel PDF'e çevirir: paftanın her dili (TR, EN, DE; paftanın dil düğmeleri) birer sayfa, tek PDF.
+     Motor WarrantyX'inkidir (apps/warrantyx/codes/pdf.js, pdf-dom.js, assets/fonts; yalnız burada, istenince yüklenir).
+     Pafta ekrandaki gibi tek uzun sayfadır (kâğıda bölünmez). Hiçbir yere yazmaz, indirmez; paftanın kayıtlı dil
+     seçimi (localStorage kbn-lang) geri konur. */
+  const MOTOR = new URL('../../warrantyx/', location.href).href;
+  const DIL_SIRA = ['tr', 'en', 'de'];
+  function cerceveBetik(w, src) {
+    return new Promise((ok, hata) => {
+      const s = w.document.createElement('script');
+      s.src = src;
+      s.onload = ok;
+      s.onerror = () => hata(new Error(`PDF motoru yüklenemedi: ${src}`));
+      w.document.head.appendChild(s);
+    });
+  }
+  async function paftaPdf(klasor) {
+    await ExBoot.ready();
+    if (!db) db = ExBoot.db();
+    const p = projeler.find((x) => x.id === klasor) || (await yukle(), projeler.find((x) => x.id === klasor));
+    if (!p) throw new Error(`Pano projesi bulunamadı: ${klasor}`);
+    if (!p.pafta) throw new Error(`${klasor}: pafta henüz yüklenmedi.`);
+    const html = await db.readText(`${KOK}${p.id}/${p.pafta}`);
+    let eskiDil = null;
+    try { eskiDil = localStorage.getItem('kbn-lang'); localStorage.setItem('kbn-lang', 'tr'); } catch { /* depolama kapalı */ }
+    const f = document.createElement('iframe');
+    f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = 'position:fixed;left:-20000px;top:0;width:1000px;height:1200px;border:0;';
+    const yuklendi = new Promise((ok) => f.addEventListener('load', ok, { once: true }));
+    f.srcdoc = html;
+    document.body.appendChild(f);
+    try {
+      await yuklendi;
+      const w = f.contentWindow;
+      const d = w.document;
+      await cerceveBetik(w, MOTOR + 'codes/pdf.js');
+      await cerceveBetik(w, MOTOR + 'codes/pdf-dom.js');
+      await w.PidPdfDom.loadFonts(async (dosya) => {
+        const r = await fetch(MOTOR + 'assets/fonts/' + dosya);
+        return r.ok ? { ok: true, bytes: new Uint8Array(await r.arrayBuffer()) } : { ok: false };
+      });
+      const sheet = d.querySelector('.sheet');
+      if (!sheet) throw new Error(`${klasor}: paftada .sheet yok (biçim tanınmadı).`);
+      const dugme = (dil) => d.querySelector(`.langs button[data-lang="${dil}"]`);
+      const diller = DIL_SIRA.filter((x) => x === 'tr' || !!dugme(x));
+      // Ekran düğmeleri (dil bayrakları, pafta içi PDF / Excel düğmeleri) PDF'e girmez
+      const stil = d.createElement('style');
+      stil.textContent = '.print-sheet .langs, .print-sheet button { display: none !important; } .print-sheet { margin: 0 !important; }';
+      d.head.appendChild(stil);
+      const kok = d.createElement('div');
+      w.PidPdfDom.begin();
+      try {
+        // Pafta Türkçe açılır (aşağıda kbn-lang = tr); öbür diller paftanın kendi dil düğmeleriyle
+        for (const dil of diller.length ? diller : ['tr']) {
+          const b = dugme(dil);
+          if (b) b.click();
+          const kopya = sheet.cloneNode(true);
+          kopya.classList.add('print-sheet');
+          kok.appendChild(kopya);
+        }
+        sheet.style.display = 'none';
+        d.body.appendChild(kok);
+        await d.fonts.ready;
+        const out = await w.PidPdfDom.render(kok, { title: pdfAdi(klasor), producer: 'ELECTRICX' });
+        const uyari = [];
+        if (out.missing && out.missing.length) uyari.push(`Yazı tipinde olmayan harf: ${out.missing.join(' ')}`);
+        if (out.failedImages) uyari.push(`${out.failedImages} görsel PDF'e girmedi`);
+        return { bayt: out.bytes, sayfa: out.pages, ad: pdfAdi(klasor) + '.pdf', uyari };
+      } finally {
+        w.PidPdfDom.end();
+      }
+    } finally {
+      f.remove();
+      try {
+        if (eskiDil == null) localStorage.removeItem('kbn-lang');
+        else localStorage.setItem('kbn-lang', eskiDil);
+      } catch { /* depolama kapalı */ }
+    }
+  }
+  window.DocxPdf = {
+    surum: 1,
+    hazir: ExBoot.ready().then(() => {}),
+    uret: (belge) => paftaPdf(belge && belge.ad)
+  };
 
   /* ─── Açılış ────────────────────────────────────────────── */
 

@@ -484,7 +484,8 @@ async function loadModelSelect() {
   try {
     if (window.dxApi?.listGuides) {
       const guides = await window.dxApi.listGuides();
-      await populateGuides(guides);
+      // DOCX Toplu PDF: son kılavuz açılışta çizilmez; kanca istenen kılavuzu açar (web/docx-pdf.js)
+      await populateGuides(guides, { select: window.DX_DOCX_PDF !== true });
     }
   } catch (e) {
     console.error('Kılavuz listesi yüklenemedi:', e);
@@ -497,7 +498,7 @@ async function initApp() {
 
   zoomLevel = Number(prefGet('zoom', 100)) || 100;
   applyZoom();
-  const savedView = prefGet('view', 'pdf');
+  const savedView = window.DX_DOCX_PDF === true ? 'pdf' : prefGet('view', 'pdf');
   if (savedView !== 'pdf') {
     viewMode = savedView === 'html' ? 'html' : 'pdf';
     document.body.classList.toggle('view-html', viewMode === 'html');
@@ -554,11 +555,12 @@ async function initApp() {
   }
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initApp);
-} else {
-  initApp();
-}
+/* Açılış bitince (klasör bağlı, firmalar ve kılavuz listesi okundu) çözülür; web/docx-pdf.js bekler. */
+const appStarted = new Promise((resolve) => {
+  const go = () => resolve(initApp());
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+  else go();
+});
 
 /* ── Klavye kısayolları ── */
 function anyModalOpen() {

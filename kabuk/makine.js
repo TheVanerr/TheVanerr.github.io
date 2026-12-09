@@ -629,6 +629,14 @@
     alt.appendChild(el('strong', '', m.model || 'Model yazılmamış'));
     if (m.firma) alt.appendChild(el('span', '', m.firma));
     alt.appendChild(el('span', 'soluk', `${m.belgeler.length} belge`));
+    // Toplu PDF: bütün belgeler yeniden üretilip "<seri>-<FİRMA>-<MODEL> TECHNICAL DOCUMENTS" klasörüne (kabuk/toplu-pdf.js)
+    if (window.DocxTopluPdf && C.topluPlan(m).length) {
+      const tp = el('button', 'btn btn-sm btn-primary mk-toplu', 'Toplu PDF');
+      tp.type = 'button';
+      tp.title = `Bütün belgeler PDF olarak: ${C.topluKlasorAdi(m)}`;
+      tp.addEventListener('click', () => window.DocxTopluPdf.ac(m));
+      alt.appendChild(tp);
+    }
     bas.appendChild(alt);
     kap.appendChild(bas);
     kap.appendChild(kunyeKutusu(m));

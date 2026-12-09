@@ -49,7 +49,12 @@ function assetRelFromUrl(src) {
 let lastRender = { entries: [], figures: [], tables: [], xrefs: [], tree: [] };
 
 /* ── Oturum hafızası (localStorage — yalnızca bu bilgisayar) ── */
+/* DOCX Toplu PDF (?docx-pdf=1, web/docx-pdf.js): kullanıcının arayüz durumu (son kılavuz, görünüm, dil)
+   değişmesin diye yazılanlar yalnız bu sayfanın belleğinde tutulur. */
+const prefMemory = window.DX_DOCX_PDF === true ? new Map() : null;
+
 function prefGet(key, fallback) {
+  if (prefMemory && prefMemory.has(key)) return prefMemory.get(key);
   try {
     const v = localStorage.getItem('dx.' + key);
     return v == null ? fallback : JSON.parse(v);
@@ -57,6 +62,7 @@ function prefGet(key, fallback) {
 }
 
 function prefSet(key, value) {
+  if (prefMemory) { prefMemory.set(key, value); return; }
   try { localStorage.setItem('dx.' + key, JSON.stringify(value)); } catch (e) { /* yok say */ }
 }
 

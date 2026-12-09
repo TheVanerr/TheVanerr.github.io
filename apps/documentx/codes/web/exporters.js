@@ -1,6 +1,8 @@
 /* ── Dışa aktarım (tarayıcı) ──
-   Hedef: exports/<proje>/<proje>_<DİLLER>_Rev<xx>.<uzantı> — çalışma klasörüne doğrudan
-   yazılır; HTML / Web ayrıca indirilir, PDF tarayıcının baskısıyla indirme listesine girer.
+   Hedef: exports/<proje>/ — PDF "<proje> USER MANUAL.pdf" (pdfFileName), HTML / Web
+   <proje>_<DİLLER>_Rev<xx>.html; çalışma klasörüne doğrudan yazılır; HTML / Web ayrıca indirilir,
+   PDF tarayıcının baskısıyla indirme listesine girer. DOCX Toplu PDF'i (web/docx-pdf.js) yalnız
+   baytları alır (pdfBytes): klasöre yazmaz, indirmez.
    - HTML / Web: görseller data URI olarak gömülür (isteğe bağlı küçültme). Birden çok dil
      tek dosyada birleşir, ortak görsel bir kez gömülür (web-export.js).
    - PDF, DocumentX.vbs ile açılınca (?dxprint=direct): tarayıcı --kiosk-printing ile penceresiz,
@@ -17,8 +19,26 @@ const DXExport = (() => {
   const safeFileName = (s) => String(s || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').trim();
   const escapeHtmlText = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+  /* PDF adı (DOCX ortak kuralı): "<proje klasörü> USER MANUAL.pdf" — dil, Rev, alt çizgi yok.
+     Klasör adının sonundaki sıra eki (-01 … -09) atılır. Klasör adında 7 haneli seri yoksa (model şablonu,
+     deneme klasörü) ad [seri, müşteri, model] alanlarından kurulur (boş olan atlanır). Seçilen diller tek
+     dosyada birleştiği için dil eki yoktur. Windows'ta yasak karakterler "-" olur, boşluklar korunur. */
+  const PDF_DOC_NAME = 'USER MANUAL';
+  const winName = (s) => String(s == null ? '' : s).replace(/[\\/:*?"<>|\x00-\x1f]/g, '-').replace(/\s+/g, ' ').trim();
+  function pdfBaseName(opts = {}) {
+    const dir = DXBackend.guideDirName(opts.guideId).replace(/-0[1-9]$/, '');
+    if (/(^|\D)\d{7}(\D|$)/.test(dir)) return winName(dir);
+    const parts = [opts.seri, opts.musteri, opts.model].map(winName).filter(Boolean);
+    return parts.length ? parts.join('-') : (winName(dir) || 'DocumentX');
+  }
+  function pdfFileName(opts = {}) {
+    return `${pdfBaseName(opts)} ${PDF_DOC_NAME}.pdf`;
+  }
+
+  /* Hedef: exports/<proje klasörü>/; PDF ortak adla, HTML / Web <proje>_<DİLLER>_Rev<xx>.html */
   function target(opts, ext) {
     const dir = safeFileName(DXBackend.guideDirName(opts && opts.guideId)) || 'klavuz';
+    if (ext === 'pdf') return { dir: 'exports/' + dir, name: pdfFileName(opts || {}) };
     const lang = String((opts && opts.lang) || DEFAULT_LANG).toUpperCase();
     const rev = safeFileName(opts && opts.rev) || 'xx';
     return { dir: 'exports/' + dir, name: `${dir}_${lang}_Rev${rev}.${ext}` };
@@ -400,9 +420,9 @@ ${inlined}
     return out;
   }
 
-  async function printPdfInPage(t, info) {
-    if (directBusy) return { success: false, error: 'Önceki PDF çıktısı henüz bitmedi' };
-    directBusy = true;
+  /* Ekrandaki sayfaları PDF'e çizer, yer imi / bağlantı / meta ekler → { bytes, pages, warnings }.
+     Hata fırlatır. Klasöre yazmaz, indirmez: düğme (printPdfInPage) ve DOCX kancası (pdfBytes) kullanır. */
+  async function renderPdfInPage(title, info) {
     const progress = (text) => { if (typeof exportProgress === 'function') exportProgress(text); };
     const container = document.getElementById('pagesContainer');
     const undo = [];
@@ -412,7 +432,7 @@ ${inlined}
       await loadScript('web/vendor/pdf-lib.min.js');
       await RaPdfDom.loadFonts();
       const pages = container ? [...container.children].filter((el) => el.classList.contains('a4-page')) : [];
-      if (!pages.length) return { success: false, error: 'Basılacak sayfa yok' };
+      if (!pages.length) throw new Error('Basılacak sayfa yok');
 
       const css = document.createElement('style');
       css.textContent = PRINT_CSS;
@@ -430,7 +450,7 @@ ${inlined}
 
       const links = collectLinks(container, pages);
       const out = await RaPdfDom.render(container, {
-        title: (info.meta && info.meta.title) || t.name,
+        title: (info.meta && info.meta.title) || title,
         // Uzantısı JPEG olmayan görselin saydamlığı piksellerden anlaşılır (PNG, SVG, WebP, küçültülmüş kopya)
         pngHint: (href) => !/\.jpe?g(\?|$)/i.test(href),
         onProgress: (i, n) => progress(`PDF: sayfa ${i} / ${n}`)
@@ -449,6 +469,17 @@ ${inlined}
       } catch (e) {
         warnings.push('yer imleri ve belge bilgileri eklenemedi: ' + e.message);
       }
+      return { bytes, pages: out.pages, warnings };
+    } finally {
+      while (undo.length) undo.pop()();
+    }
+  }
+
+  async function printPdfInPage(t, info) {
+    if (directBusy) return { success: false, error: 'Önceki PDF çıktısı henüz bitmedi' };
+    directBusy = true;
+    try {
+      const { bytes, pages, warnings } = await renderPdfInPage(t.name, info);
       const blob = new Blob([bytes], { type: 'application/pdf' });
       // Klasöre yazılamasa da (salt okunur klasör, test modu) PDF indirilir
       let filePath = t.name;
@@ -462,20 +493,37 @@ ${inlined}
         }
       }
       download(blob, t.name);
-      return { success: true, filePath, warning: warnings.join('; '), pages: out.pages };
+      return { success: true, filePath, warning: warnings.join('; '), pages };
     } catch (e) {
       return { success: false, error: e.message };
     } finally {
-      while (undo.length) undo.pop()();
       directBusy = false;
     }
+  }
+
+  function pdfInfo(opts) {
+    return { meta: opts.meta || {}, pdfa: !!opts.pdfa, outline: opts.outline || collectOutline(), labels: opts.labels };
   }
 
   /* DocumentX.vbs ile açıldıysa tarayıcının sessiz baskısı, değilse uygulamanın PDF motoru. */
   async function printPdf(opts = {}) {
     const t = target(opts, 'pdf');
-    const info = { meta: opts.meta || {}, pdfa: !!opts.pdfa, outline: opts.outline || collectOutline(), labels: opts.labels };
+    const info = pdfInfo(opts);
     return directPdfEnabled() ? printPdfDirect(t, info) : printPdfInPage(t, info);
+  }
+
+  /* Yalnız baytlar (DOCX Toplu PDF): her zaman uygulamanın PDF motoru; klasöre yazma, indirme, baskı yok.
+     → { bytes: Uint8Array, pages, name, warnings }; hata fırlatır. */
+  async function pdfBytes(opts = {}) {
+    if (directBusy) throw new Error('Önceki PDF çıktısı henüz bitmedi');
+    directBusy = true;
+    try {
+      const name = pdfFileName(opts);
+      const out = await renderPdfInPage(name, pdfInfo(opts));
+      return { bytes: out.bytes instanceof Uint8Array ? out.bytes : new Uint8Array(out.bytes), pages: out.pages, name, warnings: out.warnings };
+    } finally {
+      directBusy = false;
+    }
   }
 
   /* sRGB IEC61966-2.1 ICC v2 profili (PDF/A çıktı amacı için; burada üretilir). */
@@ -756,5 +804,5 @@ ${inlined}
     return { ok: true, dir };
   }
 
-  return { exportHtml, exportWeb, printPdf, directPdfEnabled, postProcessPdf, openExports, srgbIcc, collectOutline, loadScript, target };
+  return { exportHtml, exportWeb, printPdf, pdfBytes, pdfFileName, directPdfEnabled, postProcessPdf, openExports, srgbIcc, collectOutline, loadScript, target };
 })();

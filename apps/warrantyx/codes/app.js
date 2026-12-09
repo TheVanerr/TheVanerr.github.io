@@ -1184,17 +1184,16 @@
   /** Seçili diller belge türünün sırasıyla: garanti ve CE belgesinde TR, EN, DE */
   const dilSirasi = (tur, langs) => TUR[tur].diller().map(([id]) => id).filter((id) => langs.includes(id));
 
-  /** "0699051-ÖRNEK-ULT M200 3B GARANTİ BELGESİ TR-EN.pdf", "0299089-FIRMA-LYM 1350 NS CE CONFORMITY (EN-DEU).pdf" */
-  function pdfAdi(tur, belge, order) {
-    if (tur === 'ce') return K.cePdfDosyaAdi(belge, WxMetin.CE_DOSYA_ADI, order.map((l) => WxMetin.ceDil(l).dosyaEtiketi));
-    return K.pdfDosyaAdi(belge, WxMetin.dil(order[0]).belgeAdi, order);
-  }
+  /** "1234567-FIRMA-MAKINE 1 WARRANTY CERTIFICATE.pdf", "… EC DECLARATION OF CONFORMITY.pdf"; dil sayısı adı değiştirmez */
+  const pdfAdi = (tur, belge) => K.pdfDosyaAdi(belge, tur);
 
   async function pdfOlustur(belge, langs, bolumler, onProgress, tur) {
     const t = tur === 'ce' ? 'ce' : 'garanti';
     const order = dilSirasi(t, langs);
     const root = $('printRoot');
     await yaziTipleri();
+    // CE belgesinin Caladea ve Barlow'u ekranda da gerekir: düzen gömülecek yazı tipiyle ölçülür
+    if (t === 'ce') await ceHazirla();
     PidPdfDom.begin();
     try {
       root.replaceChildren();
@@ -1206,7 +1205,7 @@
       if (!root.children.length) throw new Error('Belgede basılacak bölüm yok');
       await imagesDecoded(root);
       await nextPaint();
-      const name = pdfAdi(t, belge, order);
+      const name = pdfAdi(t, belge);
       const pdf = await PidPdfDom.render(root, { title: name.replace(/\.pdf$/, ''), producer: 'WarrantyX', onProgress });
       return Object.assign({ name }, pdf);
     } finally {
@@ -1234,7 +1233,7 @@
     try {
       await kaydetSimdi();
       const order = dilSirasi(tur, langs);
-      const handle = await kayitYeri(pdfAdi(tur, belge, order));
+      const handle = await kayitYeri(pdfAdi(tur, belge));
       if (handle === false) {
         toast('PDF kaydedilmedi.');
         return;
@@ -1267,7 +1266,7 @@
     const b = state.acik.belge;
     const langs = new Set(state.cePdfLangs && state.cePdfLangs.length ? state.cePdfLangs : [b.dil]);
     const order = () => dilSirasi('ce', [...langs]);
-    const name = () => (order().length ? pdfAdi('ce', b, order()) : '—');
+    const name = () => (order().length ? pdfAdi('ce', b) : '—');
     const langRow = () => WxMetin.CE_DIL_SIRASI.map(([id, code, title]) =>
       `<label class="pdf-lang${langs.has(id) ? ' is-on' : ''}" title="${title}"><input type="checkbox" data-pdf-lang="${id}"${langs.has(id) ? ' checked' : ''}>${code}</label>`).join('');
     const imzasiz = !b.imza || !state.imzalar.has(b.imza);
@@ -1315,7 +1314,7 @@
     const langs = new Set(state.pdfLangs && state.pdfLangs.length ? state.pdfLangs : [b.dil]);
     const bol = Object.assign({}, b.bolumler);
     const order = () => WxMetin.DIL_SIRASI.map(([id]) => id).filter((id) => langs.has(id));
-    const name = () => (order().length ? K.pdfDosyaAdi(b, WxMetin.dil(order()[0]).belgeAdi, order()) : '—');
+    const name = () => (order().length ? pdfAdi('garanti', b) : '—');
     const langRow = () => WxMetin.DIL_SIRASI.map(([id, code, title]) =>
       `<label class="pdf-lang${langs.has(id) ? ' is-on' : ''}" title="${title}"><input type="checkbox" data-pdf-lang="${id}"${langs.has(id) ? ' checked' : ''}>${code}</label>`).join('');
     const bolRows = () => K.BOLUMLER.map((k) =>
@@ -1764,6 +1763,51 @@
     });
   }
 
+  /* ─── DOCX Toplu PDF kancası (window.DocxPdf) ────────────
+     DOCX makine sayfası WarrantyX'i gizli çerçevede ?docx-pdf=1 ile açar ve belgenin PDF'ini bayt olarak alır.
+     İndirme, kayıt penceresi, yazdırma ve depoya yazma yoktur; belge düzenleyicide açılmaz (imzasız CE belgesine
+     imza atanmaz, PDF imzasız olur ve uyarı döner). */
+
+  const DOCX_PDF = new URLSearchParams(location.search).get('docx-pdf') === '1';
+  let hazirCoz = null;
+  let hazirRed = null;
+  const hazir = new Promise((resolve, reject) => {
+    hazirCoz = resolve;
+    hazirRed = reject;
+  });
+  hazir.catch(() => {});
+
+  /** @param kayit makine sayfasının belge kaydı { tur: 'garanti' | 'ce', ad, anahtar, seri, dosyalar: [{ yol }] } */
+  async function docxUret(kayit) {
+    await hazir;
+    const k = kayit && typeof kayit === 'object' ? kayit : {};
+    if (k.tur !== 'garanti' && k.tur !== 'ce') throw new Error(`WarrantyX: bilinmeyen belge türü "${k.tur}"`);
+    const T = TUR[k.tur];
+    const yollar = (Array.isArray(k.dosyalar) ? k.dosyalar : []).map((d) => d && d.yol).filter(Boolean);
+    const seri = String(k.anahtar || k.ad || k.seri || '');
+    const item = T.liste().find((x) => yollar.includes(x.path)) || (seri ? T.liste().find((x) => x.path === T.yol(seri)) : null);
+    if (!item) throw new Error(`WarrantyX: "${seri}" seri numaralı ${T.ad} bulunamadı`);
+    if (state.pdfBusy) throw new Error('WarrantyX: başka bir PDF hazırlanıyor');
+    state.pdfBusy = true;
+    try {
+      const belge = clone(item.belge);
+      const uyari = [];
+      if (k.tur === 'ce' && (!belge.imza || !state.imzalar.has(belge.imza))) {
+        uyari.push(belge.imza ? `İmza (${belge.imza}) veritabanında yok: PDF imzasız` : 'Belgede imza yok: PDF imzasız');
+      }
+      // Toplu PDF: bütün diller tek PDF'te (PDF penceresinin sırasıyla); bölümler belgede seçili olanlar
+      const diller = T.diller().map(([id]) => id);
+      const pdf = await pdfOlustur(belge, diller, k.tur === 'ce' ? null : belge.bolumler, null, k.tur);
+      if (pdf.missing.length) uyari.push(`Yazı tipinde olmayan karakterler: ${pdf.missing.join(' ')}`);
+      if (pdf.failedImages) uyari.push(`${pdf.failedImages} görsel eklenemedi`);
+      return { bayt: pdf.bytes, sayfa: pdf.pages, ad: pdf.name, uyari };
+    } finally {
+      state.pdfBusy = false;
+    }
+  }
+
+  window.DocxPdf = { surum: 1, hazir, uret: docxUret };
+
   async function basla() {
     const s = WxBoot.settings();
     anahtariIzle(s.token || '');
@@ -1771,6 +1815,7 @@
     if (!s.mode) {
       ekran('setup');
       $('setupConnect').innerHTML = anahtarYokHtml();
+      hazirRed(new Error(`WarrantyX: ${WxBoot.ANAHTAR_YOK}`));
       return;
     }
     ekran('home');
@@ -1780,6 +1825,7 @@
       state.db = await WxBoot.ready();
     } catch (e) {
       $('docList').innerHTML = `<div class="empty-list">Veritabanı açılamadı: ${esc(e.message)}</div>`;
+      hazirRed(new Error(`WarrantyX veritabanı açılamadı: ${e.message}`));
       return;
     }
     state.db.onStatus(durumDegisti);
@@ -1789,7 +1835,18 @@
     state.ready = true;
     window.addEventListener('hashchange', route);
     route();
+    if (DOCX_PDF) {
+      // Toplu PDF: açılış eşitlemesinin tamamı beklenir, sonra belgeler ve ayarlar yeniden okunur
+      try {
+        await state.db.sync();
+      } catch { /* çevrimdışı: bu cihazdaki kopya kullanılır */ }
+      await ayarlariOku();
+      await belgeleriOku();
+      hazirCoz();
+      return;
+    }
     WxBoot.watchVersion(yeniSurumBandi);
+    hazirCoz();
   }
 
   /* ─── Uygulama olarak yükleme (PWA) ──────────────────── */
@@ -1817,5 +1874,5 @@
   // Test ve geliştirme için: tarayıcı konsolundan ya da otomatik denemeden erişilir
   window.WxApp = { state, pdfOlustur, onizle, belgeleriOku, ayarlariOku, ceHazirla, imzaEkle };
 
-  basla();
+  basla().catch((e) => hazirRed(e));
 })();
