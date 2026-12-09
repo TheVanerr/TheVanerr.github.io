@@ -1,6 +1,6 @@
 // Projeler: her makinenin şeması kendi klasöründe (biçimi proje-kayit.js). Bırakılan PDF projesine kaynak olarak, son çeviri
 // ayarıyla saklanır; Kaydet çıktıları projeye yazar, öncekiler sürümlere geçer. Aç kaynağı kayıtlı ayarlarıyla yeniden
-// yüklemeden açar; Yeniden çevir güncel kütüphaneyle üretip kaydeder. Adres #p/<klasör> projeyi açar (DOCX makine sayfası).
+// yüklemeden açar (karta tıklayınca); program bu kartlarla açılır. Yeniden çevir güncel kütüphaneyle üretip kaydeder. Adres #p/<klasör> projeyi açar (DOCX makine sayfası).
 (function () {
   "use strict";
   const { $, el, hal, olay } = U;
@@ -13,7 +13,8 @@
   const liste = el("div", { class: "proje-kartlar" });
   const bilgi = el("p", { class: "not" });
   kok.append(
-    el("div", { class: "panel-ust" }, el("h2", { metin: "Projeler" }), ozet),
+    el("div", { class: "panel-ust" }, el("h2", { metin: "Projeler" }), ozet, el("span", { class: "bosluk" }),
+      el("button", { class: "dugme ana", type: "button", metin: "+ Yeni şema (PDF seç)", title: "Yeni şema PDF'i seçin; PDF'i pencereye sürükleyip de bırakabilirsiniz", onclick: () => $("dosyaSec").click() })),
     el("div", { class: "filtre" }, ara),
     liste, bilgi);
 
@@ -292,6 +293,10 @@
     if (!etkin()) { a.hazir = true; yaz(); }
   });
   secimiYansit();
+  // Program proje kartlarıyla açılır (KUTU ve Pano Etiketi gibi); adres bir projeyi gösteriyorsa o açılır.
+  // Projelerin olmadığı sürümde (claude.ai yayını) önizlemeye dönülür.
+  if (!/^#p\//.test(location.hash)) U.sekmeAc("projeler");
+  olay.on("bulut", () => { if (!etkin() && hal.sekme === "projeler" && !hal.kaynak) U.sekmeAc("onizleme"); });
   adresOku();
   U.projeler = { etkin, acik, acikBelge, kaynakKoy, ciktiKoy, yaz };
 })();
