@@ -7,7 +7,8 @@
    Kanca indirmez, yazdırma / kaydet penceresi açmaz, uygulamanın verisine çıktı yazmaz. Aynı sayfanın belgeleri aynı
    çerçevede sırayla üretilir.
    Klasör: ilk seferde seçilir (pencere Masaüstü'nde açılır), tutamak bu tarayıcıda saklanır (IndexedDB docx-kabuk).
-   Klasöre yazılamazsa (klasör erişimi olmayan tarayıcı, test modu) bütün PDF'ler aynı adlı tek zip olarak iner. */
+   Klasöre yazılamazsa (klasör erişimi olmayan tarayıcı, test modu) bütün PDF'ler aynı adlı tek zip olarak iner.
+   pdfUret(planSatırı): tek belgenin PDF'i aynı motorla (makine sayfasındaki "Onayla → Drive", kabuk/onay.js). */
 (function () {
   'use strict';
 
@@ -145,6 +146,25 @@
     id: b.id, uygulama: b.uygulama, tur: b.tur, ad: b.ad, anahtar: b.anahtar, seri: b.seri,
     model: b.model || '', firma: b.firma || '', dosyalar: (b.dosyalar || []).map((d) => ({ yol: d.yol }))
   });
+
+  /** Hazır kancayla tek belge: { bayt (PDF), sayfa, uyari: [] }; PDF dönmezse hata */
+  async function kancaylaUret(kanca, belge) {
+    const r = await sureli(Promise.resolve(kanca.uret(belgeKopya(belge))), URETIM_SURE, 'Üretim zamanında bitmedi');
+    const bayt = r && r.bayt instanceof Uint8Array ? r.bayt : r && r.bayt ? new Uint8Array(r.bayt) : null;
+    if (!bayt || bayt.length < 5 || String.fromCharCode(...bayt.subarray(0, 4)) !== '%PDF') throw new Error('Uygulama PDF döndürmedi');
+    return { bayt, sayfa: r.sayfa || 0, uyari: (r.uyari || []).filter(Boolean) };
+  }
+
+  /** Planın tek satırı (topluPlan: { belge, sayfa }) için PDF, kendi gizli çerçevesinde (makine sayfası > Onayla → Drive) */
+  async function pdfUret(p) {
+    if (!p || !p.sayfa) throw new Error('Bu belgenin PDF\'i burada üretilemez');
+    const f = cerceveAc(p.sayfa);
+    try {
+      return await kancaylaUret(await kancaAl(f), p.belge);
+    } finally {
+      f.remove();
+    }
+  }
 
   /* ─── Pencere ─────────────────────────────────────────────── */
 
@@ -284,13 +304,10 @@
             if (is.dur) { durum(p, '', 'Durduruldu'); continue; }
             durum(p, 'uretiliyor', 'Üretiliyor…');
             try {
-              const r = await sureli(Promise.resolve(kanca.uret(belgeKopya(p.belge))), URETIM_SURE, 'Üretim zamanında bitmedi');
-              const bayt = r && r.bayt instanceof Uint8Array ? r.bayt : r && r.bayt ? new Uint8Array(r.bayt) : null;
-              if (!bayt || bayt.length < 5 || String.fromCharCode(...bayt.subarray(0, 4)) !== '%PDF') throw new Error('Uygulama PDF döndürmedi');
-              if (zip) zipDosyalar.push({ ad: p.dosya, bayt });
-              else await dosyaYaz(dizin, p.dosya, bayt);
-              const uyari = (r.uyari || []).filter(Boolean);
-              durum(p, 'tamam', `${r.sayfa || '?'} sayfa · ${boyut(bayt.length)}`, uyari.join(' · '));
+              const r = await kancaylaUret(kanca, p.belge);
+              if (zip) zipDosyalar.push({ ad: p.dosya, bayt: r.bayt });
+              else await dosyaYaz(dizin, p.dosya, r.bayt);
+              durum(p, 'tamam', `${r.sayfa || '?'} sayfa · ${boyut(r.bayt.length)}`, r.uyari.join(' · '));
               tamam += 1;
             } catch (e) {
               durum(p, 'hata', 'Hata', hataYazi(e));
@@ -323,5 +340,5 @@
     }
   }
 
-  window.DocxTopluPdf = { ac };
+  window.DocxTopluPdf = { ac, pdfUret };
 })();

@@ -4,7 +4,8 @@
    veri kopyasında (.git dahil) hiçbir dosya değişmez; koruma yalnız sayfa açılışına, ilk betik olarak eklenir;
    git'in yoksaydığı dosyalar, .git, kök dışı, başka Host ve başka site reddedilir; dosya değişince olay gelir
    (aynı içerikle kaydedince ve yoksayılan dosyada gelmez); sitenin ayrı adresleri (araclar/siteler.mjs: /KaliteX/ …)
-   yayındaki gibi karşılanır, yayına girmeyen dosya sunulmaz; korumanın yardımcıları. */
+   yayındaki gibi karşılanır, yayına girmeyen dosya sunulmaz; korumanın yardımcıları; sahte Drive köprüsü (/__test/drive:
+   Onayla → Drive'ın yüklemesi Google'a gitmez, PDF atılır, aynı yol aynı sahte dosya kimliğini alır). */
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { baslat, korumaEkle } from './test-sunucu.mjs';
+import { baslat, korumaEkle, sahteKopru } from './test-sunucu.mjs';
 
 const require = createRequire(import.meta.url);
 const koruma = require('./test-koruma.js');
@@ -379,4 +380,43 @@ test('koruma yardımcıları', () => {
   assert.equal(koruma.depoYolu('/apps/ppx/P-IDX/P%26ID/codes/Host.js'), 'apps/ppx/p-idx/p&id/codes/host.js');
   assert.ok(koruma.KORU.includes('documentx'), 'klasör tutamakları test oturumu değişince kalır');
   assert.ok(!koruma.KORU.some((ad) => /-veri$/.test(ad)), 'eşitlenen veri veritabanları korunmaz (her oturumda taze)');
+});
+
+test('koruma: Drive köprüsü (Apps Script) sahte köprüye; Drive şifresi saklanmaz', () => {
+  assert.equal(koruma.driveYolu(new URL('https://script.google.com/macros/s/AKfycbx_ornek0123456789/exec')), '/__test/drive');
+  assert.equal(koruma.driveYolu(new URL('https://script.googleusercontent.com/macros/echo?user_content_key=x')), '/__test/drive');
+  assert.equal(koruma.driveYolu(new URL('https://drive.google.com/file/d/x/view')), null);
+  assert.equal(koruma.driveYolu(new URL('https://script.google.com.ornek.com/macros/s/x/exec')), null);
+  const gercek = JSON.stringify({ url: 'https://script.google.com/macros/s/AKfycbx_ornek0123456789/exec', sifre: 'f'.repeat(64) });
+  assert.deepEqual(JSON.parse(koruma.driveTemizle(gercek)), { url: 'https://script.google.com/macros/s/AKfycbx_ornek0123456789/exec', sifre: koruma.SAHTE_DRIVE.sifre });
+  assert.equal(koruma.driveTemizle('{bozuk'), '{bozuk');
+  const onay = createRequire(import.meta.url)('../kabuk/onay-cekirdek.js');
+  assert.equal(onay.ayarCoz(JSON.stringify(koruma.SAHTE_DRIVE)).tamam, true, 'sahte bağlantı onayın ayar kuralına uyar');
+});
+
+test('sahte Drive köprüsü: Kod.gs gibi denetler, PDF\'i atar, aynı yol aynı kimlik', async () => {
+  const pdf = Buffer.from('%PDF-1.7\n%sahte\n').toString('base64');
+  const govde = (ek) => JSON.stringify(Object.assign({ sifre: 'x', islem: 'belgeYukle', firma: 'ORNEKF', makine: '1234567-ORNEKF-MAKINE 1', ad: '1234567-ORNEKF-MAKINE 1 BILL OF MATERIALS.pdf', veri: pdf }, ek));
+  const gonder = async (metin) => {
+    const r = await fetch(`${B}/__test/drive`, { method: 'POST', body: metin });
+    assert.equal(r.status, 200);
+    return r.json();
+  };
+  assert.deepEqual(await gonder(JSON.stringify({ sifre: 'x', islem: 'test' })), { ok: true, docx: true, test: true, hesap: 'test-modu (sahte köprü)', klasor: 'Machine Documents', surum: 'test' });
+  const ilk = await gonder(govde());
+  assert.equal(ilk.ok, true);
+  assert.equal(ilk.yeni, true);
+  assert.match(ilk.id, /^docx-test-[0-9a-f]{16}$/);
+  assert.equal(ilk.boyut, 16);
+  const ikinci = await gonder(govde());
+  assert.deepEqual([ikinci.id, ikinci.yeni], [ilk.id, false], 'yeniden onay aynı dosyanın üstüne');
+  for (const [ek, hata] of [
+    [{ sifre: '' }, 'Yetkisiz istek'], [{ islem: 'oku' }, 'Bilinmeyen işlem'], [{ firma: 'A/B' }, 'Geçersiz klasör ya da dosya adı'],
+    [{ ad: '1234567-ORNEKF-MAKINE 1 X.exe' }, 'Geçersiz PDF adı'], [{ ad: 'BASKA X.pdf' }, 'Geçersiz PDF adı'], [{ veri: Buffer.from('merhaba').toString('base64') }, 'PDF değil']
+  ]) assert.deepEqual(await gonder(govde(ek)), { ok: false, hata }, hata);
+  const ozet = await (await fetch(`${B}/__test/drive`)).json();
+  assert.equal(ozet.yuklenenler.length, 2);
+  assert.equal(ozet.yuklenenler[0].yol, 'Machine Documents/ORNEKF/1234567-ORNEKF-MAKINE 1/1234567-ORNEKF-MAKINE 1 BILL OF MATERIALS.pdf');
+  assert.ok(!('veri' in ozet.yuklenenler[0]), 'PDF saklanmaz');
+  assert.deepEqual(sahteKopru('{bozuk', []), { ok: false, hata: 'İstek okunamadı' });
 });

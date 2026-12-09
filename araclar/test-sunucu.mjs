@@ -17,6 +17,9 @@
      yalnız GET/HEAD. Tarayıcıda gerçek anahtar da yoktur (koruma sahte ortak anahtar koyar).
    - Tarayıcıdaki test verisi (bu adresin IndexedDB / localStorage'ı) sunucu her başlatılışta silinir: uygulamalar veriyi
      taze indirir, önceki denemeler kalmaz.
+   - Drive köprüsü (makine sayfası > Onayla → Drive): koruma Apps Script isteklerini /__test/drive'a yönlendirir; burası
+     sahte köprüdür: test / belgeYukle'yi Kod.gs gibi denetler, PDF'i okuyup atar, aynı yol için aynı sahte dosya kimliğini
+     döner (yerinde değişme). Hiçbir şey Google'a gitmez, diske yazılmaz. GET /__test/drive: son yüklemelerin özeti.
    - Yalnız bu bilgisayardan açılır (127.0.0.1'i dinler, Host denetimi; başka siteden gelen istek reddedilir).
    Test: node araclar/test-modu-test.mjs */
 
@@ -28,6 +31,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { SITELER, yayindaMi } from './siteler.mjs';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -55,6 +59,31 @@ const TURLER = {
 
 // İzlenmeyen değişiklikler: git iç dosyaları, paketler, editör / indirme geçici dosyaları
 const YOKSAY = /(^|\/)(\.git|node_modules|_site|__pycache__|\.pytest_cache)(\/|$)|(^|\/)(~\$[^/]*|[^/]*\.(tmp|swp|swx|crdownload|log)|4913|Thumbs\.db|desktop\.ini|\.DS_Store)$/i;
+
+const ONAY = createRequire(import.meta.url)('../kabuk/onay-cekirdek.js');
+const DRIVE_GOVDE_EN = 60 * 1024 * 1024; // Apps Script'in istek sınırına yakın
+
+/** Sahte Drive köprüsü (Kod.gs > doPost'un DOCX şifreli yolu): isteğin metni → köprünün yanıtı. PDF atılır, yalnız özeti
+    yuklenenler'e girer (aynı yol aynı sahte kimliği alır: yerinde değişme). */
+export function sahteKopru(metin, yuklenenler) {
+  let v = null;
+  try { v = JSON.parse(metin); } catch { v = null; }
+  if (!v || typeof v !== 'object') return { ok: false, hata: 'İstek okunamadı' };
+  if (!v.sifre) return { ok: false, hata: 'Yetkisiz istek' };
+  if (v.islem === 'test') return { ok: true, docx: true, test: true, hesap: 'test-modu (sahte köprü)', klasor: ONAY.KOK_KLASOR, surum: 'test' };
+  if (v.islem !== 'belgeYukle') return { ok: false, hata: 'Bilinmeyen işlem' };
+  const adlar = [v.firma, v.makine, v.ad];
+  if (!adlar.every(ONAY.adGecerli)) return { ok: false, hata: 'Geçersiz klasör ya da dosya adı' };
+  if (!/\.pdf$/i.test(v.ad) || !String(v.ad).startsWith(`${v.makine} `) || !/^[0-9]{7}-/.test(v.makine)) return { ok: false, hata: 'Geçersiz PDF adı' };
+  const bayt = Buffer.from(String(v.veri || ''), 'base64');
+  if (bayt.length < 5 || bayt.subarray(0, 4).toString('latin1') !== '%PDF') return { ok: false, hata: 'PDF değil' };
+  const yol = [ONAY.KOK_KLASOR, ...adlar].join('/');
+  const id = `docx-test-${crypto.createHash('sha1').update(yol).digest('hex').slice(0, 16)}`;
+  const yeni = !yuklenenler.some((x) => x.yol === yol);
+  yuklenenler.unshift({ zaman: Date.now(), yol, boyut: bayt.length, id });
+  yuklenenler.length = Math.min(yuklenenler.length, 20);
+  return { ok: true, test: true, id, url: `https://drive.google.com/file/d/${id}/view`, boyut: bayt.length, yeni };
+}
 
 const YAZMA_RED = {
   message: 'TEST MODU: salt okunur, depoya yazma kapalı. Resource not accessible by personal access token',
@@ -606,6 +635,7 @@ export async function baslat(secenek = {}) {
   }
 
   const durum = () => ({ oturum, kok, veri: kaynak.ozet() });
+  const driveYuklenenler = []; // sahte Drive köprüsüne gelenlerin özeti (yalnız bellekte)
   const korumaGoreli = path.relative(kok, KORUMA).split(path.sep).join('/');
 
   function hata(res, kod, ileti) {
@@ -648,6 +678,19 @@ export async function baslat(secenek = {}) {
       return json(res, 200, durum());
     }
     if (yol === '/__test/engel') return json(res, 403, YAZMA_RED);
+    if (yol === '/__test/drive') {
+      if (yontem !== 'POST') return json(res, 200, { yuklenenler: driveYuklenenler.map((x) => ({ zaman: x.zaman, yol: x.yol, boyut: x.boyut, id: x.id })) });
+      const parcalar = [];
+      let boy = 0;
+      for await (const p of req) {
+        boy += p.length;
+        if (boy > DRIVE_GOVDE_EN) { req.destroy(); return undefined; }
+        parcalar.push(p);
+      }
+      const v = sahteKopru(Buffer.concat(parcalar).toString('utf8'), driveYuklenenler);
+      gunluk(v.ok && v.id ? `☁ sahte Drive köprüsü: ${driveYuklenenler[0].yol} (${Math.round(v.boyut / 1024)} KB) alındı, atıldı` : `☁ sahte Drive köprüsü: ${v.ok ? 'test' : `ret: ${v.hata}`}`);
+      return json(res, 200, v);
+    }
     if (yol.startsWith('/__test/github/')) {
       const api = new URL(`${yol.slice('/__test/github'.length)}${url.search}`, 'https://api.github.com');
       const y = await kaynak.yanitla(yontem, api, String(req.headers.accept || ''));
@@ -718,7 +761,7 @@ export async function baslat(secenek = {}) {
       res.writeHead(302, { Location: `http://${asilHost}${url.pathname}${url.search}`, 'Cache-Control': 'no-store' });
       return res.end();
     }
-    if (yontem !== 'GET' && yontem !== 'HEAD') req.resume(); // gövde okunmaz
+    if (yontem !== 'GET' && yontem !== 'HEAD' && url.pathname !== '/__test/drive') req.resume(); // gövde okunmaz (sahte Drive köprüsü okur, atar)
     if (url.pathname.startsWith('/__test/')) return testUcu(req, res, url, yontem);
     if (yontem !== 'GET' && yontem !== 'HEAD') return hata(res, 405, 'Test modu: sunucu yalnız okur.');
     return dosyaSun(req, res, url, yontem);

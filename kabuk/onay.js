@@ -1,0 +1,388 @@
+/* DOCX belge onayı: makine sayfasında her belgenin altında "Onayla → Drive" (kurallar kabuk/onay-cekirdek.js).
+   Tıklanınca belgenin PDF'i Toplu PDF'in motoruyla üretilir (kabuk/toplu-pdf.js > pdfUret: gizli çerçeve, ?docx-pdf=1,
+   window.DocxPdf.uret, bütün diller tek PDF); LayoutX'te depodaki son çıktı PDF'i alınır. PDF Apps Script köprüsüyle
+   (docx-veri/kalitex/drive-kopru/Kod.gs > belgeYukle) Drive'a, "Machine Documents/<FİRMA>/<seri>-<FİRMA>-<MODEL>/"
+   altına yüklenir; aynı adlı dosya yerinde değişir (bağlantısı aynı kalır). Sonra onay docx-veri'ye yazılır
+   (docx/onaylar/<seri>.json, GitHub içerik API'siyle, ortak anahtarla).
+   Köprü adresi ve DOCX şifresi yalnız bu tarayıcıda: localStorage 'docx_drive' (ana ekran > Veri bağlantısı > Drive
+   bağlantısı, kabuk/anahtar.js). İstek özel başlıksız text/plain POST'tur (CORS ön isteği olmaz); Apps Script yanıtı
+   googleusercontent'e yönlendirir, fetch yönlendirmeyi izler.
+   Test modunda (araclar/test-koruma.js) köprü istekleri test sunucusunun sahte köprüsüne gider (PDF atılır), onay kaydı
+   GitHub'a yazılamaz (403): akış uçtan uca denenir, hiçbir şey Google'a ya da depoya gitmez.
+   Makine sayfası bağlamı verir (makine.js > window.DocxOnay.baglan): depo okuma / yazma yardımcıları, bu cihazdaki kopya. */
+(function () {
+  'use strict';
+
+  const O = window.DocxOnayCekirdek;
+  const KOPRU_SURE = 5 * 60 * 1000; // yükleme + Drive (büyük PDF)
+  const KAYIT_ESKIME_MS = 2 * 60 * 1000;
+  let B = null; // makine sayfasının bağlamı
+
+  function el(etiket, sinif, metin) {
+    const e = document.createElement(etiket);
+    if (sinif) e.className = sinif;
+    if (metin != null) e.textContent = metin;
+    return e;
+  }
+  const hataYazi = (e) => (e && (e.message || e.name)) || String(e);
+  const tarihYaz = (s) => {
+    const d = new Date(s);
+    return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  const yolKodla = (yol) => String(yol).split('/').filter(Boolean).map(encodeURIComponent).join('/');
+
+  /* ─── Drive bağlantısı ─────────────────────────────────── */
+
+  function ayar() {
+    let metin = null;
+    try { metin = localStorage.getItem(O.AYAR_ANAHTARI); } catch (e) { /* depolama kapalı */ }
+    return O.ayarCoz(metin);
+  }
+
+  /** Köprüye istek: özel başlık yok (basit istek, CORS ön isteği olmaz); yanıt JSON { ok, … } */
+  async function kopru(a, govde) {
+    if (!a || !a.tamam) throw new Error('Drive bağlantısı kurulmamış (ana ekran > Veri bağlantısı > Drive bağlantısı)');
+    const ctrl = new AbortController();
+    const zaman = setTimeout(() => ctrl.abort(), KOPRU_SURE);
+    let res;
+    let metin = '';
+    try {
+      res = await fetch(a.url, { method: 'POST', body: JSON.stringify(Object.assign({}, govde, { sifre: a.sifre })), redirect: 'follow', cache: 'no-store', signal: ctrl.signal });
+      metin = await res.text();
+    } catch (e) {
+      throw new Error(ctrl.signal.aborted ? 'Drive köprüsü zamanında yanıt vermedi' : 'Drive köprüsüne ulaşılamadı (internet bağlantısı ya da adres)');
+    } finally {
+      clearTimeout(zaman);
+    }
+    const v = O.yanitCoz(metin, res.status);
+    if (!v.ok) throw new Error(v.hata === 'Yetkisiz istek' ? 'Köprü şifreyi kabul etmedi (Drive bağlantısındaki DOCX şifresi)' : v.hata);
+    return v;
+  }
+
+  /* ─── Onay kaydı (docx-veri: docx/onaylar/<seri>.json) ────── */
+
+  const kayitlar = new Map(); // seri → { zaman, soz: Promise<{ kayit, sha }>, sonuc, hata }
+
+  function base64Metin(b64) {
+    const ikili = atob(String(b64 || '').replace(/\s/g, ''));
+    const bayt = new Uint8Array(ikili.length);
+    for (let i = 0; i < ikili.length; i += 1) bayt[i] = ikili.charCodeAt(i);
+    return new TextDecoder().decode(bayt);
+  }
+
+  async function kayitOku(seri) {
+    const dep = B.ortakDepo();
+    if (!dep) throw new Error('GitHub anahtarı yok');
+    const v = await B.gh(`${B.depoKoku(dep)}/contents/${yolKodla(O.kayitYolu(seri))}`, dep.token, true);
+    if (!v || !v.sha) return { kayit: O.kayitCoz(null, seri), sha: null };
+    const metin = v.content && v.encoding === 'base64' ? base64Metin(v.content) : new TextDecoder().decode(await B.depoBayt(dep, v.sha));
+    return { kayit: O.kayitCoz(metin, seri), sha: v.sha };
+  }
+
+  /** Makinenin onay kaydı (önbellekten; taze: depodan yeniden) */
+  function kayitAl(seri, taze) {
+    let k = kayitlar.get(seri);
+    // Hata da eskiyene kadar saklanır: satır her çizildiğinde yeniden istenmez
+    if (!k || taze || Date.now() - k.zaman > KAYIT_ESKIME_MS) {
+      k = { zaman: Date.now(), sonuc: null, hata: '' };
+      k.soz = kayitOku(seri).then((r) => { k.sonuc = r; return r; }, (e) => { k.hata = hataYazi(e); throw e; });
+      k.soz.catch(() => {}).then(() => yenidenCiz(seri));
+      kayitlar.set(seri, k);
+    }
+    return k;
+  }
+
+  /** Onay kayda yazılır: şimdiki hâli okunur, belge eklenir, dosya kimliğiyle yazılır (arada değiştiyse yeniden denenir) */
+  async function kayitYaz(seri, belgeId, giris, mesaj) {
+    const dep = B.ortakDepo();
+    if (!dep) throw new Error('GitHub anahtarı yok');
+    const url = `${B.depoKoku(dep)}/contents/${yolKodla(O.kayitYolu(seri))}`;
+    for (let deneme = 0; deneme < 3; deneme += 1) {
+      const simdi = await kayitOku(seri);
+      const yeni = O.kayitBirlestir(simdi.kayit, seri, belgeId, giris);
+      const govde = { message: mesaj, content: B.base64(new TextEncoder().encode(O.kayitMetni(yeni))) };
+      if (simdi.sha) govde.sha = simdi.sha;
+      let res;
+      try {
+        res = await fetch(url, {
+          method: 'PUT',
+          cache: 'no-store',
+          headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${dep.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(govde)
+        });
+      } catch (e) {
+        throw new Error('GitHub\'a ulaşılamadı (internet bağlantısı)');
+      }
+      if (res.status === 409 || res.status === 422) continue; // başka bir onay araya girdi: yeniden okunup birleştirilir
+      if (res.status === 401) throw new Error('Erişim anahtarı geçersiz ya da süresi dolmuş');
+      if (res.status === 403 || res.status === 404) {
+        let ileti = '';
+        try { ileti = (await res.json()).message || ''; } catch (e) { /* gövde JSON değil */ }
+        throw new Error(/TEST MODU/.test(ileti) ? 'test modu: depoya yazma kapalı' : 'Anahtarın docx-veri\'ye yazma izni yok (Contents: Read and write gerekli)');
+      }
+      if (!res.ok) throw new Error(`GitHub hatası ${res.status}`);
+      const j = await res.json().catch(() => ({}));
+      const sonuc = { kayit: yeni, sha: (j.content && j.content.sha) || null };
+      kayitlar.set(seri, { zaman: Date.now(), soz: Promise.resolve(sonuc), sonuc, hata: '' });
+      return sonuc;
+    }
+    throw new Error('Onay kaydı bu arada başka yerden değişti; yeniden deneyin');
+  }
+
+  /* ─── Kaynakların şimdiki kimlikleri (git blob SHA) ─────── */
+
+  const shaOnbellek = new Map(); // '<uygulama>|<yol>|<boyut>|<zaman>' → sha (klasördeki dosyalar)
+
+  async function shaHesapla(bayt) {
+    const bas = O.gitBlobBasligi(bayt.length);
+    const tum = new Uint8Array(bas.length + bayt.length);
+    tum.set(bas);
+    tum.set(bayt, bas.length);
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-1', tum));
+    return Array.from(h, (x) => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** Belgenin kaynak dosyaları ve şimdiki kimlikleri: depodaki kimlik (bu cihazda gönderilmemiş değişiklik yoksa), yoksa bu
+      cihazdaki kopyadan hesaplanır; klasör belgesinde (DocumentX) klasördeki bütün dosyalar */
+  async function guncelKaynak(b) {
+    const out = [];
+    for (const d of b.dosyalar || []) {
+      if (d.yol.endsWith('/')) {
+        const liste = await B.klasorDosyalari(b, d.yol).catch(() => null);
+        if (!liste) { out.push({ yol: d.yol, sha: null }); continue; }
+        for (const f of liste) {
+          const anahtar = `${b.uygulama}|${f.yol}|${f.dosya.size}|${f.dosya.lastModified}`;
+          if (!shaOnbellek.has(anahtar)) shaOnbellek.set(anahtar, await shaHesapla(new Uint8Array(await f.dosya.arrayBuffer())));
+          out.push({ yol: f.yol, sha: shaOnbellek.get(anahtar) });
+        }
+        continue;
+      }
+      if (d.sha && !B.yerelBekliyor(b, d.yol)) { out.push({ yol: d.yol, sha: d.sha }); continue; }
+      const bayt = await B.yerelBayt(b, d.yol).catch(() => null);
+      out.push({ yol: d.yol, sha: bayt ? await shaHesapla(bayt) : d.sha || null });
+    }
+    return out;
+  }
+
+  /* ─── LayoutX: depodaki son çıktı PDF'i ─────────────────── */
+
+  const depoPdfler = new Map(); // belge kimliği → { durum: 'araniyor' | 'var' | 'yok', ad, yol, sha, boyut, hata, dep }
+
+  function depoPdfAra(m, b, p) {
+    const anahtar = `${b.id}|${(b.dosyalar || []).map((f) => f.sha || '').join(',')}`;
+    let k = depoPdfler.get(b.id);
+    if (k && k.anahtar === anahtar) return k; // hata da saklanır (belge değişince ya da sayfa yenilenince yeniden aranır)
+    k = { anahtar, durum: 'araniyor' };
+    depoPdfler.set(b.id, k);
+    (async () => {
+      const dep = B.uygulamaDeposu(b.uygulama);
+      if (!dep) throw new Error('LAYOUTX bu tarayıcıda depoya bağlı değil');
+      const klasor = `${dep.klasor ? `${dep.klasor}/` : ''}${p.depo.klasor}`;
+      const v = await B.gh(`${B.depoKoku(dep)}/contents/${yolKodla(klasor)}`, dep.token, true);
+      const liste = Array.isArray(v) ? v.filter((e) => e.type === 'file') : [];
+      const ad = O.depoPdfSec(liste.map((e) => e.name), p.depo.desen);
+      const e = ad && liste.find((x) => x.name === ad);
+      if (!e) Object.assign(k, { durum: 'yok' });
+      else Object.assign(k, { durum: 'var', ad, yol: `${p.depo.klasor}/${ad}`, sha: e.sha, boyut: e.size || 0, dep });
+    })().catch((e) => Object.assign(k, { durum: 'hata', hata: hataYazi(e) })).then(() => yenidenCiz(m.seri));
+    return k;
+  }
+
+  /* ─── Makine sayfasındaki satır ──────────────────────────── */
+
+  const satirlar = new Map(); // seri → Set<satır>
+  const calisan = new Map(); // belge kimliği → aşama yazısı
+  const notlar = new Map(); // belge kimliği → { sinif, metin, url }
+  const durumlar = new Map(); // belge kimliği → { imza, sonuc } (onay durumu hesabı)
+
+  /** Düğmenin engeli (yoksa ''): sırayla belge, anahtar, LayoutX PDF'i, Drive bağlantısı */
+  function engel(m, b, p) {
+    if (p.yok) return p.yok;
+    if (!B.ortakDepo()) return 'GitHub anahtarı yok: onay kaydı docx-veri\'ye yazılır (ana ekran > Veri bağlantısı)';
+    if (p.uret && !(window.DocxTopluPdf && window.DocxTopluPdf.pdfUret)) return 'PDF motoru yüklenmedi (kabuk/toplu-pdf.js)';
+    if (p.depo) {
+      const d = depoPdfAra(m, b, p);
+      if (d.durum === 'araniyor') return 'Depodaki LayoutX PDF\'i aranıyor…';
+      if (d.durum === 'hata') return `LayoutX PDF'i aranamadı: ${d.hata}`;
+      // LayoutX'in eşitlemesi çıktı PDF'lerini depoya göndermez (apps/layoutx/layout_db.py > OUTPUT_RE): elle eklenir
+      if (d.durum === 'yok') return `Depoda bu projenin LayoutX PDF'i yok (layoutx/${p.depo.klasor}/… INSTALLATION LAYOUT.pdf ya da eski …-Layout….pdf). LayoutX eşitlemesi çıktı PDF'ini depoya göndermez: PDF'i LayoutX masaüstünde üretip o klasöre koyun ve docx-veri'ye gönderin`;
+    }
+    if (!ayar().tamam) return 'Drive bağlantısı kurulmamış: önce ana ekran > Veri bağlantısı > Drive bağlantısı (köprü adresi ve DOCX şifresi)';
+    return '';
+  }
+
+  function onayDurumuHesapla(s, giris) {
+    const { b } = s;
+    const imza = JSON.stringify([giris && giris.zaman, (b.dosyalar || []).map((f) => [f.yol, f.sha]), b.bekliyor, b.zaman]);
+    let d = durumlar.get(b.id);
+    if (d && d.imza === imza) return d;
+    d = { imza, sonuc: null };
+    durumlar.set(b.id, d);
+    guncelKaynak(b).then((guncel) => { d.sonuc = O.onayDurumu(giris, guncel); }, () => { d.sonuc = { durum: 'bilinmiyor', degisen: [], eklenen: [], silinen: [] }; })
+      .then(() => yenidenCiz(s.m.seri));
+    return d;
+  }
+
+  function driveBaglantisi(url) {
+    if (!/^https:\/\/(drive|docs)\.google\.com\//.test(String(url || ''))) return null;
+    const a = el('a', 'mk-onay-drive', 'Drive\'da aç');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  }
+
+  function satirCiz(s) {
+    const { m, b, kap } = s;
+    const p = O.plan(m, b);
+    const k = kayitAl(m.seri);
+    const giris = k.sonuc ? k.sonuc.kayit.belgeler[b.id] || null : null;
+    kap.replaceChildren();
+    const durum = el('span', 'mk-onay-durum');
+    if (k.hata) {
+      durum.textContent = 'Onay kaydı okunamadı';
+      durum.classList.add('soluk');
+      durum.title = k.hata;
+    } else if (!k.sonuc) {
+      durum.textContent = 'Onay okunuyor…';
+      durum.classList.add('soluk');
+    } else if (!giris) {
+      durum.textContent = 'Onaylanmadı';
+      durum.classList.add('soluk');
+    } else {
+      const d = onayDurumuHesapla(s, giris);
+      const r = d.sonuc;
+      const ne = `${tarihYaz(giris.zaman)}${giris.pdf ? `\n${giris.pdf}` : ''}`;
+      if (r && r.durum === 'degisti') {
+        durum.textContent = 'Onaydan sonra değişti';
+        durum.classList.add('cip', 'uyari');
+        durum.title = `Onay: ${ne}\nDeğişen: ${[...r.degisen, ...r.eklenen.map((y) => `${y} (yeni)`), ...r.silinen.map((y) => `${y} (silindi)`)].join('\n')}`;
+      } else {
+        durum.textContent = `Onaylı · ${tarihYaz(giris.zaman)}`;
+        durum.classList.add('cip', 'tamam');
+        durum.title = `Onay: ${ne}${!r ? '\nKaynaklar denetleniyor…' : r.durum === 'bilinmiyor' ? '\nKaynakların şimdiki hâli okunamadı: değişip değişmediği bilinmiyor' : '\nKaynaklar onaydan beri değişmedi'}`;
+      }
+    }
+    kap.appendChild(durum);
+    if (giris) {
+      const a = driveBaglantisi(giris.drive && giris.drive.url);
+      if (a) kap.appendChild(a);
+    }
+    const not = notlar.get(b.id);
+    if (not) {
+      const n = el('span', `mk-onay-not ${not.sinif || ''}`, not.metin);
+      n.title = not.metin;
+      kap.appendChild(n);
+      const a = !giris || (giris.drive && giris.drive.url) !== not.url ? driveBaglantisi(not.url) : null;
+      if (a) kap.appendChild(a);
+    }
+    const dugme = el('button', 'btn btn-sm mk-onay-dugme', giris ? 'Yeniden onayla → Drive' : 'Onayla → Drive');
+    dugme.type = 'button';
+    const asama = calisan.get(b.id);
+    const neden = asama ? '' : engel(m, b, p);
+    if (asama) {
+      dugme.textContent = asama;
+      dugme.disabled = true;
+    } else if (neden) {
+      dugme.classList.add('pasif');
+      dugme.setAttribute('aria-disabled', 'true');
+      dugme.title = neden;
+    } else {
+      dugme.title = `PDF üretilip Drive'a yüklenir (varsa yerinde değişir):\n${O.KOK_KLASOR}/${p.klasorler.join('/')}/${p.dosya}`;
+    }
+    dugme.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (calisan.has(b.id)) return;
+      const n = engel(m, b, O.plan(m, b));
+      if (n) { B.bildir(n); return; }
+      onayla(m, b);
+    });
+    kap.appendChild(dugme);
+  }
+
+  function yenidenCiz(seri) {
+    const kume = satirlar.get(seri);
+    if (!kume) return;
+    for (const s of [...kume]) {
+      if (!s.kap.isConnected) { kume.delete(s); continue; }
+      satirCiz(s);
+    }
+  }
+
+  /** Belge kartının altındaki onay satırı (PDF'i olmayan türde null) */
+  function satir(m, b) {
+    if (!B || !O) return null;
+    const t = window.DocxMakineCekirdek.TUR.get(b.tur);
+    if (!t || !t.pdf) return null;
+    const s = { m, b, kap: el('div', 'mk-onay') };
+    s.kap.dataset.belge = b.id;
+    if (!satirlar.has(m.seri)) satirlar.set(m.seri, new Set());
+    const kume = satirlar.get(m.seri);
+    // Yalnız aynı belgenin eski satırı atılır: bu çizimin öbür satırları henüz sayfaya eklenmedi (bağlı değil);
+    // sayfadan kalkan satırlar yenidenCiz'de atılır
+    for (const x of [...kume]) if (x.b.id === b.id) kume.delete(x);
+    kume.add(s);
+    satirCiz(s);
+    return s.kap;
+  }
+
+  /* ─── Onay ─────────────────────────────────────────────── */
+
+  async function onayla(m, b) {
+    const p = O.plan(m, b);
+    const a = ayar();
+    const asama = (metin) => { calisan.set(b.id, metin); yenidenCiz(m.seri); };
+    notlar.delete(b.id);
+    asama('Kaynaklar okunuyor…');
+    let yuklenen = null;
+    try {
+      // Onaylanan içerik: tıklama anındaki kaynaklar
+      const kaynak = await guncelKaynak(b);
+      let bayt;
+      let depoPdf = null;
+      if (p.uret) {
+        asama('PDF üretiliyor…');
+        bayt = (await window.DocxTopluPdf.pdfUret(p.toplu)).bayt;
+      } else {
+        const d = depoPdfler.get(b.id);
+        if (!d || d.durum !== 'var') throw new Error('Depoda LayoutX PDF\'i bulunamadı');
+        asama('PDF indiriliyor…');
+        bayt = await B.depoBayt(d.dep, d.sha);
+        if (bayt.length < 5 || String.fromCharCode(...bayt.subarray(0, 4)) !== '%PDF') throw new Error(`${d.ad} PDF değil`);
+        depoPdf = { yol: d.yol, sha: d.sha };
+      }
+      if (bayt.length > O.PDF_EN) throw new Error(`PDF çok büyük (${Math.round(bayt.length / 1048576)} MB; en çok ${O.PDF_EN / 1048576} MB)`);
+      asama('Drive\'a yükleniyor…');
+      const y = await kopru(a, { islem: 'belgeYukle', firma: p.klasorler[0], makine: p.klasorler[1], ad: p.dosya, veri: B.base64(bayt) });
+      yuklenen = y;
+      asama('Onay kaydediliyor…');
+      const tur = window.DocxMakineCekirdek.TUR.get(b.tur);
+      await kayitYaz(m.seri, b.id, {
+        tur: b.tur, pdf: p.dosya, boyut: bayt.length, drive: { id: y.id, url: y.url }, kaynak, depoPdf
+      }, `docx: ${m.seri} ${tur.kisa || tur.ad} onaylandı (Drive)`);
+      notlar.delete(b.id);
+      durumlar.delete(b.id);
+      B.bildir(`${tur.ad} onaylandı: ${p.dosya} Drive'da${y.yeni ? '' : ' (eski PDF yerinde değişti)'}.`);
+    } catch (e) {
+      const metin = yuklenen
+        ? `PDF Drive'a yüklendi ama onay kaydı yazılamadı: ${hataYazi(e)}`
+        : `Onaylanamadı: ${hataYazi(e)}`;
+      notlar.set(b.id, { sinif: yuklenen ? 'uyari' : 'hata', metin, url: yuklenen ? yuklenen.url : '' });
+      B.bildir(metin);
+    } finally {
+      calisan.delete(b.id);
+      yenidenCiz(m.seri);
+    }
+  }
+
+  window.DocxOnay = {
+    /** Makine sayfası bağlamı verir: { ortakDepo, uygulamaDeposu, gh, depoKoku, depoBayt, base64, yerelBekliyor, yerelBayt,
+        klasorDosyalari, bildir } */
+    baglan(baglam) { B = baglam; },
+    satir,
+    kopru,
+    ayar,
+    // Testler için
+    durum: (seri) => ({ kayit: kayitlar.get(seri) || null, calisan: [...calisan], notlar: [...notlar], depoPdfler: [...depoPdfler].map(([id, k]) => [id, k.durum, k.hata || '']) })
+  };
+})();

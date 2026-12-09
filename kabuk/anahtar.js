@@ -3,7 +3,8 @@
    makine sayfası kendi anahtarları yerine bunu kullanır. localStorage 'docx_github' = { token, kullanici, bitis, kayit }.
    Anahtar yalnız bu tarayıcıda durur, hiçbir yere gönderilmez (yalnız GitHub API'sine).
    Bitiş tarihi: GitHub anahtarın bitişini veren başlığı (github-authentication-token-expiration) tarayıcıya açmaz
-   (Access-Control-Expose-Headers'ta yok); tarih kullanıcıdan alınır, başlık okunabilirse o kullanılır. */
+   (Access-Control-Expose-Headers'ta yok); tarih kullanıcıdan alınır, başlık okunabilirse o kullanılır.
+   Drive bağlantısı (aynı panelde): belge onayının Apps Script köprüsü, localStorage 'docx_drive' (aşağıda driveKur). */
 (function () {
   'use strict';
 
@@ -135,7 +136,95 @@
     ciz();
   }
 
+  /* ─── Drive bağlantısı (makine sayfası > Onayla → Drive; kabuk/onay.js) ───
+     localStorage 'docx_drive' = { url, sifre, kayit }: Apps Script köprüsünün adresi ve DOCX şifresi (Kod.gs > docxKurulum).
+     Yalnız bu tarayıcıda durur; veri deposuna girmez (docx-veri .gitignore: şifre depoya girmez). */
+
+  const OC = () => window.DocxOnayCekirdek || null;
+  const driveOku = () => {
+    const c = OC();
+    try { return c ? c.ayarCoz(localStorage.getItem(c.AYAR_ANAHTARI)) : { tamam: false }; } catch (e) { return { tamam: false }; }
+  };
+
+  let driveDeneniyor = false;
+  function driveCiz(ileti, sinif) {
+    const durum = $('drDurum');
+    durum.className = 'an-durum';
+    const s = driveOku();
+    $('drSil').hidden = !s.url && !s.sifre;
+    $('drTest').disabled = driveDeneniyor || !s.tamam;
+    if (ileti) {
+      durum.textContent = ileti;
+      if (sinif) durum.classList.add(sinif);
+      return;
+    }
+    if (!s.tamam) {
+      durum.textContent = 'Drive bağlantısı yok: belgeler onaylanamaz. Köprü adresini ve DOCX şifresini girin.';
+      return;
+    }
+    durum.textContent = `Drive bağlantısı kayıtlı${s.kayit ? ` (${tarih(s.kayit)})` : ''}. Denemek için Test.`;
+  }
+
+  async function driveTest() {
+    const s = driveOku();
+    if (!s.tamam || !window.DocxOnay || driveDeneniyor) return;
+    driveDeneniyor = true;
+    driveCiz('Köprü deneniyor…');
+    try {
+      const r = await window.DocxOnay.kopru(s, { islem: 'test' });
+      // KaliteX şifresi de test'e yanıt verir ama belgeYukle'yi açmaz; eski köprüde DOCX şifresi hiç yok
+      if (!r.docx) throw new Error('köprü bu şifreyi DOCX şifresi olarak tanımadı (KaliteX şifresi mi girildi?)');
+      driveCiz(`Bağlantı tamam: ${r.hesap || 'hesap'} · klasör "${r.klasor || OC().KOK_KLASOR}" · köprü sürümü ${r.surum || '?'}.`, 'tamam');
+    } catch (e) {
+      driveCiz(`Köprü denenemedi: ${e.message || e}`, 'hata');
+    } finally {
+      driveDeneniyor = false;
+      $('drTest').disabled = !driveOku().tamam;
+    }
+  }
+
+  function driveKaydet() {
+    const c = OC();
+    if (!c) return;
+    const eski = driveOku();
+    const urlGirdi = $('drUrl').value.trim();
+    const sifreGirdi = $('drSifre').value.trim();
+    // Boş bırakılan alan kayıtlı değeri korur (yalnız adres ya da yalnız şifre değiştirilebilir)
+    const url = urlGirdi ? c.urlNormal(urlGirdi) : eski.url || '';
+    const sifre = sifreGirdi ? c.sifreNormal(sifreGirdi) : eski.sifre || '';
+    if (urlGirdi && !url) { driveCiz('Adres köprünün web uygulaması adresi olmalı: https://script.google.com/macros/s/…/exec', 'hata'); return; }
+    if (sifreGirdi && !sifre) { driveCiz('Şifre boşluksuz en az 16 karakter olmalı (docxKurulum\'un günlüğe yazdığı DOCX şifresi).', 'hata'); return; }
+    if (!url || !sifre) { driveCiz('Köprü adresi ve DOCX şifresi birlikte gerekli.', 'hata'); return; }
+    localStorage.setItem(c.AYAR_ANAHTARI, JSON.stringify({ url, sifre, kayit: Date.now() }));
+    $('drUrl').value = url;
+    $('drSifre').value = '';
+    driveCiz();
+    driveTest();
+  }
+
+  function driveSil() {
+    const c = OC();
+    if (!c || !window.confirm('Drive bağlantısı bu tarayıcıdan silinsin mi? Belgeler onaylanamaz (Drive\'daki PDF\'ler ve onay kayıtları kalır).')) return;
+    localStorage.removeItem(c.AYAR_ANAHTARI);
+    $('drUrl').value = '';
+    $('drSifre').value = '';
+    driveCiz();
+  }
+
+  function driveKur() {
+    if (!$('drDurum') || !OC()) return;
+    $('drKaydet').addEventListener('click', driveKaydet);
+    $('drTest').addEventListener('click', driveTest);
+    $('drSil').addEventListener('click', driveSil);
+    for (const id of ['drUrl', 'drSifre']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') driveKaydet(); });
+    try {
+      $('drUrl').value = driveOku().url || '';
+      driveCiz();
+    } catch (e) { driveCiz('Tarayıcı depolaması kapalı: Drive bağlantısı kullanılamaz.', 'hata'); }
+  }
+
   function kur() {
+    driveKur();
     if (!$('anDurum')) return;
     $('anKaydet').addEventListener('click', kaydet);
     $('anGiris').addEventListener('keydown', (e) => { if (e.key === 'Enter') kaydet(); });

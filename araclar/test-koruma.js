@@ -11,6 +11,9 @@
    - Bilgisayardaki klasörler yalnız okunur: yazma izni istenince okuma izni istenir (uygulama klasörü açar), dosya yazma,
      oluşturma, silme ve taşıma reddedilir. Kaydetme penceresi kapalıdır: uygulamalar indirmeye düşer.
    - Service worker kapalıdır (önbellek canlı yenilemeyi bozmasın).
+   - Google Drive köprüsü (Apps Script: script.google.com, script.googleusercontent.com; makine sayfası > Onayla → Drive)
+     test sunucusunun sahte köprüsüne yönlenir (/__test/drive: PDF'i okur, atar, sahte dosya kimliği döner). Drive
+     bağlantısı (docx_drive) sahtedir: girilen gerçek şifre sahtesiyle değişir. Google'a hiçbir istek gitmez.
    Canlı yenileme: dosya değişince yalnız o dosyayı yüklemiş çerçeve yenilenir (stil dosyası yerinde değişir); kabuk ve
    öbür uygulamalar yerinde kalır.
    Test oturumu: sunucu her başlatılışta bu adresin tarayıcı verisi (IndexedDB, localStorage) silinir, uygulamalar veriyi
@@ -25,6 +28,9 @@
   'use strict';
 
   const SAHTE_ANAHTAR = 'docx-test-modu';
+  // Drive bağlantısı (kabuk/onay-cekirdek.js > ayarCoz'un kabul ettiği biçimde; istekler yine de sahte köprüye gider)
+  const SAHTE_DRIVE = { url: 'https://script.google.com/macros/s/docx-test-modu-kopru/exec', sifre: 'docx-test-modu-sifre' };
+  const DRIVE_SITELERI = ['script.google.com', 'script.googleusercontent.com'];
   const GERCEK_ANAHTAR = /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g;
   const OKUMA = ['GET', 'HEAD', 'OPTIONS'];
   const KORU = ['documentx', 'softwarex', 'pidx-host', 'pnomatikx-host', 'electricx-yerel'];
@@ -33,6 +39,8 @@
   const okumaMi = (y) => OKUMA.includes(String(y || 'GET').toUpperCase());
   /** GitHub API adresi → test sunucusundaki karşılığı; GitHub değilse null */
   const githubYolu = (u) => (u && u.hostname === 'api.github.com' ? `/__test/github${u.pathname}${u.search}` : null);
+  /** Google Apps Script (Drive köprüsü) adresi → test sunucusunun sahte köprüsü; değilse null */
+  const driveYolu = (u) => (u && DRIVE_SITELERI.includes(u.hostname) ? '/__test/drive' : null);
   const anahtarVar = (s) => new RegExp(GERCEK_ANAHTAR.source).test(String(s));
   const anahtarTemizle = (s) => String(s).replace(GERCEK_ANAHTAR, SAHTE_ANAHTAR);
   /** Adresin depodaki yolu, karşılaştırma için küçük harfle: /apps/x/ → apps/x/index.html */
@@ -44,7 +52,15 @@
     return y.toLowerCase();
   }
 
-  const ortak = { SAHTE_ANAHTAR, KORU, okumaMi, githubYolu, anahtarVar, anahtarTemizle, depoYolu };
+  /** docx_drive'a yazılan ayar: adres kalır (istek yine sahte köprüye), şifre sahtesiyle değişir */
+  function driveTemizle(s) {
+    let v = null;
+    try { v = JSON.parse(String(s)); } catch (e) { return s; }
+    if (!v || typeof v !== 'object' || !v.sifre || v.sifre === SAHTE_DRIVE.sifre) return s;
+    return JSON.stringify(Object.assign({}, v, { sifre: SAHTE_DRIVE.sifre }));
+  }
+
+  const ortak = { SAHTE_ANAHTAR, SAHTE_DRIVE, KORU, okumaMi, githubYolu, driveYolu, driveTemizle, anahtarVar, anahtarTemizle, depoYolu };
   if (!win) return ortak;
   if (win.__docxTest) return win.__docxTest;
 
@@ -177,6 +193,10 @@
   if (SP && asilSetItem && asilRemoveItem) {
     SP.setItem = function (k, v) {
       let s = String(v);
+      if (k === 'docx_drive' && this === ls && driveTemizle(s) !== s) {
+        s = driveTemizle(s);
+        bildir('Drive şifresi', 'gerçek Drive şifresi test modunda saklanmaz; sahte şifre yazıldı');
+      }
       if (anahtarVar(s)) {
         s = anahtarTemizle(s);
         bildir('anahtar', `gerçek GitHub anahtarı test modunda saklanmaz (${k}); sahte anahtar yazıldı`);
@@ -194,8 +214,11 @@
       asilSetItem.call(ls, 'docx_github', JSON.stringify({ token: SAHTE_ANAHTAR, kullanici: 'test-modu', bitis: Date.now() + 365 * 86400000, kayit: Date.now() }));
     }
   } catch (e) { /* yok */ }
+  try {
+    if (ls && asilSetItem && !ls.getItem('docx_drive')) asilSetItem.call(ls, 'docx_drive', JSON.stringify(Object.assign({ kayit: Date.now() }, SAHTE_DRIVE)));
+  } catch (e) { /* yok */ }
 
-  /* ─── Ağ: GitHub buraya yönlenir; dışarıya yalnız okuma ── */
+  /* ─── Ağ: GitHub buraya yönlenir; Drive köprüsü sahte köprüye; dışarıya yalnız okuma ── */
 
   function adresi(girdi) {
     try {
@@ -226,6 +249,12 @@
         basliklar.delete('authorization');
         return asilFetch.call(win, gh, { method: yontem, headers: basliklar, cache: 'no-store', signal: (ayar && ayar.signal) || (istek ? istek.signal : undefined) });
       }
+      const dr = driveYolu(u);
+      if (dr) {
+        bildir('Drive', `${yontem} köprü isteği test sunucusunun sahte köprüsüne gitti (Google'a gitmez)`);
+        const govde = ayar && ayar.body !== undefined ? Promise.resolve(ayar.body) : istek && !okumaMi(yontem) ? istek.clone().text() : Promise.resolve(undefined);
+        return govde.then((body) => asilFetch.call(win, dr, { method: yontem, body: okumaMi(yontem) ? undefined : body, cache: 'no-store', signal: (ayar && ayar.signal) || (istek ? istek.signal : undefined) }));
+      }
       if (disari(u) && !okumaMi(yontem)) return Promise.resolve(red(yontem, u.href));
       return asilFetch.apply(win, arguments);
     };
@@ -240,6 +269,10 @@
       const y = String(yontem || 'GET').toUpperCase();
       const gh = githubYolu(u);
       this.__docxTestGh = !!gh;
+      if (driveYolu(u)) {
+        bildir('Drive', `${y} köprü isteği test sunucusunun sahte köprüsüne gitti (Google'a gitmez)`);
+        return asilAc.call(this, y, driveYolu(u), ...kalan);
+      }
       if ((gh || disari(u)) && !okumaMi(y)) {
         bildir('yazma engellendi', `${y} ${kisaAdres(u.href)}`);
         return asilAc.call(this, 'GET', '/__test/engel', ...kalan);

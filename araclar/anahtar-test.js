@@ -8,6 +8,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const KOD = fs.readFileSync(path.join(__dirname, '..', 'kabuk', 'anahtar.js'), 'utf8');
+const ONAY = require(path.join(__dirname, '..', 'kabuk', 'onay-cekirdek.js'));
 const GUN = 86400000;
 
 function oge() {
@@ -33,16 +34,19 @@ function oge() {
   };
 }
 
-/** Sayfayı kurar ve anahtar.js'i çalıştırır. github: yol → { status, body, headers } ya da 'ag' (bağlantı yok) */
-function sayfa({ github = {}, kayitli = null, onay = true } = {}) {
+/** Sayfayı kurar ve anahtar.js'i çalıştırır. github: yol → { status, body, headers } ya da 'ag' (bağlantı yok)
+    drive: Drive bağlantısı bölümü de kurulur; kopru(ayar, govde) sahte köprü (kabuk/onay.js > kopru yerine) */
+function sayfa({ github = {}, kayitli = null, onay = true, drive = null, driveKayitli = null } = {}) {
   const o = { anDurum: oge(), anSil: oge(), anKaydet: oge(), anGiris: oge(), anNot: oge(), anBitis: oge() };
+  if (drive) Object.assign(o, { drUrl: oge(), drSifre: oge(), drKaydet: oge(), drTest: oge(), drSil: oge(), drDurum: oge() });
   const depo = new Map(kayitli ? [['docx_github', JSON.stringify(kayitli)]] : []);
+  if (driveKayitli) depo.set('docx_drive', JSON.stringify(driveKayitli));
   const istekler = [];
   const hatalar = [];
   const ortam = {
     document: { getElementById: (id) => o[id] || null },
     localStorage: { getItem: (k) => (depo.has(k) ? depo.get(k) : null), setItem: (k, v) => depo.set(k, String(v)), removeItem: (k) => depo.delete(k) },
-    window: { confirm: () => onay },
+    window: drive ? { confirm: () => onay, DocxOnayCekirdek: ONAY, DocxOnay: { kopru: drive } } : { confirm: () => onay },
     AbortController, setTimeout, clearTimeout, Date, JSON, Math, Error, String, Number,
     fetch: async (url, init) => {
       istekler.push({ url, init });
@@ -211,6 +215,61 @@ test('Sil: onaylanınca anahtar silinir, vazgeçilirse kalır', async () => {
   assert.match(sil.o.anDurum.textContent, /^Anahtar yok: uygulamalar veri deposuna bağlanamaz/);
   assert.equal(sil.o.anSil.hidden, true);
   assert.equal(sil.o.anBitis.value, '');
+});
+
+const DRIVE_URL = 'https://script.google.com/macros/s/AKfycbx_ornek0123456789/exec';
+const DRIVE_SIFRE = '0123456789abcdef'.repeat(4);
+const bekleBos = async (k) => { for (let i = 0; i < 20 && k.disabled; i += 1) await new Promise((r) => setTimeout(r, 5)); };
+
+test('Drive bağlantısı: yoksa söyler, Test kapalı; GitHub bölümü olmadan da çalışır', async () => {
+  const s = sayfa({ drive: async () => { throw new Error('çağrılmamalı'); } });
+  assert.match(s.o.drDurum.textContent, /^Drive bağlantısı yok/);
+  assert.equal(s.o.drTest.disabled, true);
+  assert.equal(s.o.drSil.hidden, true);
+  const yalniz = sayfa(); // Drive öğeleri yokken (eski sayfa) hata vermez
+  assert.match(yalniz.o.anDurum.textContent, /^Anahtar yok/);
+});
+
+test('Drive bağlantısı: geçersiz adres / şifre kaydedilmez; geçerliyse kaydedilir ve köprü denenir', async () => {
+  const cagri = [];
+  const s = sayfa({ drive: async (a, govde) => { cagri.push([a, govde]); return { ok: true, docx: true, hesap: 'ornek', klasor: 'Machine Documents', surum: 2 }; } });
+  s.o.drUrl.value = 'https://ornek.com/x';
+  s.o.drSifre.value = DRIVE_SIFRE;
+  s.o.drKaydet.tetikle('click');
+  assert.equal(s.depo.has('docx_drive'), false);
+  assert.match(s.o.drDurum.textContent, /script\.google\.com/);
+  assert.ok(s.o.drDurum.classList.contains('hata'));
+  s.o.drUrl.value = `${DRIVE_URL.replace('/exec', '/dev')}?x=1`;
+  s.o.drSifre.value = 'kisa';
+  s.o.drKaydet.tetikle('click');
+  assert.equal(s.depo.has('docx_drive'), false);
+  s.o.drSifre.value = ` ${DRIVE_SIFRE} `;
+  s.o.drKaydet.tetikle('click');
+  await bekleBos(s.o.drTest);
+  const k = JSON.parse(s.depo.get('docx_drive'));
+  assert.deepEqual([k.url, k.sifre], [DRIVE_URL, DRIVE_SIFRE], 'adres /exec\'e döner, şifre kırpılır');
+  assert.equal(s.o.drSifre.value, '', 'şifre kutusu boşalır');
+  assert.equal(JSON.stringify(cagri.map((c) => c[1])), '[{"islem":"test"}]');
+  assert.match(s.o.drDurum.textContent, /^Bağlantı tamam: ornek · klasör "Machine Documents" · köprü sürümü 2/);
+  assert.equal(s.depo.has('docx_github'), false, 'GitHub anahtarına dokunulmaz');
+});
+
+test('Drive bağlantısı: KaliteX şifresi (docx yok) ve köprü hatası anlaşılır yazılır; boş şifre kayıtlıyı korur', async () => {
+  const s = sayfa({ driveKayitli: { url: DRIVE_URL, sifre: DRIVE_SIFRE, kayit: 1 }, drive: async () => ({ ok: true, hesap: 'ornek', surum: 1 }) });
+  assert.match(s.o.drDurum.textContent, /^Drive bağlantısı kayıtlı/);
+  assert.equal(s.o.drUrl.value, DRIVE_URL);
+  s.o.drTest.tetikle('click');
+  await bekleBos(s.o.drTest);
+  assert.match(s.o.drDurum.textContent, /KaliteX şifresi mi/);
+  const h = sayfa({ driveKayitli: { url: DRIVE_URL, sifre: DRIVE_SIFRE }, drive: async () => { throw new Error('Köprü şifreyi kabul etmedi'); } });
+  h.o.drUrl.value = DRIVE_URL.replace('ornek', 'yeni_');
+  h.o.drKaydet.tetikle('click');
+  await bekleBos(h.o.drTest);
+  assert.equal(JSON.parse(h.depo.get('docx_drive')).sifre, DRIVE_SIFRE, 'boş şifre kutusu kayıtlı şifreyi korur');
+  assert.match(h.o.drDurum.textContent, /^Köprü denenemedi: Köprü şifreyi kabul etmedi/);
+  assert.ok(h.o.drDurum.classList.contains('hata'));
+  h.o.drSil.tetikle('click');
+  assert.equal(h.depo.has('docx_drive'), false);
 });
 
 (async () => {
