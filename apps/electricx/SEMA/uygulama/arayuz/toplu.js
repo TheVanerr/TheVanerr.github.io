@@ -1,7 +1,7 @@
 // Toplu işlem: birkaç PDF birlikte taranır, kütüphanedeki karşılıklarla çevrilir ve hepsi tek zip olarak
 // kaydedilir (isteğe bağlı her dil ayrı dosya). Kapak adı dosya başına, dil ve tarih üst şeritten gelir.
-// Kütüphanede olmayan terimler Önizlemede açılan PDF'in Eksik listesinden yazılır. Bırakılan PDF'ler arşive de
-// saklanır (Arşive ekle açıksa), üretilenler arşive eklenir.
+// Kütüphanede olmayan terimler Önizlemede açılan PDF'in Eksik listesinden yazılır. Bırakılan PDF'ler projelerine de
+// saklanır (Projeye kaydet açıksa), üretilenler projelerine yazılır.
 (function () {
   "use strict";
   const { $, el, hal, olay, depo } = U;
@@ -42,7 +42,7 @@
       try {
         o.bayt = new Uint8Array(await o.dosya.arrayBuffer());
         o.kaynak = await Motor.kaynakAc(o.bayt.slice());
-        U.arsiv.kaynakSakla(o.dosya, o.bayt, o.ad); // Arşive ekle açıksa: sonra Arşiv sekmesinden yeniden çevrilir
+        U.projeler.kaynakKoy(o.dosya, o.bayt, { ad: o.ad }); // Projeye kaydet açıksa: sonra Projeler sekmesinden açılır
         await Ceviri.hazirla(o.kaynak);
         o.durum = "hazir";
       } catch (e) {
@@ -99,9 +99,7 @@
         dosyalar.push(...c.dosyalar);
         o.durum = "uretildi";
         o.cikti = c;
-        if (U.arsiv && U.arsiv.etkin() && $("arsiveEkle").checked) {
-          await U.arsiv.ekle({ kaynakDosya: o.dosya, kaynakBayt: o.bayt, ad: o.ad, cikti: c }).catch((e) => console.warn("Arşiv", e));
-        }
+        await U.projeler.ciktiKoy({ kaynakDosya: o.dosya, kaynakBayt: o.bayt, ad: o.ad, cikti: c }).catch((e) => console.warn("Proje", e));
         yaz();
         await new Promise((r) => setTimeout(r));
       }

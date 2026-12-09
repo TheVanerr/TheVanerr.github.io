@@ -38,7 +38,7 @@ Henüz gönderilmemiş program değişikliklerini gerçek veriyle denemek için:
 |---|---|---|
 | **Malzeme Listesi** | Elektrik kutusu paftaları, depo listesi, IO, pano iç dizilimi, kurallar, pano modelleri, kaynak dosyalar | `KUTU/projeler/`, `KUTU/kaynaklar/` |
 | **Pano Etiketi** | Etiket tasarımı, ölçü, standart denetimi, gerçekçi görünüm, PDF ve SVG çıktısı | `ETIKET/projeler/` |
-| **Şema Çeviri** | EPLAN şema PDF'ine kapak, Safety Regulations, Cable Color Coding ekler, etiketleri çevirir; terimler, toplu işlem, arşiv | `SEMA/` |
+| **Şema Çeviri** | EPLAN şema PDF'ine kapak, Safety Regulations, Cable Color Coding ekler, etiketleri çevirir; terimler, toplu işlem, makine projeleri | `SEMA/` |
 
 ### Malzeme listesi hazırlama
 
@@ -63,7 +63,7 @@ Pafta yenilenince önceki hâli proje dosyalarında `surumler/` altında kalır.
 
 ### Şema çeviri
 
-Şema etiketleri programla gelen **kütüphaneden** çevrilir (geçmiş şemalardan çıkarılan TR → EN, DE karşılıklar); dış bir çeviri hizmeti ya da API anahtarı gerekmez. Kütüphanede karşılığı olmayan terimler önizlemenin sağındaki **Eksik** listesine düşer; tıklayıp karşılığını yazdığınız terim kütüphaneye (veritabanına) eklenir ve sonraki bütün şemalarda kullanılır. Bırakılan her PDF ayarlarıyla arşivde saklanır; **Arşiv** sekmesinden güncel kütüphaneyle tek adımda yeniden çevrilir. Ayrıntılar: [SEMA/README.md](SEMA/README.md).
+Şema etiketleri programla gelen **kütüphaneden** çevrilir (geçmiş şemalardan çıkarılan TR → EN, DE karşılıklar); dış bir çeviri hizmeti ya da API anahtarı gerekmez. Kütüphanede karşılığı olmayan terimler önizlemenin sağındaki **Eksik** listesine düşer; tıklayıp karşılığını yazdığınız terim kütüphaneye (veritabanına) eklenir ve sonraki bütün şemalarda kullanılır. Her makinenin şeması KUTU'daki gibi kendi proje klasöründe (`SEMA/projeler/<seri>-<FİRMA>-<MODEL>/`) kaynağı, ayarı, çıktıları ve önceki sürümleriyle saklanır; **Projeler** sekmesinden yeniden yüklemeden açılır ya da güncel kütüphaneyle tek adımda yeniden çevrilir. Ayrıntılar: [SEMA/README.md](SEMA/README.md).
 
 ## Klasörler
 
@@ -76,7 +76,7 @@ Pafta yenilenince önceki hâli proje dosyalarında `surumler/` altında kalır.
 | `ETIKET/` | Pano Etiketi programı |
 | `SEMA/` | Şema Çeviri programı |
 | `veri/` | Bilgisayardaki veri kopyası, depo düzeninde; Claude paftaları buraya yazar. Bu depoya girmez (`.gitignore`), güncel veri `docx-veri/electricx/`'tedir |
-| `ES/` | Geçmiş müşteri şemaları (PDF). Bu depoya girmez; `docx-veri/electricx/ES/` altında durur, cihazlara kendiliğinden inmez |
+| `ES/` | Seri numarasız şablon şemalar (PDF). Bu depoya girmez; `docx-veri/electricx/ES/` altında durur, cihazlara kendiliğinden inmez. Makinelerin şemaları `SEMA/projeler/`'de |
 
 ## Kayıt nasıl çalışır
 
@@ -85,12 +85,12 @@ Pafta yenilenince önceki hâli proje dosyalarında `surumler/` altında kalır.
 - Sayfa kapanırken gönderim yarım kalırsa kayıt cihazda bekler, sonraki açılışta gider. Hemen başka bilgisayara geçecekseniz önce eşitleyin.
 - İki cihazda aynı dosya değişirse yeni olan asıl dosya olur, eskisi yanında `.catisma-<tarih>` adıyla saklanır. Silme ile düzenleme karşılaşırsa düzenleme kalır. Çeviri kütüphanesinde aynı parçaya eklenen farklı terimler birleşir.
 - Başka cihazdan gelen değişiklik açık programa yansır; etikette kaydedilmemiş değişiklik varsa kaydederken sorulur.
-- Arşiv PDF'leri her cihaza inmez, ilk açıldıklarında iner; geri kalan her şey eşitlemede gelir.
-- Depoda dosyalar programdaki gibi durur (`KUTU/projeler/...`, `ETIKET/projeler/...`, `SEMA/hafiza/...`). Eski bir sürüm GitHub'daki geçmişten alınabilir. Ana ekrandaki **Yedek indir** de tüm veriyi tek dosyaya alır.
+- Şema projelerinin PDF'leri her cihaza inmez, ilk açıldıklarında iner; geri kalan her şey eşitlemede gelir.
+- Depoda dosyalar programdaki gibi durur (`KUTU/projeler/...`, `ETIKET/projeler/...`, `SEMA/projeler/...`, `SEMA/hafiza/...`). Eski bir sürüm GitHub'daki geçmişten alınabilir. Ana ekrandaki **Yedek indir** de tüm veriyi tek dosyaya alır.
 
 ## Depo sınırları
 
-İstek hızı en çok dakikada 3 yazma isteğidir (GitHub sınırı dakikada 80, saatte 500), ilk aktarmada ikili dosyalar turlara bölünür. Sınıra takılan kayıt cihazda bekler, sonra kendiliğinden gönderilir. Tek dosya sınırı 100 MB, aktarma 50 MB, arşiv dosya başına 20 MB. GitHub depo boyutu için 1 GB'ı önerir; Arşiv sekmesindeki ölçer bunu gösterir.
+İstek hızı en çok dakikada 3 yazma isteğidir (GitHub sınırı dakikada 80, saatte 500), ilk aktarmada ikili dosyalar turlara bölünür. Sınıra takılan kayıt cihazda bekler, sonra kendiliğinden gönderilir. Tek dosya sınırı 100 MB, aktarma 50 MB, şema projesinde dosya başına 20 MB. GitHub depo boyutu için 1 GB'ı önerir.
 
 ## Sınırlar
 

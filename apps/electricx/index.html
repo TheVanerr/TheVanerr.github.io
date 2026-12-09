@@ -219,7 +219,7 @@
           const rows = await db.list();
           const projeler = new Set(rows.filter((r) => r.path.startsWith('KUTU/projeler/')).map((r) => r.path.split('/')[2]).filter(Boolean)).size;
           const etiket = rows.filter((r) => /^ETIKET\/projeler\/[^/]+\.panoetiket\.json$/.test(r.path)).length;
-          const arsiv = rows.filter((r) => /^SEMA\/arsiv\/[^/]+\.json$/.test(r.path)).length;
+          const sema = new Set(rows.filter((r) => r.path.startsWith('SEMA/projeler/')).map((r) => r.path.split('/')[2]).filter(Boolean)).size;
           let terim = 0;
           for (const r of rows) {
             if (!/^SEMA\/hafiza\/q[0-9a-f]{2}\.json$/.test(r.path)) continue;
@@ -230,7 +230,7 @@
           $('empty').hidden = ExAktar.hasProgramData(rows);
           $('kutuInfo').textContent = `${projeler} proje`;
           $('etiketInfo').textContent = `${etiket} proje`;
-          $('semaInfo').textContent = `${terim} terim · ${arsiv} arşiv kaydı`;
+          $('semaInfo').textContent = `${terim} terim · ${sema} proje`;
           const s = db.status();
           const where = github ? `GitHub deposu: ${settings.repo}/${settings.klasor}` : 'Veri bağlantısı yok: kayıtlar yalnız bu tarayıcıda';
           const state = s.error ? ` · ${s.error}` : s.pending ? ` · ${s.pending} dosya gönderilecek` : '';

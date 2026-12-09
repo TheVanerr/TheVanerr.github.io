@@ -1,6 +1,6 @@
 // Yetenekler ELECTRICX içinde. Uygulama dosyadan açılır, window.claude yoktur; aynı arayüz burada kurulur:
-//   db: hafıza, ayarlar ve arşiv kayıtları ELECTRICX veritabanında JSON dosyası olarak (SEMA/<koleksiyon>/<kimlik>.json)
-//   assets: arşiv PDF'leri veritabanında (SEMA/dosyalar/)
+//   db: hafıza ve ayarlar ELECTRICX veritabanında JSON dosyası olarak (SEMA/<koleksiyon>/<kimlik>.json)
+//   projeler: şema projelerinin klasörleri (SEMA/projeler/<klasör>/, biçimi proje-kayit.js'te)
 //   user: GitHub hesabı (çeviri geçmişinde kimin değiştirdiği)
 // claude.ai'de açılırsa window.claude zaten vardır, bu dosya devreye girmez.
 (function () {
@@ -132,42 +132,46 @@
     if (benim.length) yay(benim);
   });
 
-  // ---------------------------------------------------------------- dosya deposu (arşiv)
-  const DOSYA = `${KOK}dosyalar/`;
-  const UZANTI = { "application/pdf": "pdf" };
-  const AZAMI_DEPO = 1024 * 1024 * 1024; // GitHub'ın önerdiği depo boyutu
+  // ---------------------------------------------------------------- şema projeleri (proje-kayit.js)
+  // SEMA/projeler/ altında klasörler ve dosyalar, yollar oradan göreli. PDF'ler başka cihaza açıldığında iner (ex-boot.js > lazy).
+  const PROJE = `${KOK}projeler/`;
+  const tamYol = (y) => {
+    if (typeof y !== "string" || y.split("/").some((p) => p === ".." || p === ".")) throw new Error(`geçersiz yol: ${y}`);
+    return PROJE + y;
+  };
 
-  async function dosyaBul(id) {
-    const d = await hazir();
-    return { d, kayit: (await d.list(DOSYA)).find((r) => r.path.slice(DOSYA.length).split(".")[0] === id) || null };
-  }
-
-  const assets = {
-    async upload(blob, op) {
+  const projeler = {
+    async list(onek) {
       const d = await hazir();
-      const tur = (op && op.type) || blob.type || "application/octet-stream";
-      const id = rastgele(32);
-      const bayt = new Uint8Array(await blob.arrayBuffer());
-      await d.write(`${DOSYA}${id}.${UZANTI[tur] || "bin"}`, bayt);
-      return { id, url: `/_blob/${id}`, sizeBytes: bayt.length, contentType: tur };
+      return (await d.list(tamYol(onek || ""))).filter((r) => r.kind === "file")
+        .map((r) => ({ path: r.path.slice(PROJE.length), size: r.size || 0 }));
     },
-    async list() {
-      const rows = (await (await hazir()).list(DOSYA)).filter((r) => r.kind === "file");
-      const bytes = rows.reduce((n, r) => n + (r.size || 0), 0);
-      return {
-        assets: rows.map((r) => ({ id: r.path.slice(DOSYA.length).split(".")[0], url: `/_blob/${r.path.slice(DOSYA.length)}`, sizeBytes: r.size || 0 })),
-        usage: { files: rows.length, bytes, maxFiles: 5000, maxBytes: AZAMI_DEPO },
-      };
+    async read(yol) {
+      const r = await (await hazir()).read(tamYol(yol));
+      return r && r.kind === "file" ? r.bytes : null;
     },
-    async delete(id) {
-      const { d, kayit } = await dosyaBul(id);
-      return { deleted: kayit ? (await d.remove(kayit.path)) > 0 : false };
+    async readJson(yol) {
+      return (await hazir()).readJson(tamYol(yol));
     },
-    /** Dosyanın baytları; bu cihaza inmemişse depodan indirilir. */
-    async oku(id) {
-      const { d, kayit } = await dosyaBul(id);
-      if (!kayit) throw new Error("dosya arşivde bulunamadı");
-      return (await d.read(kayit.path)).bytes;
+    async write(yol, bayt) {
+      const p = tamYol(yol);
+      await (await hazir()).write(p, bayt);
+      yay([p]);
+    },
+    async writeJson(yol, v) {
+      const p = tamYol(yol);
+      await (await hazir()).writeJson(p, kopya(v));
+      yay([p]);
+    },
+    async remove(yol) {
+      const p = tamYol(yol);
+      const n = await (await hazir()).remove(p);
+      yay([p]);
+      return n;
+    },
+    /** Projelerde değişiklik olunca (bu cihazda ya da eşitlemeyle) f çağrılır; ilk çağrı hemen. Dönüş: bırakma işlevi */
+    izle(f) {
+      return dinle({ al: async () => null, f: () => f(), ilgili: (p) => p.startsWith(PROJE) || p === KOK });
     },
   };
 
@@ -210,6 +214,6 @@
   };
 
   // ---------------------------------------------------------------- bulut.js'in beklediği arayüz
-  const yetenekler = { db, assets, user };
+  const yetenekler = { db, projeler, user };
   window.claude = { use: async (ad) => yetenekler[ad] || null };
 })();

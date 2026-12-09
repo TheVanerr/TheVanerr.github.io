@@ -1,4 +1,4 @@
-/* Şema çevir koy (SEMA/araclar/cevir.mjs): uygulamanın koduyla Node'da çeviri, eksik terim denetimi, arşive yazma.
+/* Şema çevir koy (SEMA/araclar/cevir.mjs): uygulamanın koduyla Node'da çeviri, eksik terim denetimi, proje klasörüne yazma.
    Genel örnek PDF (pdf-lib ile burada üretilir) ve geçici veri klasörüyle çalışır; docx-veri'ye dokunmaz.
    Çalıştırma (apps/electricx): node --test test/sema-cevir.test.mjs */
 
@@ -76,8 +76,8 @@ const TARIH = '2026-01-02';
 
 test('argümanlar: varsayılan EN, DE ayrı PDF; seçenekler; bilinmeyen seçenek hata', () => {
   assert.deepEqual(argumanlar(['a.pdf']), { dil: ['EN', 'DE'], tek: false, koy: false, yineDe: false, json: false, pdf: 'a.pdf' });
-  const a = argumanlar(['--dil', 'en', '--tek', 'a.pdf', '--koy', '--yine-de', '--ad', 'makine1', '--tarih', TARIH, '--tasarim', 'b,a,c']);
-  assert.deepEqual([a.dil, a.tek, a.koy, a.yineDe, a.ad, a.tarih, a.tasarim], [['EN'], true, true, true, 'makine1', TARIH, ['B', 'A', 'C']]);
+  const a = argumanlar(['--dil', 'en', '--tek', 'a.pdf', '--koy', '--yine-de', '--ad', 'makine1', '--tarih', TARIH, '--tasarim', 'b,a,c', '--proje', 'p1']);
+  assert.deepEqual([a.dil, a.tek, a.koy, a.yineDe, a.ad, a.tarih, a.tasarim, a.proje], [['EN'], true, true, true, 'makine1', TARIH, ['B', 'A', 'C'], 'p1']);
   assert.throws(() => argumanlar(['--bilinmeyen']), /bilinmeyen seçenek/);
   assert.throws(() => argumanlar(['a.pdf', 'b.pdf']), /fazla argüman/);
   assert.throws(() => argumanlar(['a.pdf', '--tarih']), /değer yok/);
@@ -102,21 +102,23 @@ test('deneme (--koy yok): çevirir, eksik terimi listeler, veri klasörüne hiç
     const d = await PDFDocument.load(fs.readFileSync(path.join(cikis, c.ad)));
     assert.equal(d.getPageCount(), 5);
   }
-  assert.equal(o.arsiv.yazildi, false);
+  assert.equal(o.proje.yazildi, false);
   assert.deepEqual(dosyalar(veri), once);
 });
 
-test('--koy, eksik terim varken: çıkış kodu 2, arşive yazılmaz', async () => {
+test('--koy, eksik terim varken: çıkış kodu 2, projeye yazılmaz', async () => {
   const veri = veriKlasoru('eksik');
   const once = dosyalar(veri);
   const r = await calistir(veri, PDF, '--tarih', TARIH, '--koy');
   assert.equal(r.kod, 2, r.hata);
-  assert.equal(r.ozet.arsiv.yazildi, false);
-  assert.match(r.ozet.arsiv.neden, /1 terim kütüphanede yok/);
+  assert.equal(r.ozet.proje.yazildi, false);
+  assert.match(r.ozet.proje.neden, /1 terim kütüphanede yok/);
   assert.deepEqual(dosyalar(veri), once);
 });
 
-test('--koy: eksik terim kullanıcı hafızasına eklenince arşive uygulamanın biçiminde yazar; aynı kaynak bir kez saklanır', async () => {
+const PROJE = 'electricx/SEMA/projeler/ornek-a';
+
+test('--koy: eksik terim kullanıcı hafızasına eklenince projeye uygulamanın biçiminde yazar; yenisinde öncekiler sürümlere', async () => {
   const veri = veriKlasoru('koy');
   // Uygulamanın Eksik listesinden yazılmış gibi (SEMA/hafiza parçası)
   fs.writeFileSync(path.join(veri, 'electricx', 'SEMA', 'hafiza', 'q00.json'), `${JSON.stringify({
@@ -128,66 +130,62 @@ test('--koy: eksik terim kullanıcı hafızasına eklenince arşive uygulamanın
   const o = r.ozet;
   assert.deepEqual(o.eksikler, []);
   assert.equal(o.kutuphane.eklenen, 1);
-  assert.equal(o.arsiv.yazildi, true);
+  assert.equal(o.proje.yazildi, true);
+  assert.equal(o.proje.klasor, 'ornek-a');
 
   const sonra = dosyalar(veri);
   const yeni = yeniler(once, sonra);
   for (const y of Object.keys(once)) assert.equal(sonra[y], once[y], `${y} değişmemeli`);
-  assert.equal(yeni.length, 5, yeni.join(', '));
-  assert.ok(yeni.every((y) => /^electricx\/SEMA\/(arsiv\/[a-z0-9]+\.json|kaynaklar\/[0-9a-f]{64}\.json|dosyalar\/[a-z0-9]+\.pdf)$/.test(y)), yeni.join(', '));
-  assert.deepEqual(o.arsiv.yazilan.slice().sort(), yeni.map((y) => y.replace(/^electricx\//, '')));
+  assert.deepEqual(yeni, [`${PROJE}/kaynak/ornek-a.pdf`, `${PROJE}/ornek-a ELECTRICAL SCHEMATIC (DE).pdf`, `${PROJE}/ornek-a ELECTRICAL SCHEMATIC (EN).pdf`, `${PROJE}/proje.json`]);
+  assert.deepEqual(o.proje.yazilan.slice().sort(), yeni.map((y) => y.replace(/^electricx\//, '')));
 
-  // Arşiv kaydı: Arşiv sekmesinin okuduğu alanlar
-  const k = json(veri, o.arsiv.kayit.yol);
-  assert.equal(k.kaynakAdi, 'ornek-a.pdf');
-  assert.equal(k.kaynakSha, o.kaynak.sha256);
-  assert.equal(k.ad, 'ornek-a');
-  assert.equal(k.tarih, TARIH);
-  assert.deepEqual(k.diller, ['EN', 'DE']);
-  assert.equal(k.ayri, true);
+  // Proje kaydı: Projeler sekmesinin okuduğu alanlar
+  const k = json(veri, o.proje.kayit.yol);
+  assert.deepEqual([k.seri, k.firma, k.model], ['', '', '']);
+  assert.deepEqual(k.kaynak.ad, 'ornek-a.pdf');
+  assert.equal(k.kaynak.sha, o.kaynak.sha256);
+  assert.deepEqual(k.ayar, { ad: 'ornek-a', tarih: TARIH, diller: ['EN', 'DE'], tasarim: k.ayar.tasarim, ayri: true });
+  assert.deepEqual(Object.keys(k.ayar.tasarim).sort(), ['guvenlik', 'kablo', 'kapak']);
   assert.equal(k.sayfa, 10);
   assert.equal(k.kim, 'claude');
-  assert.deepEqual(Object.keys(k.tasarim).sort(), ['guvenlik', 'kablo', 'kapak']);
-  assert.match(k.olusturma, /^\d{4}-\d{2}-\d{2}T/);
+  assert.match(k.uretim, /^\d{4}-\d{2}-\d{2}T/);
   assert.deepEqual(k.ciktilar.map((c) => c.ad), ['ornek-a ELECTRICAL SCHEMATIC (EN).pdf', 'ornek-a ELECTRICAL SCHEMATIC (DE).pdf']);
   for (const c of k.ciktilar) {
-    const b = fs.readFileSync(path.join(veri, 'electricx', 'SEMA', 'dosyalar', `${c.id}.pdf`));
+    const b = fs.readFileSync(path.join(veri, PROJE, c.ad));
     assert.equal(b.length, c.boyut);
+    assert.equal(crypto.createHash('sha256').update(b).digest('hex'), c.sha);
     assert.equal((await PDFDocument.load(b)).getPageCount(), 5);
   }
-  // Kaynak PDF baytı baytına ve son çeviri ayarı (Yeniden çevir bunu kullanır)
-  const kaynakPdf = fs.readFileSync(path.join(veri, 'electricx', 'SEMA', 'dosyalar', `${k.kaynakId}.pdf`));
-  assert.ok(kaynakPdf.equals(fs.readFileSync(PDF)));
-  const kaynakYolu = `SEMA/kaynaklar/${k.kaynakSha}.json`;
-  const ky = json(veri, kaynakYolu);
-  assert.equal(ky.id, k.kaynakId);
-  assert.equal(ky.ad, 'ornek-a.pdf');
-  assert.equal(ky.boyut, kaynakPdf.length);
-  assert.deepEqual(ky.ayar, { ad: 'ornek-a', tarih: TARIH, diller: ['EN', 'DE'], tasarim: k.tasarim, ayri: true });
+  // Kaynak PDF baytı baytına (Aç ve Yeniden çevir bunu kullanır)
+  assert.ok(fs.readFileSync(path.join(veri, PROJE, 'kaynak', 'ornek-a.pdf')).equals(fs.readFileSync(PDF)));
 
-  // İkinci kez: yeni arşiv kaydı ve iki çıktı; kaynak PDF yeniden yüklenmez, ayarı aynı olduğundan kaynak kaydı yazılmaz
-  const r2 = await calistir(veri, PDF, '--tarih', TARIH, '--koy');
-  assert.equal(r2.kod, 0, r2.hata);
+  // Başka tarihle: yeni çıktılar yerine, öncekiler surumler/<damga>/'ya; kaynak yeniden yazılmaz
+  await new Promise((t) => setTimeout(t, 1100));
+  const r3 = await calistir(veri, PDF, '--tarih', '2026-01-03', '--koy');
+  assert.equal(r3.kod, 0, r3.hata);
   const son = dosyalar(veri);
-  const yeni2 = yeniler(sonra, son);
-  assert.equal(yeni2.filter((y) => y.includes('/arsiv/')).length, 1, yeni2.join(', '));
-  assert.equal(yeni2.filter((y) => y.includes('/dosyalar/')).length, 2, yeni2.join(', '));
-  assert.equal(yeni2.length, 3, yeni2.join(', '));
-  assert.equal(son[`electricx/${kaynakYolu}`], sonra[`electricx/${kaynakYolu}`]);
-  assert.equal(json(veri, r2.ozet.arsiv.kayit.yol).kaynakId, k.kaynakId);
+  const surum = Object.keys(son).filter((y) => y.includes('/surumler/')).sort();
+  assert.equal(surum.length, 2, surum.join(', '));
+  assert.ok(surum.every((y) => /\/surumler\/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\/ornek-a ELECTRICAL SCHEMATIC \((EN|DE)\)\.pdf$/.test(y)), surum.join(', '));
+  for (const y of surum) assert.equal(son[y], sonra[y.replace(/surumler\/[^/]+\//, '')], 'eski çıktı olduğu gibi taşındı');
+  assert.equal(son[`${PROJE}/kaynak/ornek-a.pdf`], sonra[`${PROJE}/kaynak/ornek-a.pdf`]);
+  assert.equal(json(veri, r3.ozet.proje.kayit.yol).ayar.tarih, '2026-01-03');
+  assert.deepEqual(r3.ozet.proje.silinen.slice().sort(), [`SEMA/projeler/ornek-a/ornek-a ELECTRICAL SCHEMATIC (DE).pdf`, `SEMA/projeler/ornek-a/ornek-a ELECTRICAL SCHEMATIC (EN).pdf`].filter((y) => !r3.ozet.proje.yazilan.includes(y)));
 });
 
-test('--yine-de: eksik terim kaynak dilde kalır, arşive yazılır; --tek: bütün diller tek PDF', async () => {
+test('--yine-de: eksik terim kaynak dilde kalır, projeye yazılır; --tek: bütün diller tek PDF; --proje: verilen klasör', async () => {
   const veri = veriKlasoru('yine-de');
-  const r = await calistir(veri, PDF, '--tarih', TARIH, '--koy', '--yine-de', '--tek', '--ad', 'makine1');
+  const r = await calistir(veri, PDF, '--tarih', TARIH, '--koy', '--yine-de', '--tek', '--ad', 'makine1', '--proje', '1234567-FIRMA-MAKINE 1');
   assert.equal(r.kod, 0, r.hata);
   assert.equal(r.ozet.eksikler.length, 1);
   assert.deepEqual(r.ozet.ciktilar.map((c) => [c.ad, c.sayfa]), [['makine1 ELECTRICAL SCHEMATIC.pdf', 10]]);
-  const k = json(veri, r.ozet.arsiv.kayit.yol);
-  assert.equal(k.ayri, false);
-  assert.equal(k.ad, 'makine1');
+  assert.equal(r.ozet.proje.klasor, '1234567-FIRMA-MAKINE 1');
+  const k = json(veri, r.ozet.proje.kayit.yol);
+  assert.deepEqual([k.seri, k.firma, k.model], ['1234567', 'FIRMA', 'MAKINE 1']);
+  assert.equal(k.ayar.ayri, false);
+  assert.equal(k.ayar.ad, 'makine1');
   assert.equal(k.ciktilar.length, 1);
-  assert.equal(json(veri, `SEMA/kaynaklar/${k.kaynakSha}.json`).ayar.ayri, false);
+  assert.ok(fs.existsSync(path.join(veri, 'electricx', 'SEMA', 'projeler', '1234567-FIRMA-MAKINE 1', 'makine1 ELECTRICAL SCHEMATIC.pdf')));
 });
 
 test('hatalı seçenekler: bilinmeyen dil, bozuk tarih, olmayan PDF çıkış kodu 1', async () => {

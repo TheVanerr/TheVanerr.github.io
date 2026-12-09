@@ -1,8 +1,9 @@
 /* Şema Çeviri, komut satırında («çevir koy»). Uygulamanın kendi kodu (SEMA/uygulama) Node'da çalışır: çeviri yalnız
    kütüphaneden (sozluk.js + docx-veri'deki kullanıcı hafızası SEMA/hafiza), dış çeviri yok. Çıktılar uygulamanın Kaydet'inin
-   ürettiğiyle aynıdır (her dilde kapak, Safety Regulations, Cable Color Coding ve çevrilmiş şema). --koy ile arşive uygulamanın
-   biçiminde yazılır (arsiv-kayit.js, yerel-yetenek.js): docx-veri/electricx/SEMA/ dosyalar/, kaynaklar/, arsiv/. docx-veri
-   gönderilince uygulamanın Arşiv sekmesinde görünür; oradan indirilir ya da güncel kütüphaneyle yeniden çevrilir.
+   ürettiğiyle aynıdır (her dilde kapak, Safety Regulations, Cable Color Coding ve çevrilmiş şema). --koy ile makinenin proje
+   klasörüne uygulamanın biçiminde yazılır (proje-kayit.js, yerel-yetenek.js): docx-veri/electricx/SEMA/projeler/<klasör>/
+   (kaynak/, çıktılar, öncekiler surumler/'de). docx-veri gönderilince uygulamanın Projeler sekmesinde görünür; oradan açılır,
+   indirilir ya da güncel kütüphaneyle yeniden çevrilir.
 
    node apps/electricx/SEMA/araclar/cevir.mjs <pdf> [seçenekler]
      --ad <kapak adı>      varsayılan: dosya adı (uygulamadaki gibi; sondaki ELECTRICAL SCHEMATIC kapakta yazılmaz)
@@ -10,13 +11,14 @@
      --dil EN,DE           diller; varsayılan EN,DE (TR, EN, DE ve uygulamanın Ayarlar'ında etkin ek diller)
      --tek                 bütün diller tek PDF'te (varsayılan: her dil ayrı PDF)
      --tasarim A,A,A       kapak, Safety, Cable tasarımı; varsayılan: veritabanındaki seçim
-     --koy                 arşive yaz; verilmezse yalnız denenir, hiçbir yere yazılmaz
-     --yine-de             eksik terim olsa da arşive yaz (eksikler kaynak dilde kalır)
+     --koy                 projeye yaz; verilmezse yalnız denenir, hiçbir yere yazılmaz
+     --proje <klasör>      proje klasörü; varsayılan: aynı kaynağı taşıyan proje ya da dosya adından (<seri>-<FİRMA>-<MODEL>)
+     --yine-de             eksik terim olsa da projeye yaz (eksikler kaynak dilde kalır)
      --cikis <klasör>      çıktı PDF'lerini bu klasöre de adlarıyla yaz
      --veri <klasör>       docx-veri; varsayılan: DOCX_VERI ya da docx'in yanındaki docx-veri
      --json                özet JSON olarak
-   Çıkış kodu: 0 tamam; 2 eksik terim olduğu için arşive yazılmadı (--koy verilmişken); 1 hata.
-   Araç yalnız SEMA/dosyalar, SEMA/kaynaklar, SEMA/arsiv altına yeni dosya yazar (ve kaynağın ayarını günceller);
+   Çıkış kodu: 0 tamam; 2 eksik terim olduğu için projeye yazılmadı (--koy verilmişken); 1 hata.
+   Araç yalnız SEMA/projeler altına yazar (projenin önceki çıktılarını surumler/'e taşır, en eskileri budar);
    hafızaya, ayarlara, git'e dokunmaz. Test: node --test test/sema-cevir.test.mjs (apps/electricx). */
 
 import fs from 'node:fs';
@@ -27,15 +29,15 @@ import { fileURLToPath } from 'node:url';
 
 const SEMA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DOCX = path.resolve(SEMA, '..', '..', '..');
-const KIM = 'claude'; // arşiv kaydında «kim»: Arşiv sekmesinde kaydı kimin koyduğu
+const KIM = 'claude'; // proje kaydında «kim»: Projeler sekmesinde kimin koyduğu
 
 // Uygulamanın arayüz dışı kodu, SEMA/index.html'deki sırayla (önizleme, arayüz ve depo bağlantısı gerekmez)
 const BETIKLER = ['pdf-lib.min.js', 'fontkit.umd.min.js', 'fontlar.js', 'font-sema.js', 'logo.js', 'icerik.js', 'cizim.js',
-  'tasarimlar.js', 'ayarlar.js', 'sozluk.js', 'hafiza.js', 'ceviri.js', 'birlestir.js', 'arsiv-kayit.js', 'yerel-yetenek.js']
+  'tasarimlar.js', 'ayarlar.js', 'sozluk.js', 'hafiza.js', 'ceviri.js', 'birlestir.js', 'proje-kayit.js', 'yerel-yetenek.js']
   .map((b) => `uygulama/${b}`);
 
 const BILGI = `Kullanım: node apps/electricx/SEMA/araclar/cevir.mjs <pdf> [--ad <kapak adı>] [--tarih YYYY-AA-GG] [--dil EN,DE]
-  [--tek] [--tasarim A,A,A] [--koy] [--yine-de] [--cikis <klasör>] [--veri <docx-veri>] [--json]`;
+  [--tek] [--tasarim A,A,A] [--koy] [--proje <klasör>] [--yine-de] [--cikis <klasör>] [--veri <docx-veri>] [--json]`;
 
 export function argumanlar(argv) {
   const a = { dil: ['EN', 'DE'], tek: false, koy: false, yineDe: false, json: false };
@@ -50,6 +52,7 @@ export function argumanlar(argv) {
     else if (x === '--dil') a.dil = deger().split(/[,\s]+/).filter(Boolean).map((d) => d.toUpperCase());
     else if (x === '--tasarim') a.tasarim = deger().split(/[,/\s]+/).filter(Boolean).map((d) => d.toUpperCase());
     else if (x === '--cikis') a.cikis = deger();
+    else if (x === '--proje') a.proje = deger();
     else if (x === '--veri') a.veri = deger();
     else if (x === '--tek') a.tek = true;
     else if (x === '--koy') a.koy = true;
@@ -70,15 +73,30 @@ const bugun = () => {
 
 /* ─── Veritabanı: bilgisayardaki docx-veri/electricx klasörü ───────────────
    Uygulamanın yerel-yetenek.js'i ExBoot.ready() ile ex-db.js veritabanını ister; burada o veritabanının yerel deposu klasördür
-   (ExDb'nin get / bytes / put / remove / all / getMeta / setMeta arayüzü). Yalnız SEMA/ listelenir. Yazma yalnız yaz açıkken
-   ve arşiv yollarına: başka her yazma (hafıza, ayar, silme) hata verir. */
+   (ExDb'nin get / bytes / put / remove / all / getMeta / setMeta arayüzü). Yalnız SEMA/ listelenir. Yazma ve silme yalnız yaz
+   açıkken ve SEMA/projeler altında: başka her yazma (hafıza, ayar) hata verir. */
 function klasorDeposu(kok, yaz) {
   const meta = new Map();
   const yazilan = [];
+  const silinen = [];
   const tam = (p) => path.join(kok, ...p.split('/'));
   const izin = (p) => {
     if (!yaz) throw new Error(`yazma kapalı (--koy verilmedi): ${p}`);
-    if (!/^SEMA\/(dosyalar|kaynaklar|arsiv)\/[^/]+$/.test(p)) throw new Error(`araç bu yola yazmaz: ${p}`);
+    if (!/^SEMA\/projeler\/[^/]+\/.+$/.test(p) || p.split('/').some((x) => x === '..' || x === '.')) throw new Error(`araç bu yola yazmaz: ${p}`);
+  };
+  /** Dosyayı siler, boşalan klasörleri proje köküne kadar kaldırır */
+  const sil = (p) => {
+    izin(p);
+    fs.rmSync(tam(p), { force: true });
+    const i = yazilan.indexOf(p);
+    if (i >= 0) yazilan.splice(i, 1);
+    if (!silinen.includes(p)) silinen.push(p);
+    let d = path.dirname(tam(p));
+    const dur = tam('SEMA/projeler');
+    while (d.length > dur.length && d.startsWith(dur)) {
+      try { if (fs.readdirSync(d).length) break; fs.rmdirSync(d); } catch { break; }
+      d = path.dirname(d);
+    }
   };
   const oku = (p) => {
     try { return new Uint8Array(fs.readFileSync(tam(p))); } catch { return null; }
@@ -99,19 +117,23 @@ function klasorDeposu(kok, yaz) {
   }
   return {
     yazilan,
+    silinen,
     get: async (p) => {
       const b = oku(p);
       return b && { path: p, kind: 'file', size: b.length, hash: await globalThis.ExDb.gitBlobSha(b) };
     },
     bytes: async (p) => oku(p),
     put: async (r, b) => {
+      if (r.kind === 'deleted') { sil(r.path); return; }
       izin(r.path);
       if (!(b instanceof Uint8Array)) throw new Error(`araç yalnız dosya yazar: ${r.path}`);
       fs.mkdirSync(path.dirname(tam(r.path)), { recursive: true });
       fs.writeFileSync(tam(r.path), b);
       if (!yazilan.includes(r.path)) yazilan.push(r.path);
+      const i = silinen.indexOf(r.path);
+      if (i >= 0) silinen.splice(i, 1);
     },
-    remove: async (p) => { izin(p); throw new Error(`araç silmez: ${p}`); },
+    remove: async (p) => { sil(p); },
     all: async () => liste('SEMA'),
     getMeta: async (k) => (meta.has(k) ? meta.get(k) : null),
     setMeta: async (k, v) => { meta.set(k, v); }
@@ -138,9 +160,9 @@ async function uygulamayiYukle(electricx, yaz) {
   const db = globalThis.ExDb.createDb({ local: depo, remote: null });
   globalThis.ExBoot = { ready: async () => db, onChanged: () => () => {}, settings: () => ({ mode: 'yerel' }) };
   for (const b of BETIKLER) yukle(b);
-  const [vt, dosya] = await Promise.all([globalThis.claude.use('db'), globalThis.claude.use('assets')]);
+  const [vt, projeler] = await Promise.all([globalThis.claude.use('db'), globalThis.claude.use('projeler')]);
   await Promise.all([Hafiza.baglan(vt, null), Ayarlar.baglan(vt)]);
-  yuklu = { db: vt, assets: dosya, depo };
+  yuklu = { db: vt, projeler, depo };
   return yuklu;
 }
 
@@ -160,7 +182,7 @@ function veriDurumu(kok) {
 /* ─── Çeviri ─────────────────────────────────────────────────────── */
 
 /**
- * PDF'i çevirir; koy açıksa arşive yazar. a: argumanlar() sonucu.
+ * PDF'i çevirir; koy açıksa projesine yazar. a: argumanlar() sonucu.
  * Dönüş: özet (JSON'a uygun) ve ciktilar (adı ve baytlarıyla).
  */
 export async function cevir(a) {
@@ -172,7 +194,7 @@ export async function cevir(a) {
   const tarih = a.tarih || bugun();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih) || Number.isNaN(Date.parse(tarih))) throw new Error(`tarih YYYY-AA-GG olmalı: ${tarih}`);
 
-  const { db, assets, depo } = await uygulamayiYukle(electricx, !!a.koy);
+  const { projeler, depo } = await uygulamayiYukle(electricx, !!a.koy);
 
   const secilebilir = Motor.TEMEL_DILLER.concat(Ayarlar.hazirDiller());
   const bilinmeyen = a.dil.filter((d) => !secilebilir.includes(d));
@@ -211,7 +233,7 @@ export async function cevir(a) {
   }
 
   const ozet = {
-    kaynak: { dosya: pdf, ad: kaynakAdi, sayfa: kaynak.sayi, etiket, sha256: await ArsivKayit.sha256(kaynakBayt) },
+    kaynak: { dosya: pdf, ad: kaynakAdi, sayfa: kaynak.sayi, etiket, sha256: await ProjeKayit.sha256(kaynakBayt) },
     kutuphane: { terim: Hafiza.durum().sayi, eklenen: Hafiza.hepsi().filter((k) => k.kaynak !== 'sozluk').length, veri: electricx, git: veriDurumu(veri) },
     ayar: { ad, kapak: Tasarim.veri(diller[0], ad, tarih).baslik, tarih, diller, ayri: cikti.ayri, tasarim },
     diller: [...dilOzet.values()],
@@ -219,7 +241,7 @@ export async function cevir(a) {
     onaysizlar: onaysiz.map((t) => ({ sablon: t.sablon, diller: (t.kayit.onaysiz || []).filter((d) => d === 'tur' || cevrilen.includes(d)) })),
     uyari: [...uyari],
     ciktilar: cikti.dosyalar.map((d, i) => ({ ad: d.ad, boyut: d.bayt.length, sayfa: cikti.ayri ? cikti.sonuclar[i].sayfa : cikti.sayfa })),
-    arsiv: { yazildi: false, neden: a.koy ? '' : 'deneme (--koy verilmedi)' }
+    proje: { yazildi: false, neden: a.koy ? '' : 'deneme (--koy verilmedi)' }
   };
 
   if (a.cikis) {
@@ -233,15 +255,16 @@ export async function cevir(a) {
 
   if (a.koy) {
     if (eksik.length && !a.yineDe) {
-      ozet.arsiv.neden = `${eksik.length} terim kütüphanede yok (sözlüğe ekleyin ya da --yine-de)`;
+      ozet.proje.neden = `${eksik.length} terim kütüphanede yok (sözlüğe ekleyin ya da --yine-de)`;
     } else {
-      const kayit = await ArsivKayit.ekle({ db, assets, kaynakAdi, kaynakBayt, ad, tarih, tasarim, cikti, kim: KIM });
-      const yol = (p) => ({ yol: p, tam: path.join(electricx, ...p.split('/')) });
-      ozet.arsiv = {
-        yazildi: true, kayit: yol(`SEMA/arsiv/${kayit.belgeId}.json`),
-        ciktilar: kayit.ciktilar.map((c) => Object.assign({ ad: c.ad }, c.id ? yol(`SEMA/dosyalar/${c.id}.pdf`) : { buyuk: true })),
-        kaynak: kayit.kaynakId ? Object.assign(yol(`SEMA/dosyalar/${kayit.kaynakId}.pdf`), { kayit: `SEMA/kaynaklar/${kayit.kaynakSha}.json` }) : null,
-        yazilan: depo.yazilan.slice()
+      const p = await ProjeKayit.ciktiKoy({ depo: projeler, klasor: a.proje, kaynakAdi, kaynakBayt, ad, tarih, tasarim, cikti, kim: KIM });
+      const kok = `SEMA/projeler/${p.klasor}`;
+      const yol = (q) => ({ yol: q, tam: path.join(electricx, ...q.split('/')) });
+      ozet.proje = {
+        yazildi: true, klasor: p.klasor, kayit: yol(`${kok}/proje.json`), ayni: p.ayni,
+        ciktilar: p.ciktilar.map((c) => Object.assign({ ad: c.ad }, c.buyuk ? { buyuk: true } : yol(`${kok}/${c.ad}`))),
+        kaynak: p.kaynak ? yol(`${kok}/kaynak/${p.kaynak.ad}`) : null,
+        yazilan: depo.yazilan.slice(), silinen: depo.silinen.slice()
       };
     }
   }
@@ -275,13 +298,15 @@ function yazdir(o) {
   if (o.uyari.length) s.push(`Sığmayan ön sayfa metni: ${o.uyari.join(' | ')}`);
   s.push('Çıktılar:');
   for (const c of o.ciktilar) s.push(`  ${c.ad}  ${c.sayfa} sayfa  ${kb(c.boyut)}${c.yol ? `  → ${c.yol}` : ''}`);
-  if (o.arsiv.yazildi) {
-    s.push(`Arşive yazıldı (${k.veri}):`);
-    s.push(`  ${o.arsiv.kayit.yol}`);
-    for (const c of o.arsiv.ciktilar) s.push(`  ${c.yol || '(20 MB üstü, saklanmadı)'}  ${c.ad}`);
-    if (o.arsiv.kaynak) s.push(`  ${o.arsiv.kaynak.yol}  kaynak (${o.arsiv.kaynak.kayit})`);
-    s.push('Uygulamada görmek için docx-veri gönderilir (commit + push); Şema Çeviri > Arşiv sekmesinde görünür.');
-  } else s.push(`Arşive yazılmadı: ${o.arsiv.neden}.`);
+  if (o.proje.yazildi) {
+    s.push(`Projeye yazıldı: ${o.proje.klasor} (${k.veri})${o.proje.ayni ? ', çıktılar öncekiyle aynı, yeniden yazılmadı' : ''}:`);
+    s.push(`  ${o.proje.kayit.yol}`);
+    for (const c of o.proje.ciktilar) s.push(`  ${c.yol || '(20 MB üstü, saklanmadı)'}`);
+    if (o.proje.kaynak) s.push(`  ${o.proje.kaynak.yol}  kaynak`);
+    const surum = o.proje.yazilan.filter((y) => y.includes('/surumler/'));
+    if (surum.length) s.push(`  önceki ${surum.length} dosya surumler/'e taşındı`);
+    s.push('Uygulamada görmek için docx-veri gönderilir (commit + push); Şema Çeviri > Projeler sekmesinde görünür.');
+  } else s.push(`Projeye yazılmadı: ${o.proje.neden}.`);
   return s.join('\n');
 }
 
@@ -297,7 +322,7 @@ async function ana() {
   if (a.yardim || !a.pdf) return [a.yardim ? 0 : 1, BILGI];
   try {
     const { ozet } = await cevir(a);
-    return [a.koy && !ozet.arsiv.yazildi ? 2 : 0, a.json ? JSON.stringify(ozet, null, 1) : yazdir(ozet)];
+    return [a.koy && !ozet.proje.yazildi ? 2 : 0, a.json ? JSON.stringify(ozet, null, 1) : yazdir(ozet)];
   } catch (e) {
     console.error(`Hata: ${e && e.stack ? e.stack : e}`);
     return [1, ''];

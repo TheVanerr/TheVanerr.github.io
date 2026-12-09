@@ -30,9 +30,9 @@
   const FOCUS_SYNC_GAP_MS = 60 * 1000;
   // Bu cihazda veri varsa açılış eşitlemeyi en çok bu kadar bekler; geç gelen değişiklik ekrana sonradan uygulanır
   const FIRST_SYNC_WAIT_MS = 600;
-  // Arşiv PDF'leri büyüyebilir: her cihaz bütün arşivi indirmesin, açıldığında insin.
+  // Şema projelerinin PDF'leri büyüyebilir: her cihaz bütün projeleri indirmesin, açıldığında insin.
   // ES/ geçmiş müşteri şemalarıdır (yalnız veri deposunda); programlar okumaz, hiçbir cihaza kendiliğinden inmez.
-  const lazy = (path) => /^(SEMA\/dosyalar|ES)\//.test(path);
+  const lazy = (path) => /^ES\//.test(path) || /^SEMA\/projeler\/.+\.pdf$/i.test(path);
 
   const ortak = new URL('.', document.currentScript.src);
   const anaUrl = new URL('../index.html', ortak).href;

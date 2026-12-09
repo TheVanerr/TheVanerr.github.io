@@ -1,19 +1,19 @@
 # Şema Çeviri
 
-Türkçe EPLAN şema PDF'lerine seçilen dillerde kapak, Safety Regulations ve Cable Color Coding sayfalarını ekler ve şema sayfalarındaki etiketleri çevirir. ELECTRICX'in **Şema Çeviri** sekmesidir. Her şey tarayıcıda çalışır; PDF sunucuya yüklenmez, yalnız arşiv açıksa ELECTRICX veritabanına (özel GitHub deposu) gider.
+Türkçe EPLAN şema PDF'lerine seçilen dillerde kapak, Safety Regulations ve Cable Color Coding sayfalarını ekler ve şema sayfalarındaki etiketleri çevirir. ELECTRICX'in **Şema Çeviri** sekmesidir. Her şey tarayıcıda çalışır; PDF sunucuya yüklenmez, yalnız Projeye kaydet açıksa ELECTRICX veritabanına (özel GitHub deposu) gider.
 
 Çeviri **kütüphaneden** yapılır; dış bir çeviri hizmetine bağlanılmaz. Kütüphane, ES klasöründeki geçmiş elektrik şemalarından çıkarılan Türkçe terimlerin İngilizce ve Almanca karşılıklarıdır (`uygulama/sozluk.js`, yaklaşık 310 terim ve 90 çevrilmeyen kod/marka) ve daha önce teslim edilen çevirilerle tutarlıdır. Kütüphanede karşılığı olmayan terimler sağdaki **Eksik** listesine düşer; orada yazdığınız karşılık kütüphaneye eklenir ve bundan sonraki bütün şemalarda kullanılır.
 
-Eklenen terimler, ayarlar ve arşiv ELECTRICX veritabanındadır: her cihazdan aynısı görünür, her değişiklik depo geçmişinde durur. Eklenen terim programla gelen karşılığın yerine geçer.
+Eklenen terimler, ayarlar ve projeler ELECTRICX veritabanındadır: her cihazdan aynısı görünür, her değişiklik depo geçmişinde durur. Eklenen terim programla gelen karşılığın yerine geçer.
 
 ## Kullanım
 
-1. PDF'i pencereye sürükleyip bırakın veya `PDF aç` ile seçin. Birden çok PDF bırakırsanız **Toplu** sekmesinde birlikte işlenir.
+1. PDF'i pencereye sürükleyip bırakın veya `PDF aç` ile seçin. Birden çok PDF bırakırsanız **Toplu** sekmesinde birlikte işlenir. Daha önce çevrilmiş bir makine için yeniden yüklemeye gerek yok: boş ekrandaki **Son projeler**'den ya da **Projeler** sekmesinden açın.
 2. Dil düğmelerinden istediklerinizi seçin (TR, EN, DE ve Ayarlar'da eklediğiniz diller). Her dil için `kapak → Safety Regulations → Cable Color Coding → şema` sırasıyla birleştirilir.
 3. Çeviri dili seçiliyse şema etiketleri taranır ve kütüphanedeki karşılıklarıyla çevrilir.
 4. **Eksik terimler.** Kütüphanede karşılığı olmayan terimler önizlemede kırmızı çerçeveyle işaretlenir ve sağdaki **Eksik** listesinde bir kez (kaç yerde geçtiği ve şema sayfalarıyla) listelenir; liste PDF açılınca kendiliğinden açılır. Bir terime tıklayınca şemadaki yerine gidilir ve terim düzenleyici açılır: her dilin karşılığını yazın, `Kaydet ve sonraki` ile sıradaki eksik terime geçin (Enter da aynı işi yapar). Düzenleyici, kütüphanede aynı sözcükleri taşıyan terimleri örnek olarak gösterir; `Kutulara yaz` ile birini başlangıç alıp düzeltebilirsiniz. Marka, kişi adı veya kısaltma ise türü **Sabit** yapın, çevrilmez. Yazdığınız karşılık hemen kütüphaneye eklenir ve PDF yenilenir.
 5. Kapak adını yazın, tarihi seçin. Hazırlayan Ayarlar'dan değişir (varsayılan Murat KALAZ).
-6. `Kaydet`. Dosya adı kapak adı + `ELECTRICAL SCHEMATIC` olur (`LYM ELECTRICAL SCHEMATIC.pdf`). Onay bekleyen veya eksik terim varsa önce sorulur. `▾` menüsünden "Her dil ayrı PDF" seçilirse dil başına bir dosya tek zip içinde verilir; "Arşive ekle" açıksa çıktı kaynağıyla arşive eklenir. Arşive ekle açıkken bırakılan PDF de, kaydedilmese bile, ayarlarıyla (kapak adı, tarih, diller, tasarım) arşivde saklanır.
+6. `Kaydet`. Dosya adı kapak adı + `ELECTRICAL SCHEMATIC` olur (`LYM ELECTRICAL SCHEMATIC.pdf`). Onay bekleyen veya eksik terim varsa önce sorulur. `▾` menüsünden "Her dil ayrı PDF" seçilirse dil başına bir dosya tek zip içinde verilir. "Projeye kaydet" açıksa (varsayılan) çıktılar makinenin proje klasörüne de yazılır; bırakılan PDF, kaydedilmese bile, ayarlarıyla (kapak adı, tarih, diller, tasarım) projesinde saklanır.
 
 ## Önizleme ve Eksik paneli
 
@@ -47,15 +47,26 @@ Sekme açılınca **Kütüphane** görünür: bütün terimler Türkçe, İngili
 
 Birden çok PDF birlikte taranır ve kütüphaneyle çevrilir; üstte bütün PDF'lerdeki eksik terim sayısı (aynı terim bir kez) görünür. Eksikleri yazmak için PDF'i `Önizlemede aç` ile açıp Eksik listesini kullanın. Kapak adı dosya başına değiştirilebilir; dil, tarih ve kaydetme biçimi üst şeritten gelir. Hepsi tek zip olarak kaydedilir.
 
-## Arşiv sekmesi
+## Projeler sekmesi
 
-Bırakılan her PDF son çeviri ayarlarıyla (kapak adı, tarih, diller, tasarım, her dil ayrı mı), kaydedilen her çıktı kaynağıyla birlikte saklanır (dosya başına en çok 20 MB; aynı kaynak bir kez saklanır). Çıktısı kaydedilmemiş kaynaklar listede "Kaynak PDF, çıktısı kaydedilmedi" diye durur.
+Elektrik kutusu (KUTU) gibi her makinenin şeması kendi klasöründedir: `SEMA/projeler/<seri>-<FİRMA>-<MODEL>/` (biçimi `uygulama/proje-kayit.js` başında).
 
-- **Yeniden çevir**: kaynağı kayıtlı ayarlarla açar, güncel kütüphaneyle üretir ve Kaydet'teki gibi kaydeder (eksik terim varsa önce sorar; Arşive ekle açıksa yeni kayıt olarak arşive de eklenir). Eski çıktı yerinde kalır.
-- **Kaynağı aç**: kaynağı kayıtlı ayarlarla önizlemede açar (değiştirip sonra kaydetmek için).
-- **İndir**: kaydedilmiş çıktıyı indirir (birden çok dosya zip olarak). **Sil**: kaydı ve artık kullanılmayan kaynağını siler.
+| Klasörde | İçerik |
+| --- | --- |
+| `proje.json` | Seri, firma, model; kaynak PDF'in adı ve SHA-256'sı; son çeviri ayarı (kapak adı, tarih, diller, tasarım, her dil ayrı mı); son çıktılar |
+| `kaynak/<dosya adı>.pdf` | EPLAN'dan gelen Türkçe şema |
+| `<çıktı adı>.pdf` | Son kaydedilen çıktılar (kapaklı, çevrilmiş) |
+| `surumler/<YYYY-AA-GG SS.DD.ss>/` | Yerine yenisi gelen çıktılar ve kaynaklar (kaynaklar `kaynak/` alt klasöründe); son 5 sürüm kalır |
 
-Arşiv PDF'leri her cihaza inmez, ilk açıldıklarında depodan iner. Claude bir şemayı aynı kodla komut satırında çevirip arşive koyabilir (`araclar/cevir.mjs`, ELECTRICX'in CLAUDE.md'si: «Şema çevir koy»); docx-veri gönderilince kayıt burada görünür.
+Bırakılan PDF'in projesi adından bulunur: uzantı ve sondaki ELECTRICAL SCHEMATIC, ELEKTRİK ŞEMASI, (FINAL) düşer. Adda seri numarası varsa ve o seride tek proje varsa ona gider (EPLAN'ın "CNK KBN 1B 1850 FİRMA- 1234567" gibi adları da); aynı içerik başka adla bırakılırsa kendi projesine gider. Kaynağın yeni revizyonu gelince eskisi sürümlere geçer.
+
+- **Aç**: kaynağı kayıtlı ayarlarla önizlemede açar; yeniden yüklemek gerekmez.
+- **Yeniden çevir**: kaynağı kayıtlı ayarlarla açar, güncel kütüphaneyle üretir ve Kaydet'teki gibi kaydeder (eksik terim varsa önce sorar). Önceki çıktılar sürümlere geçer.
+- **İndir**: son çıktılar (birden çoksa zip). **Dosyalar**: son çıktılar, kaynak ve sürümler, her biri ayrı indirilir. **Sil**: projeyi bütün dosyalarıyla siler.
+
+Kaynağı olmayan proje (yalnız teslim edilmiş çıktılar) açılamaz; çıktıları indirilir. Adres `#p/<klasör>` projeyi açar: DOCX makine sayfasındaki Şema belgesi buraya gelir (ELECTRICX'te `#sema/p/<klasör>`). PDF'ler her cihaza inmez, ilk açıldıklarında depodan iner. Claude bir şemayı aynı kodla komut satırında çevirip projesine koyabilir (`araclar/cevir.mjs`, ELECTRICX'in CLAUDE.md'si: «Şema çevir koy»); docx-veri gönderilince burada görünür.
+
+Kaydet her basışta yeni çıktı üretir (PDF'in içinde oluşturma zamanı yazar): aynı ayarla iki kez kaydetmek de bir sürüm bırakır.
 
 ## Ayarlar sekmesi
 
@@ -78,13 +89,13 @@ Yazıları form nesnesi içinde olan PDF'ler (yazdırılarak veya dönüştürü
 | Yol | İçerik |
 | --- | --- |
 | `index.html` | Sayfa iskeleti ve stiller |
-| `uygulama/arayuz/` | Arayüz modülleri: ortak parçalar, önizleme, terim düzenleyici, terimler, toplu, arşiv, galeri, ayarlar, ana akış |
-| `uygulama/yerel-yetenek.js` | Veritabanı, arşiv deposu ve kullanıcı kimliği |
-| `uygulama/arsiv-kayit.js` | Arşiv kayıt biçimi (kaynak + ayar, çıktı kaydı); Arşiv sekmesi ve komut satırı aracı ortak kullanır |
+| `uygulama/arayuz/` | Arayüz modülleri: ortak parçalar, önizleme, terim düzenleyici, terimler, toplu, projeler, galeri, ayarlar, ana akış |
+| `uygulama/yerel-yetenek.js` | Veritabanı, proje klasörleri ve kullanıcı kimliği |
+| `uygulama/proje-kayit.js` | Proje klasörü biçimi (kaynak, ayar, çıktılar, sürümler); Projeler sekmesi, Önizleme, Toplu ve komut satırı aracı ortak kullanır. Test: `test/sema-proje.test.mjs` |
 | `uygulama/ceviri.js` | Etiket tarama, yerleştirme ve PDF'e yazma |
 | `uygulama/hafiza.js` | Kütüphane katmanları: programla gelen + eklenen terimler (onay, geçmiş, çok dil) |
 | `uygulama/ayarlar.js` | Ek diller, ön sayfa metinleri, tasarım seçimi |
-| `uygulama/bulut.js` | Yetenekler (veritabanı, dosya, kullanıcı) |
+| `uygulama/bulut.js` | Yetenekler (veritabanı, projeler, kullanıcı) |
 | `uygulama/birlestir.js` | PDF birleştirme ve kaydedilecek dosyalar (tek PDF / her dil ayrı, dosya adı) |
 | `uygulama/zip.js`, `uygulama/tablo.js` | Zip yazıcı, CSV/Excel okuma |
 | `uygulama/sozluk.js` | Kütüphane: geçmiş şemalardan çıkarılan TR → EN, DE karşılıklar ve çevrilmeyen kodlar/markalar. Elle de düzenlenebilir: `"TR": ["EN", "DE"]` |
@@ -95,9 +106,9 @@ Yazıları form nesnesi içinde olan PDF'ler (yazdırılarak veya dönüştürü
 | `uygulama/pdf-lib.min.js`, `fontkit.umd.min.js` | PDF yazma ve yazı tipi gömme |
 | `uygulama/xlsx.core.min.js` | SheetJS 0.18.5 (Apache 2.0), Excel okuma; yalnızca ilk Excel dosyasında yüklenir |
 | `uygulama/_uretim/` | Varlık üretimi ve claude.ai yayın hazırlığı betikleri (Python) |
-| `araclar/cevir.mjs` | Komut satırında çevir ve arşive koy (Node; uygulamanın kodunu yükler). Test: `test/sema-cevir.test.mjs` |
-| `ornekler/` | Örnek şema PDF'leri (müşteri şemaları; yalnız bilgisayarda, depoya girmez. Aynıları veri deposunda `ES/` altında) |
+| `araclar/cevir.mjs` | Komut satırında çevir ve projeye koy (Node; uygulamanın kodunu yükler). Test: `test/sema-cevir.test.mjs` |
+| `ornekler/` | Örnek şema PDF'leri (müşteri şemaları; yalnız bilgisayarda, depoya girmez) |
 
 ## claude.ai'deki eski uygulama
 
-Eski Şema Motoru claude.ai'de ayrı bir Artifact olarak durmaya devam eder (`Şema Motoru (claude.ai).url`). Hafızası ve arşivi ELECTRICX'e taşındı; o hafızadaki onaylanmamış Claude çevirileri kütüphanedeki karşılığın yerine geçmez; bundan sonra yapılan değişiklikler iki tarafta kendiliğinden eşitlenmez. Bu sayfa gerekirse `python uygulama/_uretim/artifact_hazirla.py <çıkış klasörü>` ile yeniden yayın biçimine getirilebilir; yayın sayfası ELECTRICX'in ortak katmanını taşımaz, claude.ai'nin kendi yeteneklerini kullanır.
+Eski Şema Motoru claude.ai'de ayrı bir Artifact olarak durmaya devam eder (`Şema Motoru (claude.ai).url`). Hafızası ve arşivi ELECTRICX'e taşındı; o hafızadaki onaylanmamış Claude çevirileri kütüphanedeki karşılığın yerine geçmez; bundan sonra yapılan değişiklikler iki tarafta kendiliğinden eşitlenmez. Bu sayfa gerekirse `python uygulama/_uretim/artifact_hazirla.py <çıkış klasörü>` ile yeniden yayın biçimine getirilebilir; yayın sayfası ELECTRICX'in ortak katmanını taşımaz, claude.ai'nin kendi yeteneklerini kullanır; orada Projeler yoktur (çeviri ve indirme çalışır).

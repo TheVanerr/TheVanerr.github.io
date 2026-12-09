@@ -391,7 +391,7 @@ test('belge durumu: taslak yok (her zaman yayın), revizyon, kapandı ↔ açık
 test('okunamayan belge raporlanır, öbürleri karşılaştırılır; PDF şema atlanır', async () => {
   const m = ornekMakine();
   const eksikOkuyucu = { oku: async (b, yol) => (b.tur === 'bom' ? null : okuyucu.oku(b, yol)), liste: okuyucu.liste };
-  const sema = { id: 'electricx|sema|x.pdf', uygulama: 'electricx', tur: 'sema', ad: 'x.pdf', dosyalar: [{ yol: 'ES/x.pdf' }] };
+  const sema = { id: 'electricx|sema|x.pdf', uygulama: 'electricx', tur: 'sema', ad: 'x.pdf', dosyalar: [{ yol: 'SEMA/projeler/x/kaynak/x.pdf' }] };
   const r = await D.denetle(Object.assign({}, m, { belgeler: [...m.belgeler, sema] }), eksikOkuyucu);
   assert.strictEqual(r.belgeler.find((x) => x.belge.startsWith('bomx')).durum, 'okunamadi');
   assert.strictEqual(r.belgeler.find((x) => x.belge === sema.id).durum, 'atlandi');

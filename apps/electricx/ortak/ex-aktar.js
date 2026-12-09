@@ -11,11 +11,11 @@
   const IMPORT_RULES = [
     /^KUTU\/(projeler|kaynaklar)\//,
     /^ETIKET\/projeler\//,
-    /^SEMA\/(hafiza|ayarlar|arsiv|kaynaklar|dosyalar|yedek)\//
+    /^SEMA\/(hafiza|ayarlar|projeler|yedek)\//
   ];
   // Pafta HTML'leri gömülü fotoğraf ve PDF'le 7 MB'yi bulur; GitHub tek dosyada 100 MB'ye izin verir
   const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
-  const DATA_DIRS = [['KUTU', 'projeler'], ['KUTU', 'kaynaklar'], ['ETIKET', 'projeler'], ['SEMA', 'hafiza'], ['SEMA', 'ayarlar'], ['SEMA', 'arsiv'], ['SEMA', 'dosyalar']];
+  const DATA_DIRS = [['KUTU', 'projeler'], ['KUTU', 'kaynaklar'], ['ETIKET', 'projeler'], ['SEMA', 'hafiza'], ['SEMA', 'ayarlar'], ['SEMA', 'projeler']];
 
   /** Depoda yalnız README varsa veri aktarılmamış sayılır */
   const hasProgramData = (records) => records.some((r) => /^(KUTU|ETIKET|SEMA)\//.test(r.path));

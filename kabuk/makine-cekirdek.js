@@ -65,9 +65,9 @@
       ac: (ad) => ({ hash: `#kutu/p/${enc(ad)}` }) },
     { uygulama: 'electricx', tur: 'etiket', desen: /^ETIKET\/projeler\/([^/]+)\.json$/,
       ac: () => ({ hash: '#etiket' }) },
-    // Geçmiş elektrik şemaları: dosya adı serbest, seri adın herhangi bir yerinde
-    { uygulama: 'electricx', tur: 'sema', desen: /^ES\/([^/]+\.pdf)$/i, adYok: true,
-      ac: () => ({ pdf: true }) },
+    // Şema Çeviri projesi: klasördeki herhangi bir dosya (kaynak, çıktılar, sürümler; proje.json olmayabilir)
+    { uygulama: 'electricx', tur: 'sema', desen: /^SEMA\/projeler\/([^/]+)\/.+$/,
+      ac: (ad) => ({ hash: `#sema/p/${enc(ad)}` }) },
     // Layout klasörü bazen yalnız modelle adlanır ("KBN 2B 1650"); makinenin serisi o zaman dosyadaki makine.seri_no
     { uygulama: 'layoutx', tur: 'layout', desen: /^projects\/([^/]+)\/[^/]*-layout-veri\.json$/,
       seriIcerik: (v) => v && v.makine && v.makine.seri_no,

@@ -63,11 +63,14 @@ test('yol kuralları: her uygulamanın belgesi ve açılış adresi', () => {
   assert.strictEqual(pano.tur, 'pano');
   assert.deepStrictEqual(pano.ac, { hash: '#kutu/p/1234567-ORNEK-KBN%202B%201650' });
   assert.strictEqual(e('electricx', 'ETIKET/projeler/Yedekler/1234567__20260101-120000.json'), null, 'yedekler belge değildir');
-  const sema = e('electricx', 'ES/SEMA KBN 1B 1500-ORNEK-1234567.pdf');
+  const sema = e('electricx', 'SEMA/projeler/1234567-ORNEK-KBN 2B 1650/kaynak/1234567-ORNEK-KBN 2B 1650 ELECTRICAL SCHEMATIC.pdf');
   assert.strictEqual(sema.tur, 'sema');
-  assert.strictEqual(sema.model, '', 'şema dosyasının adı makine adı vermez');
-  assert.deepStrictEqual(sema.ac, { pdf: true });
-  assert.strictEqual(e('electricx', 'SEMA/dosyalar/abc.pdf'), null);
+  assert.strictEqual(sema.ad, '1234567-ORNEK-KBN 2B 1650');
+  assert.strictEqual(sema.model, 'KBN 2B 1650');
+  assert.deepStrictEqual(sema.ac, { hash: '#sema/p/1234567-ORNEK-KBN%202B%201650' });
+  assert.strictEqual(e('electricx', 'SEMA/projeler/1234567-ORNEK-KBN 2B 1650/proje.json').tur, 'sema');
+  assert.strictEqual(e('electricx', 'ES/SEMA KBN 1B 1500-ORNEK-1234567.pdf'), null, 'ES/ yalnız şablonlar');
+  assert.strictEqual(e('electricx', 'SEMA/hafiza/q00.json'), null);
 
   assert.deepStrictEqual(e('layoutx', 'projects/1234567-ORNEK-KBN 2B 1650/1234567-ornek-kbn-2b-1650-layout-veri.json').ac,
     { arama: '?p=1234567-ORNEK-KBN%202B%201650' });
@@ -108,7 +111,7 @@ test('toplama: belgeler seriye göre makineye, makine adı oylamayla', () => {
     k('electricx', 'KUTU/projeler/1234567-ORNEKM-KBN 2B 1650/proje.json'),
     k('electricx', 'KUTU/projeler/1234567-ORNEKM-KBN 2B 1650/1234567.html'),
     k('warrantyx', 'belgeler/7654321.json', { yerel: true, icerik: { model: 'LYM 1150', musteri: 'FIRMA A.Ş.' } }),
-    k('electricx', 'ES/7654321 LYM ELEKTRIK.pdf'),
+    k('electricx', 'SEMA/projeler/7654321 LYM ELEKTRIK/proje.json'),
     k('bomx', 'BOM/kutuphane/x.json')
   ]);
   assert.strictEqual(makineler.length, 2);

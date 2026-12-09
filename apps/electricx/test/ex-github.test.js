@@ -10,7 +10,7 @@ const { createFakeGitHub, blobSha } = require('./fake-github.js');
 
 const text = (s) => new TextEncoder().encode(s);
 const str = (b) => new TextDecoder().decode(b);
-const lazy = (path) => /^(SEMA\/dosyalar|ES)\//.test(path);
+const lazy = (path) => /^ES\//.test(path) || /^SEMA\/projeler\/.+\.pdf$/i.test(path);
 
 /** Aynı sahte depoya bağlı bir cihaz; klasor verilirse ortak depodaki klasörü */
 function device(hub, klasor, fetchFn) {
@@ -43,22 +43,22 @@ test('ortak depo (docx-veri): program yalnız kendi klasörünü okur ve yazar, 
   const b = device(hub, 'electricx');
   assert.equal(ExGitHub.createRemote({ repo: hub.id, token: hub.token, klasor: 'electricx' }).folder, 'electricx');
   await a.write('KUTU/projeler/makine1/proje.json', text('{"seri":"1"}'));
-  await a.write('SEMA/dosyalar/ornek-a.pdf', text('%PDF-ornek'));
+  await a.write('SEMA/projeler/makine1/ornek-a.pdf', text('%PDF-ornek'));
   const s = await a.sync();
   assert.equal(s.state, 'ok', s.error);
   assert.deepEqual([...hub.files().keys()].sort(), [
-    'bomx/BOM/sablonlar/1.json', 'bomx/README.md', 'electricx/KUTU/projeler/makine1/proje.json', 'electricx/SEMA/dosyalar/ornek-a.pdf'
+    'bomx/BOM/sablonlar/1.json', 'bomx/README.md', 'electricx/KUTU/projeler/makine1/proje.json', 'electricx/SEMA/projeler/makine1/ornek-a.pdf'
   ]);
-  assert.deepEqual((await a.list()).map((r) => r.path).sort(), ['KUTU/projeler/makine1/proje.json', 'SEMA/dosyalar/ornek-a.pdf'], 'öbür programın dosyası buraya inmez');
+  assert.deepEqual((await a.list()).map((r) => r.path).sort(), ['KUTU/projeler/makine1/proje.json', 'SEMA/projeler/makine1/ornek-a.pdf'], 'öbür programın dosyası buraya inmez');
 
   await b.sync();
   assert.equal(str((await b.read('KUTU/projeler/makine1/proje.json')).bytes), '{"seri":"1"}', 'yollar klasörsüz okunur');
   assert.equal(await b.read('BOM/sablonlar/1.json'), null);
   // İnmeyen dosyanın boyutu da klasörsüz yoldan bulunur, açılınca iner
-  const pdf = await b.meta('SEMA/dosyalar/ornek-a.pdf');
+  const pdf = await b.meta('SEMA/projeler/makine1/ornek-a.pdf');
   assert.equal(pdf.lazy, true);
   assert.equal(pdf.size, 10);
-  assert.equal(str((await b.read('SEMA/dosyalar/ornek-a.pdf')).bytes), '%PDF-ornek');
+  assert.equal(str((await b.read('SEMA/projeler/makine1/ornek-a.pdf')).bytes), '%PDF-ornek');
 
   // Öbür program yazınca bu programın klasörü değişmez: dosya yeniden indirilmez, hiçbir şey silinmez
   await baska.write('BOM/sablonlar/1.json', text('{"ad":"2"}'));
@@ -71,7 +71,7 @@ test('ortak depo (docx-veri): program yalnız kendi klasörünü okur ve yazar, 
 
   // Silme de klasörün içinde kalır
   await b.remove('KUTU/projeler/makine1/proje.json');
-  await b.remove('SEMA/dosyalar/ornek-a.pdf');
+  await b.remove('SEMA/projeler/makine1/ornek-a.pdf');
   assert.equal((await b.sync()).state, 'ok');
   assert.deepEqual([...hub.files().keys()].sort(), ['bomx/BOM/sablonlar/1.json', 'bomx/README.md']);
 });
@@ -146,12 +146,12 @@ test('boş depoda ilk kayıt eskisi gibi: README ve dosya klasöre gider; varsay
   }
 });
 
-test('yeni cihazda ilk eşitleme dosyaları birlikte indirir, sonuç aynı; tembel dosyalar (ES/, SEMA/dosyalar/) inmez', async () => {
+test('yeni cihazda ilk eşitleme dosyaları birlikte indirir, sonuç aynı; tembel dosyalar (ES/, SEMA/projeler/ PDF dosyaları) inmez', async () => {
   const hub = createFakeGitHub({ name: 'docx-veri' });
   const writer = device(hub, 'electricx');
   for (let i = 0; i < 30; i += 1) await writer.write(`KUTU/projeler/makine${i}/proje.json`, text(`{"seri":"${i}"}`));
   await writer.write('KUTU/projeler/makine0/pafta.html', new Uint8Array(200000).fill(7));
-  const lazyFiles = { 'ES/ornek-a.pdf': text('%PDF-ornek-a'), 'SEMA/dosyalar/ornek-b.pdf': text('%PDF-ornek-b') };
+  const lazyFiles = { 'ES/ornek-a.pdf': text('%PDF-ornek-a'), 'SEMA/projeler/makine2/ornek-b.pdf': text('%PDF-ornek-b') };
   for (const [p, bytes] of Object.entries(lazyFiles)) await writer.write(p, bytes);
   await writer.sync();
   let active = 0;

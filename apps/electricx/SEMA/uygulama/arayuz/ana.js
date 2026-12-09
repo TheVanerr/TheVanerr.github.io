@@ -52,7 +52,7 @@
   });
 
   // ---------------------------------------------------------------- PDF açma
-  /** Tek PDF'i önizlemeye açar. sec: {bayt, ad, tarih, diller} (arşivden veya topludan açılırken) */
+  /** Tek PDF'i önizlemeye açar. sec: {bayt, ad, tarih, diller, proje} (projeden veya topludan açılırken) */
   async function belgeAc(f, sec) {
     sec = sec || {};
     if (!f) return;
@@ -80,8 +80,8 @@
       dilDugmeleri();
       olay.emit("diller");
     }
-    // Bırakılan PDF ve ayarları arşive (Arşive ekle açıksa): sonra Arşiv sekmesinden yeniden çevrilir
-    U.arsiv.kaynakSakla(f, bayt);
+    // Bırakılan PDF ve ayarları projesine (Projeye kaydet açıksa): sonra Projeler sekmesinden yeniden yüklemeden açılır
+    U.projeler.acikBelge(f, bayt, sec.proje);
     durum("Etiketler taranıyor", "", { donen: true });
     try {
       await Ceviri.hazirla(kaynak, (y, t) => { if (t > 12 && hal.kaynak === kaynak) durum(`Etiketler taranıyor (${y}/${t})`, "", { donen: true }); });
@@ -201,7 +201,7 @@
     return Motor.ciktilar(Object.assign(ortakAyar(sec.kaynak, diller, sec.ad), { yedekAd: sec.yedekAd, ayri, hazir }));
   }
 
-  /** Kaydet: indirir ve (Arşive ekle açıksa) arşive ekler. sec.ayri: her dil ayrı PDF (verilmezse menüdeki seçim) */
+  /** Kaydet: indirir ve (Projeye kaydet açıksa) projesine yazar. sec.ayri: her dil ayrı PDF (verilmezse menüdeki seçim) */
   async function kaydet(sec) {
     sec = sec || {};
     if (!hal.uretilen || !hal.kaynak) return;
@@ -226,12 +226,14 @@
       let ad;
       if (c.dosyalar.length === 1) { ad = c.dosyalar[0].ad; await Bulut.kaydet(ad, c.dosyalar[0].bayt); }
       else { ad = U.dosyaAdi($("ad").value, U.kok()) + ".zip"; await Bulut.kaydet(ad, Zip.olustur(c.dosyalar)); }
-      let arsiv = "";
-      if (U.arsiv.etkin() && $("arsiveEkle").checked) {
-        try { await U.arsiv.ekle({ kaynakDosya: hal.dosya, kaynakBayt: hal.kaynakBayt, ad: $("ad").value, cikti: c }); arsiv = " Arşive eklendi."; }
-        catch (e) { arsiv = ` Arşive eklenemedi: ${(e && (e.message || e.code)) || e}.`; }
+      let proje = "", sorun = false;
+      if (U.projeler.acik()) {
+        try {
+          const p = await U.projeler.ciktiKoy({ kaynakDosya: hal.dosya, kaynakBayt: hal.kaynakBayt, ad: $("ad").value, cikti: c, klasor: hal.proje });
+          if (p) { hal.proje = p.klasor; proje = ` Projeye yazıldı: ${p.klasor}.`; }
+        } catch (e) { proje = ` Projeye yazılamadı: ${(e && (e.message || e.code)) || e}.`; sorun = true; }
       }
-      durum(`Kaydedildi: ${ad}.${arsiv}`, arsiv.includes("eklenemedi") ? "uyari" : "tamam");
+      durum(`Kaydedildi: ${ad}.${proje}`, sorun ? "uyari" : "tamam");
     } catch (e) {
       if (e && e.code === "declined") durum("Kaydetme iptal edildi.");
       else durum("Kaydedilemedi: " + ((e && e.message) || e), "hata");
@@ -246,9 +248,9 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { menu.hidden = true; menuDugme.focus(); } });
   const bicim = depo.oku("sema:bicim", "tek");
   $(bicim === "ayri" ? "bicimAyri" : "bicimTek").checked = true;
-  $("arsiveEkle").checked = depo.oku("sema:arsivle", true);
+  $("projeyeKaydet").checked = depo.oku("sema:projele", true);
   for (const id of ["bicimTek", "bicimAyri"]) $(id).addEventListener("change", () => depo.yaz("sema:bicim", $("bicimAyri").checked ? "ayri" : "tek"));
-  $("arsiveEkle").addEventListener("change", () => depo.yaz("sema:arsivle", $("arsiveEkle").checked));
+  $("projeyeKaydet").addEventListener("change", () => depo.yaz("sema:projele", $("projeyeKaydet").checked));
 
   // ---------------------------------------------------------------- geri alma (Ctrl+Z)
   // Kutuya yazarken Ctrl+Z tarayıcının kendi geri almasıdır; kutu dışında ya da kutuda henüz yazılmamışken
@@ -308,9 +310,9 @@
   rozetler();
   durum("PDF'i sürükleyip bırakın veya PDF aç ile seçin. Birden çok PDF Toplu sekmesinde birlikte işlenir.");
 
-  Bulut.hazir.then(async ({ db, assets }) => {
+  Bulut.hazir.then(async ({ db, projeler }) => {
     hal.db = db;
-    hal.assets = assets;
+    hal.projeler = projeler;
     hal.kullanici = await Bulut.kullanici;
     haplar();
     olay.emit("bulut");

@@ -1,5 +1,5 @@
-// Yetenekler: veritabanı (kütüphane, ayarlar, arşiv kaydı), dosya deposu (arşiv) ve kullanıcı kimliği.
-// ELECTRICX içinde yerel-yetenek.js sağlar; claude.ai'de açılırsa oranın kendi yetenekleri kullanılır.
+// Yetenekler: veritabanı (kütüphane, ayarlar), şema projeleri (klasörler) ve kullanıcı kimliği.
+// ELECTRICX içinde yerel-yetenek.js sağlar; claude.ai'de açılırsa oranın kendi yetenekleri kullanılır (orada projeler yoktur).
 (function () {
   "use strict";
   const yetenek = (ad) => {
@@ -7,8 +7,8 @@
       return window.claude && typeof window.claude.use === "function" ? window.claude.use(ad).catch(() => null) : Promise.resolve(null);
     } catch (e) { return Promise.resolve(null); }
   };
-  const hazir = Promise.all(["db", "downloads", "assets", "user"].map(yetenek))
-    .then(([db, downloads, assets, user]) => ({ db, downloads, assets, user }));
+  const hazir = Promise.all(["db", "downloads", "projeler", "user"].map(yetenek))
+    .then(([db, downloads, projeler, user]) => ({ db, downloads, projeler, user }));
 
   const kullanici = hazir.then(async ({ user }) => {
     if (!user) return { id: null, sahip: false, duzenleyebilir: false };
@@ -46,14 +46,5 @@
     return "tarayici";
   }
 
-  /** Arşivdeki dosyanın baytları. */
-  async function dosyaAl(id) {
-    const { assets } = await hazir;
-    if (assets && assets.oku) return assets.oku(id);
-    const r = await fetch("/_blob/" + id);
-    if (!r.ok) throw new Error("dosya arşivde bulunamadı");
-    return new Uint8Array(await r.arrayBuffer());
-  }
-
-  window.Bulut = { hazir, kullanici, adlar, kaydet, dosyaAl };
+  window.Bulut = { hazir, kullanici, adlar, kaydet };
 })();

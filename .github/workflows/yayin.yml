@@ -62,9 +62,9 @@ jobs:
       - name: R&AX (GitHub deposu)
         working-directory: apps/rax
         run: node --test test/github.test.js
-      - name: ELECTRICX (GitHub deposu)
+      - name: ELECTRICX (GitHub deposu, şema projeleri)
         working-directory: apps/electricx
-        run: node --test test/ex-github.test.js
+        run: node --test test/ex-github.test.js test/sema-proje.test.mjs
       - name: LayoutX
         working-directory: apps/layoutx
         run: |

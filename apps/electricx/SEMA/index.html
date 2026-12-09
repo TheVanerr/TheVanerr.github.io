@@ -213,6 +213,10 @@
   .liste-satir .ad { font-weight: 600; overflow-wrap: anywhere; }
   .liste-satir small { display: block; color: var(--soluk); font-size: 12px; font-weight: 400; }
   .liste-satir .islem { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+  .liste-satir.secili { box-shadow: inset 3px 0 0 var(--kirmizi); }
+  .son-projeler { margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.14); }
+  .son-projeler h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--masa-soluk); text-transform: uppercase; letter-spacing: .04em; }
+  .son-projeler .son-liste { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
   .olcer { height: 6px; background: var(--cizgi); border-radius: 3px; overflow: hidden; width: 160px; }
   .olcer i { display: block; height: 100%; background: var(--kirmizi); }
   .birakma-kutu { border: 2px dashed var(--kenar); border-radius: 8px; padding: 22px; text-align: center; color: var(--soluk); background: var(--yuzey); margin-bottom: 12px; }
@@ -309,8 +313,8 @@
       <h4>Kaydetme biçimi</h4>
       <label class="secim"><input type="radio" name="bicim" id="bicimTek" value="tek" checked><span>Tek PDF<small>Seçilen tüm diller tek dosyada</small></span></label>
       <label class="secim"><input type="radio" name="bicim" id="bicimAyri" value="ayri"><span>Her dil ayrı PDF<small>Tek zip içinde, dil başına bir dosya</small></span></label>
-      <h4>Arşiv</h4>
-      <label class="secim" id="arsivSecim"><input type="checkbox" id="arsiveEkle" checked><span>Arşive ekle<small id="arsivNot">Bırakılan PDF ayarlarıyla, kaydedilen çıktı kaynağıyla saklanır; Arşiv sekmesinden yeniden çevrilir</small></span></label>
+      <h4>Proje</h4>
+      <label class="secim" id="projeSecim"><input type="checkbox" id="projeyeKaydet" checked><span>Projeye kaydet<small id="projeNot">Bırakılan PDF ayarlarıyla, kaydedilen çıktılar sürümleriyle projesinde saklanır</small></span></label>
     </div>
   </div>
 </header>
@@ -319,7 +323,7 @@
     <button type="button" role="tab" id="sekme-onizleme" aria-selected="true" aria-controls="onizleme">Önizleme</button>
     <button type="button" role="tab" id="sekme-terimler" aria-selected="false" aria-controls="terimler">Terimler <span class="rozet sakin" id="eksikRozet">0</span><span class="rozet bilgi" id="onayRozet" hidden>0</span></button>
     <button type="button" role="tab" id="sekme-toplu" aria-selected="false" aria-controls="toplu">Toplu <span class="rozet sakin" id="topluRozet" hidden>0</span></button>
-    <button type="button" role="tab" id="sekme-arsiv" aria-selected="false" aria-controls="arsiv">Arşiv</button>
+    <button type="button" role="tab" id="sekme-projeler" aria-selected="false" aria-controls="projeler">Projeler</button>
     <button type="button" role="tab" id="sekme-tasarimlar" aria-selected="false" aria-controls="tasarimlar">Tasarımlar</button>
     <button type="button" role="tab" id="sekme-ayarlar" aria-selected="false" aria-controls="ayarlar">Ayarlar</button>
   </div>
@@ -342,6 +346,7 @@
             <li>Karşılığı olmayanlar sağda Eksik listesinde</li>
             <li>Çeviri boş alana sığdırılır</li>
           </ul>
+          <div class="son-projeler" id="sonProjeler" hidden></div>
         </div>
       </div>
       <div class="paftalar" id="paftalar" hidden></div>
@@ -362,7 +367,7 @@
 
   <section class="gorunum panel yatay" id="terimler" role="tabpanel" aria-labelledby="sekme-terimler" hidden></section>
   <section class="gorunum panel yatay" id="toplu" role="tabpanel" aria-labelledby="sekme-toplu" hidden></section>
-  <section class="gorunum panel yatay" id="arsiv" role="tabpanel" aria-labelledby="sekme-arsiv" hidden></section>
+  <section class="gorunum panel yatay" id="projeler" role="tabpanel" aria-labelledby="sekme-projeler" hidden></section>
   <section class="gorunum panel yatay" id="tasarimlar" role="tabpanel" aria-labelledby="sekme-tasarimlar" hidden>
     <div class="panel-ust">
       <h2>Tasarımlar</h2>
@@ -397,7 +402,7 @@
 <script src="uygulama/hafiza.js"></script>
 <script src="uygulama/ceviri.js"></script>
 <script src="uygulama/birlestir.js"></script>
-<script src="uygulama/arsiv-kayit.js"></script>
+<script src="uygulama/proje-kayit.js"></script>
 <script src="uygulama/yerel-yetenek.js"></script>
 <script src="uygulama/bulut.js"></script>
 <script src="uygulama/zip.js"></script>
@@ -407,7 +412,7 @@
 <script src="uygulama/arayuz/duzenleyici.js"></script>
 <script src="uygulama/arayuz/terimler.js"></script>
 <script src="uygulama/arayuz/toplu.js"></script>
-<script src="uygulama/arayuz/arsiv.js"></script>
+<script src="uygulama/arayuz/projeler.js"></script>
 <script src="uygulama/arayuz/galeri.js"></script>
 <script src="uygulama/arayuz/ayarlar.js"></script>
 <script src="uygulama/arayuz/ana.js"></script>

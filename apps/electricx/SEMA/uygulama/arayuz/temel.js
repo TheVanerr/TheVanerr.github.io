@@ -126,7 +126,7 @@
   }
 
   // ---------------------------------------------------------------- sekmeler
-  const SEKMELER = ["onizleme", "terimler", "toplu", "arsiv", "tasarimlar", "ayarlar"];
+  const SEKMELER = ["onizleme", "terimler", "toplu", "projeler", "tasarimlar", "ayarlar"];
   function sekmeAc(ad) {
     if (!SEKMELER.includes(ad)) ad = "onizleme";
     hal.sekme = ad;
