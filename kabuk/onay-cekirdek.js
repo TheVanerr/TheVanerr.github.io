@@ -1,6 +1,6 @@
 /* DOCX belge onayı (makine sayfası > belge > "Onayla → Drive") çekirdeği: Drive'daki yol ve ad, onay kaydı, "onaydan
    sonra değişti" kararı, Drive bağlantısı ayarı ve köprü yanıtı. Tarayıcıya bağlı değildir; test araclar/onay-test.js.
-   Akış (kabuk/onay.js): belgenin PDF'i Toplu PDF'in motoruyla üretilir (LayoutX'te depodaki son çıktı PDF'i alınır),
+   Akış (kabuk/onay.js): belgenin PDF'i Toplu PDF'in motoruyla üretilir,
    Apps Script köprüsüyle (docx-veri/kalitex/drive-kopru/Kod.gs > belgeYukle) Drive'a yüklenir:
      Machine Documents/<FİRMA>/<seri>-<FİRMA>-<MODEL>/<seri>-<FİRMA>-<MODEL> <BELGE ADI>.pdf
    Aynı adlı dosya varsa yerinde değişir (dosya kimliği ve bağlantısı aynı kalır). Onay kaydı docx-veri'de
@@ -19,13 +19,6 @@
   const PDF_EN = 20 * 1024 * 1024; // yüklenecek PDF en çok (base64'le ~27 MB; Apps Script isteği 50 MB'a kadar)
   const KAYIT_SURUM = 1;
 
-  /* LayoutX PDF'i DOCX'te üretilmez (TURLER > pdfYok): depodaki proje klasöründe son çıktı varsa o yüklenir.
-     Çıktı adları LayoutX'in OUTPUT_RE'siyle (apps/layoutx/app/web.js): "<klasör> INSTALLATION LAYOUT.pdf" (yeni),
-     "<dosya_adi>-Layout[-TR-EN].pdf" (eski). Bölüm seçimiyle alınan "-secim" çıktısı eksik olduğu için alınmaz. */
-  const DEPO_PDF = {
-    layout: { klasor: (b) => `projects/${b.ad}`, desen: /(-Layout(-[A-Z]{2})*| INSTALLATION LAYOUT)\.pdf$/i }
-  };
-
   /** Drive'daki klasör ya da dosya adı geçerli mi (Kod.gs > adDenetle ile aynı kural) */
   function adGecerli(s) {
     const a = String(s == null ? '' : s);
@@ -34,7 +27,7 @@
 
   /**
    * Belgenin onay planı (Toplu PDF'in planından: aynı PDF adı). m: makine (makine-cekirdek > topla), b: belge.
-   * @returns { belge, tur, dosya, klasorler: [FİRMA, makine adı], uret: { sayfa } | depo: { klasor, desen } } ya da { belge, tur, yok }
+   * @returns { belge, tur, dosya, klasorler: [FİRMA, makine adı], uret: { sayfa }, toplu } ya da { belge, tur, yok }
    */
   function plan(m, b) {
     const t = C.TUR.get(b.tur);
@@ -44,26 +37,12 @@
     if (!firma) return { belge: b, tur: t, yok: 'Makinenin firma kodu belli değil (proje klasör adı "<seri>-<FİRMA>-<MODEL>" olmalı)' };
     if (!m.model) return { belge: b, tur: t, yok: 'Makinenin modeli belli değil (proje klasör adı "<seri>-<FİRMA>-<MODEL>" olmalı)' };
     const klasorler = [firma, makine];
-    let p = C.topluPlan(m).find((x) => x.belge === b || (x.belge && x.belge.id === b.id));
+    const p = C.topluPlan(m).find((x) => x.belge === b || (x.belge && x.belge.id === b.id));
     if (!p) return { belge: b, tur: t, yok: 'Bu belgenin PDF\'i yok' };
-    const depo = DEPO_PDF[b.tur];
-    if (p.yok && depo) p = { belge: b, tur: t, dosya: `${C.dosyaTemizle(`${makine} ${t.pdf}`)}.pdf`, depo: { klasor: depo.klasor(b), desen: depo.desen } };
     if (p.yok) return { belge: b, tur: t, yok: p.yok };
     if (![...klasorler, p.dosya].every(adGecerli)) return { belge: b, tur: t, yok: 'Makine ya da PDF adı Drive için uygun değil' };
-    const out = { belge: b, tur: t, dosya: p.dosya, klasorler };
-    if (p.depo) out.depo = p.depo;
-    else out.uret = { sayfa: p.sayfa };
     // Toplu PDF'in motoru plandaki satırı bekler (belge, tur, sayfa, dosya)
-    out.toplu = p.depo ? null : p;
-    return out;
-  }
-
-  /** LayoutX: proje klasöründeki dosya adları → yüklenecek çıktı PDF'i (yeni ad önce, sonra en çok dilli eski ad); yoksa null */
-  function depoPdfSec(adlar, desen) {
-    const uyan = (adlar || []).filter((a) => typeof a === 'string' && desen.test(a) && !/-secim\.pdf$/i.test(a));
-    if (!uyan.length) return null;
-    const puan = (a) => (/ INSTALLATION LAYOUT\.pdf$/i.test(a) ? 1000 : 0) + (a.match(/-[A-Z]{2}(?=-|\.pdf$)/gi) || []).length;
-    return uyan.slice().sort((x, y) => puan(y) - puan(x) || x.localeCompare(y))[0];
+    return { belge: b, tur: t, dosya: p.dosya, klasorler, uret: { sayfa: p.sayfa }, toplu: p };
   }
 
   /* ─── Onay kaydı: docx/onaylar/<seri>.json ─────────────── */
@@ -107,7 +86,6 @@
       drive: { id: String((giris.drive && giris.drive.id) || ''), url: String((giris.drive && giris.drive.url) || '') },
       kaynak: kaynakNormal(giris.kaynak)
     };
-    if (giris.depoPdf) g.depoPdf = kaynakNormal([giris.depoPdf])[0] || null;
     const belgeler = Object.assign({}, k.belgeler, { [belgeId]: g });
     // Kimliğe göre sıralı: kaydın farkı commit'te okunur kalsın
     const sirali = {};
@@ -188,8 +166,8 @@
   }
 
   return {
-    KOK_KLASOR, KAYIT_KLASORU, AYAR_ANAHTARI, AD_EN, PDF_EN, DEPO_PDF,
-    adGecerli, plan, depoPdfSec, kayitYolu, kaynakNormal, kayitCoz, kayitBirlestir, kayitMetni, onayDurumu, gitBlobBasligi,
+    KOK_KLASOR, KAYIT_KLASORU, AYAR_ANAHTARI, AD_EN, PDF_EN,
+    adGecerli, plan, kayitYolu, kaynakNormal, kayitCoz, kayitBirlestir, kayitMetni, onayDurumu, gitBlobBasligi,
     urlNormal, sifreNormal, ayarCoz, yanitCoz
   };
 });

@@ -76,7 +76,7 @@ jobs:
         run: |
           python -m py_compile layout_app.py layout_db.py tools/build_site.py
           python tools/test_layout_db.py
-          node --test test/web-anahtar.test.js
+          node --test test/web-anahtar.test.js test/docx-pdf.test.js
 
   # Site ayrı işte üretilip yüklenir; dağıtım ayrı işte, paket kesinleştikten sonra başlar
   # (aynı işte yükleyip hemen dağıtınca deploy-pages paketi bazen bulamıyor: "No artifacts named github-pages").

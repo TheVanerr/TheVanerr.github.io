@@ -7,9 +7,9 @@ const SURUM = '__BUILD__';
 const CACHE = `layoutx-${SURUM}`;
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
-  'app/app.css', 'app/app.js', 'app/checks.js', 'app/form.js', 'app/i18n.js', 'app/i18n-dict.js', 'app/sections.js', 'app/studio.js', 'app/web.js',
+  'app/app.css', 'app/app.js', 'app/checks.js', 'app/form.js', 'app/i18n.js', 'app/i18n-dict.js', 'app/sections.js', 'app/studio.js', 'app/web.js', 'app/docx-pdf.js',
   'app/icon.png', 'app/icons/icon-192.png', 'app/icons/icon-512.png', 'app/icons/maskable-512.png', 'app/icons/apple-touch-icon.png', 'app/icons/icon.svg',
-  'belge/belge.css', 'belge/belge.js', 'belge/kaynak.js',
+  'belge/belge.css', 'belge/belge.js', 'belge/kaynak.js', 'belge/pdf/pdf.js', 'belge/pdf/pdf-dom.js',
   'belge/fonts/selawk.ttf', 'belge/fonts/selawksb.ttf', 'belge/fonts/selawkb.ttf', 'belge/fonts/Carlito-Regular.ttf', 'belge/fonts/Carlito-Bold.ttf',
   'belge/logos/dolfin.png', 'belge/logos/enva.svg', 'belge/logos/vico.png', 'belge/logos/ksystem.png',
   'tools/sablon-layout-veri.json'

@@ -20,7 +20,7 @@
      sayfanın window.DocxPdf kancasını çağırır). Yoksa (pdfYok: nedeni) Toplu PDF o belgeyi üretemez. */
   const TURLER = [
     { id: 'layout', ad: 'Layout paftası', kisa: 'Layout', uygulama: 'layoutx', grup: 'Mühendislik', pdf: 'INSTALLATION LAYOUT',
-      pdfYok: 'LayoutX PDF\'i yalnız LayoutX masaüstü programında üretilir (PDF iste düğmesi)' },
+      pdfSayfa: 'apps/layoutx/index.html' },
     { id: 'pid', ad: 'P&ID diyagramı', kisa: 'P&ID', uygulama: 'ppx', grup: 'Mühendislik', pdf: 'P&ID DIAGRAM',
       pdfSayfa: 'apps/ppx/P-IDX/P&ID/codes/cizim.html' },
     { id: 'pnomatik', ad: 'Pnömatik diyagram', kisa: 'Pnömatik', uygulama: 'ppx', grup: 'Mühendislik', pdf: 'PNEUMATIC DIAGRAM',

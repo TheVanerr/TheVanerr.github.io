@@ -931,7 +931,6 @@
         const token = ortakAnahtar();
         return token ? { repo: ORTAK_DEPO, token, klasor: '', api: apiAdresi({ uygulama: 'docx' }, null) } : null;
       },
-      uygulamaDeposu: (uygulama) => (durumlar.get(uygulama) || {}).ayar || null,
       gh,
       depoKoku,
       depoBayt,

@@ -202,12 +202,14 @@ test('Toplu PDF: ortak ad, klasör, plan; sayfası olan her türün dosyası var
   assert.strictEqual(C.dosyaTemizle('a/b: c?. '), 'a-b- c-');
   const plan = C.topluPlan(m);
   assert.deepStrictEqual(plan.filter((p) => p.dosya).map((p) => p.dosya), [
+    '1234567-FIRMA-MAKINE 1 INSTALLATION LAYOUT.pdf',
     '1234567-FIRMA-MAKINE 1 ELECTRICAL SCHEMATIC.pdf',
     '1234567-FIRMA-MAKINE 1 RISK ASSESSMENT REPORT.pdf',
     '1234567-FIRMA-MAKINE 1 LVD TEST REPORT.pdf',
     '1234567-FIRMA-MAKINE 1 LVD TEST REPORT (2).pdf'
   ]);
-  assert.deepStrictEqual(plan.filter((p) => p.yok).map((p) => p.tur.id), ['layout']);
+  assert.deepStrictEqual(plan.filter((p) => p.yok).map((p) => p.tur.id), [], 'LayoutX dahil her belge üretilir');
+  assert.strictEqual(plan[0].sayfa, 'apps/layoutx/index.html');
   assert.ok(!plan.some((p) => p.tur.id === 'kodlar'), 'makine kodlarının PDF\'i yok');
   for (const t of C.TURLER) {
     if (t.pdfSayfa) assert.ok(fs.existsSync(path.join(kok, t.pdfSayfa)), `${t.id}: ${t.pdfSayfa} yok`);

@@ -32,6 +32,11 @@ kurulmuş uygulama kaldırılıp bu adresten yeniden kurulur. Veriler GitHub'dak
   Test: `node --test test/web-anahtar.test.js` (sahte anahtar ve sahte GitHub; anahtar seçimi ve uyarılar).
 - Kapak, metinler, önizleme, HTML indirme ve PDF (tarayıcının "PDF olarak kaydet"i) çalışır.
   STEP okuma ve görünüm üretme yalnız masaüstündedir; üretilen görünümler veritabanıyla web'e gelir.
+- DOCX makine sayfası (Toplu PDF, Onayla → Drive, Toplu onay) yerleşim planının PDF'ini web sürümünden kendisi üretir:
+  `index.html?docx-pdf=1` gizli çerçevede açılır, `app/docx-pdf.js` (`window.DocxPdf`) paftayı TR, EN ve DE kapaklarıyla
+  baskı kipinde dizer, `belge/pdf/` motoru vektör PDF'e çizer (masaüstünde PDF basmak ya da depoya PDF koymak gerekmez).
+  Bu kipte arayüz açılmaz, proje değişmez. Ayrıntı ve deneme: [belge/pdf/README.md](belge/pdf/README.md);
+  test: `node --test test/docx-pdf.test.js`.
 - Yerelde deneme: `python tools/build_site.py _site` → `_site` klasörünü herhangi bir statik sunucuyla açın
   (`?web=1` masaüstü sunucusunda da web kipini zorlar).
 
@@ -41,10 +46,10 @@ kurulmuş uygulama kaldırılıp bu adresten yeniden kurulur. Veriler GitHub'dak
 |---|---|
 | `layout_app.py` | Yerel sunucu (http://127.0.0.1:8765) |
 | `layout_db.py` | Veritabanı: GitHub deposuyla eşitleme |
-| `app/` | Arayüz (`web.js`: web kipi depolama + eşitleme, `baslat.html`: masaüstü başlatma sayfası, `icons/`) |
+| `app/` | Arayüz (`web.js`: web kipi depolama + eşitleme, `docx-pdf.js`: DOCX'in PDF kancası, `baslat.html`: masaüstü başlatma sayfası, `icons/`) |
 | `.github/workflows/pages.yml` | GitHub Pages yayını |
 | `index.html` · `manifest.webmanifest` · `sw.js` | Uygulama sayfası (masaüstü ve web aynı) · PWA |
-| `belge/` | Belge üretimi ve çalışma zamanı (`kaynak.js`, `belge.js`, `belge.css`), logolar, yazı tipleri |
+| `belge/` | Belge üretimi ve çalışma zamanı (`kaynak.js`, `belge.js`, `belge.css`), PDF motoru (`pdf/`), logolar, yazı tipleri |
 | `tools/` | STEP okuma, görünümler, şablon, çeviri sözlüğü, site üretimi, test |
 | `projects/` | Projeler (programla gelmez; veritabanı deposundan eşitlenir) |
 

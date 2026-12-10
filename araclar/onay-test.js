@@ -57,21 +57,14 @@ test('Drive yolu: PDF\'i olmayan tür, firmasız ya da modelsiz makine onaylanam
   assert.match(O.plan(modelsiz, belge(m, 'bom')).yok, /modeli/);
 });
 
-test('LayoutX: PDF depodaki son çıktıdan, adı ortak biçimde', () => {
+test('LayoutX: PDF diğer belgeler gibi LayoutX\'in kancasıyla üretilir, adı ortak biçimde', () => {
   const m = makine();
   const p = O.plan(m, belge(m, 'layout'));
   assert.ok(!p.yok);
-  assert.ok(!p.uret && p.depo, 'üretilmez, depodan alınır');
-  assert.strictEqual(p.depo.klasor, 'projects/1234567-ORNEKF-MAKINE 1');
+  assert.deepStrictEqual(p.uret, { sayfa: 'apps/layoutx/index.html' });
+  assert.strictEqual(p.toplu.sayfa, 'apps/layoutx/index.html');
+  assert.ok(!('depo' in p), 'depodaki çıktı PDF\'i aranmaz');
   assert.strictEqual(p.dosya, '1234567-ORNEKF-MAKINE 1 INSTALLATION LAYOUT.pdf');
-  const d = p.depo.desen;
-  assert.strictEqual(O.depoPdfSec(['1234567-ORNEKF-MAKINE 1.pdf', 'proje.json'], d), null, 'imalat resmi çıktı değildir');
-  assert.strictEqual(O.depoPdfSec(['1234567-ORNEKF-MAKINE-1-Layout-TR.pdf', '1234567-ORNEKF-MAKINE-1-Layout-TR-EN.pdf'], d),
-    '1234567-ORNEKF-MAKINE-1-Layout-TR-EN.pdf', 'eski adlarda en çok dilli');
-  assert.strictEqual(O.depoPdfSec(['1234567-ORNEKF-MAKINE-1-Layout-TR-EN.pdf', '1234567-ORNEKF-MAKINE 1 INSTALLATION LAYOUT.pdf'], d),
-    '1234567-ORNEKF-MAKINE 1 INSTALLATION LAYOUT.pdf', 'yeni ad önce');
-  assert.strictEqual(O.depoPdfSec(['1234567-ORNEKF-MAKINE-1-Layout-TR-secim.pdf'], d), null, 'bölüm seçimli çıktı eksiktir');
-  assert.strictEqual(O.depoPdfSec(['x-Layout-TR.html'], d), null);
 });
 
 test('Drive adı denetimi: bölü yok, boş değil, en çok 150, nokta ile başlamaz', () => {
@@ -103,12 +96,11 @@ test('onay kaydı: birleştirme öbür belgeleri korur, aynı belgeyi yeniler, k
   assert.deepStrictEqual(ikinci.belgeler['rax|risk|x'], ilk.belgeler['rax|risk|x'], 'öbür belge aynen kalır');
   const ucuncu = O.kayitBirlestir(O.kayitMetni(ikinci), '1234567', 'rax|risk|x', {
     zaman: '2026-12-03T08:00:00.000Z', tur: 'risk', pdf: 'r.pdf', boyut: 11, drive: { id: 'd1', url: 'https://drive.google.com/file/d/d1/view' },
-    kaynak: [{ yol: 'projects/x/00-proje.md', sha: SHA('3') }], depoPdf: { yol: 'projects/x/x.pdf', sha: SHA('4') }
+    kaynak: [{ yol: 'projects/x/00-proje.md', sha: SHA('3') }]
   });
   assert.strictEqual(Object.keys(ucuncu.belgeler).length, 2);
   assert.strictEqual(ucuncu.belgeler['rax|risk|x'].zaman, '2026-12-03T08:00:00.000Z');
   assert.deepStrictEqual(ucuncu.belgeler['rax|risk|x'].kaynak, [{ yol: 'projects/x/00-proje.md', sha: SHA('3') }]);
-  assert.deepStrictEqual(ucuncu.belgeler['rax|risk|x'].depoPdf, { yol: 'projects/x/x.pdf', sha: SHA('4') });
   assert.strictEqual(ucuncu.belgeler['bomx|bom|y'].drive.id, 'd2');
   assert.ok(O.kayitMetni(ucuncu).endsWith('}\n'));
   assert.ok(!/sifre|token/i.test(O.kayitMetni(ucuncu)), 'kayıtta şifre / anahtar yok');

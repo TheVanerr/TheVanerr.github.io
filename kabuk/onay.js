@@ -1,7 +1,7 @@
 /* DOCX belge onayı: makine sayfasında her belgenin altında "Onayla → Drive", başlıkta "Toplu onay → Drive" (bütün
    belgeler sırayla, aşağıda topluOnayla); kurallar kabuk/onay-cekirdek.js.
    Tıklanınca belgenin PDF'i Toplu PDF'in motoruyla üretilir (kabuk/toplu-pdf.js > pdfUret: gizli çerçeve, ?docx-pdf=1,
-   window.DocxPdf.uret, bütün diller tek PDF); LayoutX'te depodaki son çıktı PDF'i alınır. PDF Apps Script köprüsüyle
+   window.DocxPdf.uret, bütün diller tek PDF). PDF Apps Script köprüsüyle
    (docx-veri/kalitex/drive-kopru/Kod.gs > belgeYukle) Drive'a, "Machine Documents/<FİRMA>/<seri>-<FİRMA>-<MODEL>/"
    altına yüklenir; aynı adlı dosya yerinde değişir (bağlantısı aynı kalır). Sonra onay docx-veri'ye yazılır
    (docx/onaylar/<seri>.json, GitHub içerik API'siyle, ortak anahtarla).
@@ -165,30 +165,6 @@
     return out;
   }
 
-  /* ─── LayoutX: depodaki son çıktı PDF'i ─────────────────── */
-
-  const depoPdfler = new Map(); // belge kimliği → { durum: 'araniyor' | 'var' | 'yok', ad, yol, sha, boyut, hata, dep }
-
-  function depoPdfAra(m, b, p) {
-    const anahtar = `${b.id}|${(b.dosyalar || []).map((f) => f.sha || '').join(',')}`;
-    let k = depoPdfler.get(b.id);
-    if (k && k.anahtar === anahtar) return k; // hata da saklanır (belge değişince ya da sayfa yenilenince yeniden aranır)
-    k = { anahtar, durum: 'araniyor' };
-    depoPdfler.set(b.id, k);
-    k.soz = (async () => {
-      const dep = B.uygulamaDeposu(b.uygulama);
-      if (!dep) throw new Error('LAYOUTX bu tarayıcıda depoya bağlı değil');
-      const klasor = `${dep.klasor ? `${dep.klasor}/` : ''}${p.depo.klasor}`;
-      const v = await B.gh(`${B.depoKoku(dep)}/contents/${yolKodla(klasor)}`, dep.token, true);
-      const liste = Array.isArray(v) ? v.filter((e) => e.type === 'file') : [];
-      const ad = O.depoPdfSec(liste.map((e) => e.name), p.depo.desen);
-      const e = ad && liste.find((x) => x.name === ad);
-      if (!e) Object.assign(k, { durum: 'yok' });
-      else Object.assign(k, { durum: 'var', ad, yol: `${p.depo.klasor}/${ad}`, sha: e.sha, boyut: e.size || 0, dep });
-    })().catch((e) => Object.assign(k, { durum: 'hata', hata: hataYazi(e) })).then(() => yenidenCiz(m.seri));
-    return k;
-  }
-
   /* ─── Makine sayfasındaki satır ──────────────────────────── */
 
   const satirlar = new Map(); // seri → Set<satır>
@@ -196,18 +172,11 @@
   const notlar = new Map(); // belge kimliği → { sinif, metin, url }
   const durumlar = new Map(); // belge kimliği → { imza, sonuc } (onay durumu hesabı)
 
-  /** Düğmenin engeli (yoksa ''): sırayla belge, anahtar, LayoutX PDF'i, Drive bağlantısı */
+  /** Düğmenin engeli (yoksa ''): sırayla belge, anahtar, PDF motoru, Drive bağlantısı */
   function engel(m, b, p) {
     if (p.yok) return p.yok;
     if (!B.ortakDepo()) return 'GitHub anahtarı yok: onay kaydı docx-veri\'ye yazılır (ana ekran > Veri bağlantısı)';
-    if (p.uret && !(window.DocxTopluPdf && window.DocxTopluPdf.pdfUret)) return 'PDF motoru yüklenmedi (kabuk/toplu-pdf.js)';
-    if (p.depo) {
-      const d = depoPdfAra(m, b, p);
-      if (d.durum === 'araniyor') return 'Depodaki LayoutX PDF\'i aranıyor…';
-      if (d.durum === 'hata') return `LayoutX PDF'i aranamadı: ${d.hata}`;
-      // LayoutX'in eşitlemesi çıktı PDF'lerini depoya göndermez (apps/layoutx/layout_db.py > OUTPUT_RE): elle eklenir
-      if (d.durum === 'yok') return `Depoda bu projenin LayoutX PDF'i yok (layoutx/${p.depo.klasor}/… INSTALLATION LAYOUT.pdf ya da eski …-Layout….pdf). LayoutX eşitlemesi çıktı PDF'ini depoya göndermez: PDF'i LayoutX masaüstünde üretip o klasöre koyun ve docx-veri'ye gönderin`;
-    }
+    if (!(window.DocxTopluPdf && window.DocxTopluPdf.pdfUret)) return 'PDF motoru yüklenmedi (kabuk/toplu-pdf.js)';
     if (!ayar().tamam) return 'Drive bağlantısı kurulmamış: önce ana ekran > Veri bağlantısı > Drive bağlantısı (köprü adresi ve DOCX şifresi)';
     return '';
   }
@@ -341,19 +310,8 @@
     try {
       // Onaylanan içerik: tıklama anındaki kaynaklar
       const kaynak = await guncelKaynak(b);
-      let bayt;
-      let depoPdf = null;
-      if (p.uret) {
-        asama('PDF üretiliyor…');
-        bayt = (await window.DocxTopluPdf.pdfUret(p.toplu)).bayt;
-      } else {
-        const d = depoPdfler.get(b.id);
-        if (!d || d.durum !== 'var') throw new Error('Depoda LayoutX PDF\'i bulunamadı');
-        asama('PDF indiriliyor…');
-        bayt = await B.depoBayt(d.dep, d.sha);
-        if (bayt.length < 5 || String.fromCharCode(...bayt.subarray(0, 4)) !== '%PDF') throw new Error(`${d.ad} PDF değil`);
-        depoPdf = { yol: d.yol, sha: d.sha };
-      }
+      asama('PDF üretiliyor…');
+      const bayt = (await window.DocxTopluPdf.pdfUret(p.toplu)).bayt;
       if (bayt.length > O.PDF_EN) throw new Error(`PDF çok büyük (${Math.round(bayt.length / 1048576)} MB; en çok ${O.PDF_EN / 1048576} MB)`);
       asama('Drive\'a yükleniyor…');
       const y = await kopru(a, { islem: 'belgeYukle', firma: p.klasorler[0], makine: p.klasorler[1], ad: p.dosya, veri: B.base64(bayt) });
@@ -361,7 +319,7 @@
       asama('Onay kaydediliyor…');
       const tur = window.DocxMakineCekirdek.TUR.get(b.tur);
       await kayitYaz(m.seri, b.id, {
-        tur: b.tur, pdf: p.dosya, boyut: bayt.length, drive: { id: y.id, url: y.url }, kaynak, depoPdf
+        tur: b.tur, pdf: p.dosya, boyut: bayt.length, drive: { id: y.id, url: y.url }, kaynak
       }, `docx: ${m.seri} ${tur.kisa || tur.ad} onaylandı (Drive)`);
       notlar.delete(b.id);
       durumlar.delete(b.id);
@@ -389,7 +347,7 @@
 
   function onaylanabilirler(m) {
     const T = window.DocxMakineCekirdek.TUR;
-    // PDF'i hiç olmayan belge (ör. P&PX kod kaydı) toplu onaya girmez; adı ya da LayoutX PDF'i eksik olan girer, atlanır
+    // PDF'i hiç olmayan belge (ör. P&PX kod kaydı) toplu onaya girmez; adı eksik olan girer, atlanır (nedeni kartında)
     return m.belgeler.filter((b) => {
       const t = T.get(b.tur);
       if (!t || !t.pdf) return false;
@@ -465,10 +423,6 @@
         topluCiz(m.seri);
         const tur = T.get(b.tur);
         const p = O.plan(m, b);
-        if (p.depo) {
-          const k = depoPdfAra(m, b, p);
-          if (k.soz) await k.soz.catch(() => {});
-        }
         const neden = engel(m, b, p);
         if (neden) {
           atlanan.push(tur.ad);
@@ -506,7 +460,7 @@
   }
 
   window.DocxOnay = {
-    /** Makine sayfası bağlamı verir: { ortakDepo, uygulamaDeposu, gh, depoKoku, depoBayt, base64, yerelBekliyor, yerelBayt,
+    /** Makine sayfası bağlamı verir: { ortakDepo, gh, depoKoku, depoBayt, base64, yerelBekliyor, yerelBayt,
         klasorDosyalari, bildir } */
     baglan(baglam) { B = baglam; },
     satir,
@@ -514,6 +468,6 @@
     kopru,
     ayar,
     // Testler için
-    durum: (seri) => ({ kayit: kayitlar.get(seri) || null, calisan: [...calisan], toplu: topluDurum.get(seri) || null, notlar: [...notlar], depoPdfler: [...depoPdfler].map(([id, k]) => [id, k.durum, k.hata || '']) })
+    durum: (seri) => ({ kayit: kayitlar.get(seri) || null, calisan: [...calisan], toplu: topluDurum.get(seri) || null, notlar: [...notlar] })
   };
 })();

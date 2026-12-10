@@ -2026,6 +2026,7 @@ const LayoutApp = (() => {
     }
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  // DOCX Toplu PDF (?docx-pdf=1, app/docx-pdf.js): yalnız kanca çalışır, arayüz açılmaz
+  if (!window.LX_DOCX_PDF) document.addEventListener('DOMContentLoaded', init);
   return { state, openProject, showHome };
 })();

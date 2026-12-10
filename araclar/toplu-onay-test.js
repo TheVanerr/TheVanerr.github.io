@@ -101,7 +101,6 @@ function sayfa({ onay = true, driveVar = true, pdfHata = null } = {}) {
   const D = ortam.window.DocxOnay;
   D.baglan({
     ortakDepo: () => ({ repo: 'ornek/veri', token: 'x', klasor: '', api: 'https://api.github.com' }),
-    uygulamaDeposu: () => null, // LayoutX depoya bağlı değil: toplu onayda atlanır
     gh: async () => (onayKaydi == null ? null : { sha: kayitSha, encoding: 'base64', content: Buffer.from(onayKaydi).toString('base64') }),
     depoKoku: () => 'https://api.github.com/repos/ornek/veri',
     depoBayt: async () => new Uint8Array(),
@@ -168,7 +167,7 @@ test('vazgeçilirse hiçbir şey yüklenmez', async () => {
   assert.equal(toplu.textContent, 'Toplu onay → Drive');
 });
 
-test('bütün belgeler sırayla Drive\'a ve onay kaydına; LayoutX (depo PDF\'i yok) atlanır; özet yazılır', async () => {
+test('bütün belgeler (LayoutX dahil) sırayla üretilip Drive\'a ve onay kaydına; özet yazılır', async () => {
   const s = sayfa();
   const m = makine();
   const { toplu, satirlar } = ciz(s, m);
@@ -176,17 +175,19 @@ test('bütün belgeler sırayla Drive\'a ve onay kaydına; LayoutX (depo PDF\'i 
   toplu.tikla();
   await bekle(() => s.bildirimler.some((b) => /^Toplu onay:/.test(b)), 'özet');
   const ozet = s.bildirimler.find((b) => /^Toplu onay:/.test(b));
-  const layout = pdfli.filter((b) => O.plan(m, b).depo);
-  const uretilen = pdfli.filter((b) => !O.plan(m, b).depo && !O.plan(m, b).yok);
-  assert.ok(uretilen.length >= 2, 'örnekte en az 2 üretilen belge (BOM, risk)');
-  assert.ok(layout.length === 1, 'örnekte LayoutX belgesi var');
+  const uretilen = pdfli.filter((b) => O.plan(m, b).uret);
+  assert.ok(uretilen.length >= 3, 'örnekte en az 3 üretilen belge (BOM, risk, layout)');
+  const layout = uretilen.find((b) => b.tur === 'layout');
+  assert.ok(layout, 'LayoutX belgesi de üretilir (atlanmaz)');
+  assert.equal(O.plan(m, layout).uret.sayfa, 'apps/layoutx/index.html');
+  assert.ok(s.pdfIstekleri.includes(O.plan(m, layout).dosya), 'LayoutX PDF\'i motordan istenir');
   assert.equal(s.kopruIstekleri.length, uretilen.length, 'her belge bir kez yüklenir');
   assert.deepEqual(s.kopruIstekleri.map((g) => g.ad), uretilen.map((b) => O.plan(m, b).dosya), 'sırayla, Toplu PDF adlarıyla');
   assert.ok(s.kopruIstekleri.every((g) => g.islem === 'belgeYukle' && g.firma === 'ORNEKF' && g.makine === '1234567-ORNEKF-MAKINE 1'));
   const k = s.kayit();
   for (const b of uretilen) assert.ok(k.belgeler[b.id] && k.belgeler[b.id].drive.url, `${b.id} onay kaydında`);
-  const toplam = uretilen.length + layout.length; // PDF'i olmayan kod kaydı toplu onaya girmez
-  assert.ok(ozet.startsWith(`Toplu onay: ${uretilen.length}/${toplam} belge Drive'da · atlandı: ${C.TUR.get('layout').ad}`), ozet);
+  // PDF'i olmayan kod kaydı toplu onaya girmez; atlanan yok
+  assert.equal(ozet, `Toplu onay: ${uretilen.length}/${uretilen.length} belge Drive'da.`);
   // Tek belge bildirimleri yazılmaz (yalnız özet)
   assert.equal(s.bildirimler.filter((b) => / onaylandı: /.test(b)).length, 0);
   // Bitti: düğme eski hâline döner, tek belge düğmeleri yerinde ("Yeniden onayla")
