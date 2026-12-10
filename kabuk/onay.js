@@ -1,4 +1,5 @@
-/* DOCX belge onayı: makine sayfasında her belgenin altında "Onayla → Drive" (kurallar kabuk/onay-cekirdek.js).
+/* DOCX belge onayı: makine sayfasında her belgenin altında "Onayla → Drive", başlıkta "Toplu onay → Drive" (bütün
+   belgeler sırayla, aşağıda topluOnayla); kurallar kabuk/onay-cekirdek.js.
    Tıklanınca belgenin PDF'i Toplu PDF'in motoruyla üretilir (kabuk/toplu-pdf.js > pdfUret: gizli çerçeve, ?docx-pdf=1,
    window.DocxPdf.uret, bütün diller tek PDF); LayoutX'te depodaki son çıktı PDF'i alınır. PDF Apps Script köprüsüyle
    (docx-veri/kalitex/drive-kopru/Kod.gs > belgeYukle) Drive'a, "Machine Documents/<FİRMA>/<seri>-<FİRMA>-<MODEL>/"
@@ -174,7 +175,7 @@
     if (k && k.anahtar === anahtar) return k; // hata da saklanır (belge değişince ya da sayfa yenilenince yeniden aranır)
     k = { anahtar, durum: 'araniyor' };
     depoPdfler.set(b.id, k);
-    (async () => {
+    k.soz = (async () => {
       const dep = B.uygulamaDeposu(b.uygulama);
       if (!dep) throw new Error('LAYOUTX bu tarayıcıda depoya bağlı değil');
       const klasor = `${dep.klasor ? `${dep.klasor}/` : ''}${p.depo.klasor}`;
@@ -278,7 +279,7 @@
     }
     const dugme = el('button', 'btn btn-sm mk-onay-dugme', giris ? 'Yeniden onayla → Drive' : 'Onayla → Drive');
     dugme.type = 'button';
-    const asama = calisan.get(b.id);
+    const asama = calisan.get(b.id) || (topluDurum.has(m.seri) ? 'Toplu onay sırasında' : '');
     const neden = asama ? '' : engel(m, b, p);
     if (asama) {
       dugme.textContent = asama;
@@ -292,7 +293,7 @@
     }
     dugme.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (calisan.has(b.id)) return;
+      if (calisan.has(b.id) || topluDurum.has(m.seri)) return;
       const n = engel(m, b, O.plan(m, b));
       if (n) { B.bildir(n); return; }
       onayla(m, b);
@@ -328,8 +329,10 @@
 
   /* ─── Onay ─────────────────────────────────────────────── */
 
-  async function onayla(m, b) {
+  /** Tek belgenin onayı; döner: başarılı mı. toplu: tek tek bildirim yazılmaz (toplu onay sonunda özet yazar) */
+  async function onayla(m, b, toplu) {
     const p = O.plan(m, b);
+    let basarili = false;
     const a = ayar();
     const asama = (metin) => { calisan.set(b.id, metin); yenidenCiz(m.seri); };
     notlar.delete(b.id);
@@ -362,17 +365,144 @@
       }, `docx: ${m.seri} ${tur.kisa || tur.ad} onaylandı (Drive)`);
       notlar.delete(b.id);
       durumlar.delete(b.id);
-      B.bildir(`${tur.ad} onaylandı: ${p.dosya} Drive'da${y.yeni ? '' : ' (eski PDF yerinde değişti)'}.`);
+      basarili = true;
+      if (!toplu) B.bildir(`${tur.ad} onaylandı: ${p.dosya} Drive'da${y.yeni ? '' : ' (eski PDF yerinde değişti)'}.`);
     } catch (e) {
       const metin = yuklenen
         ? `PDF Drive'a yüklendi ama onay kaydı yazılamadı: ${hataYazi(e)}`
         : `Onaylanamadı: ${hataYazi(e)}`;
       notlar.set(b.id, { sinif: yuklenen ? 'uyari' : 'hata', metin, url: yuklenen ? yuklenen.url : '' });
-      B.bildir(metin);
+      if (!toplu) B.bildir(metin);
     } finally {
       calisan.delete(b.id);
       yenidenCiz(m.seri);
     }
+    return basarili;
+  }
+
+  /* ─── Toplu onay: makinenin PDF'i olan bütün belgeleri sırayla (makine sayfasının başında, Toplu PDF'in yanında) ──
+     Her belge tek onaydaki gibi işlenir (PDF → Drive → onay kaydı); engeli olan belge atlanır, notu kartın altında kalır.
+     Sırayla çalışır: PDF motoru tek gizli çerçeve kullanır, onay kaydı aynı dosyaya yazılır. */
+
+  const topluDurum = new Map(); // seri → { sira, toplam } (çalışırken)
+  const topluDugmeler = new Map(); // seri → Set<düğme>
+
+  function onaylanabilirler(m) {
+    const T = window.DocxMakineCekirdek.TUR;
+    // PDF'i hiç olmayan belge (ör. P&PX kod kaydı) toplu onaya girmez; adı ya da LayoutX PDF'i eksik olan girer, atlanır
+    return m.belgeler.filter((b) => {
+      const t = T.get(b.tur);
+      if (!t || !t.pdf) return false;
+      const p = O.plan(m, b);
+      return !(p.yok && !p.klasorler && /PDF'i yok$/.test(p.yok));
+    });
+  }
+
+  /** Drive'daki makine klasörü (ilk adı belli olan belgenin planından; yoksa '') */
+  function hedefKlasor(m) {
+    for (const b of onaylanabilirler(m)) {
+      const p = O.plan(m, b);
+      if (p.klasorler) return `${O.KOK_KLASOR}/${p.klasorler.join('/')}/`;
+    }
+    return '';
+  }
+
+  /** Bütün belgeler için ortak engel (yoksa '') */
+  function genelEngel() {
+    if (!B.ortakDepo()) return 'GitHub anahtarı yok: onay kaydı docx-veri\'ye yazılır (ana ekran > Veri bağlantısı)';
+    if (!ayar().tamam) return 'Drive bağlantısı kurulmamış: önce ana ekran > Veri bağlantısı > Drive bağlantısı (köprü adresi ve DOCX şifresi)';
+    return '';
+  }
+
+  function topluDugmeCiz(m, dugme) {
+    const d = topluDurum.get(m.seri);
+    dugme.classList.remove('pasif');
+    dugme.removeAttribute('aria-disabled');
+    dugme.disabled = false;
+    if (d) {
+      dugme.textContent = `Onaylanıyor ${d.sira}/${d.toplam}…`;
+      dugme.disabled = true;
+      dugme.title = 'Belgeler sırayla onaylanıyor; durum her belgenin kartının altında';
+      return;
+    }
+    dugme.textContent = 'Toplu onay → Drive';
+    const n = genelEngel();
+    if (n) {
+      dugme.classList.add('pasif');
+      dugme.setAttribute('aria-disabled', 'true');
+      dugme.title = n;
+    } else {
+      dugme.title = `Bütün belgelerin PDF'i üretilip Drive'a yüklenir (aynı adlı PDF yerinde değişir):\n${hedefKlasor(m)}\nTek belgeyi güncellemek için kartın altındaki düğme`;
+    }
+  }
+
+  function topluCiz(seri) {
+    const kume = topluDugmeler.get(seri);
+    if (!kume) return;
+    for (const x of [...kume]) {
+      if (!x.dugme.isConnected) { kume.delete(x); continue; }
+      topluDugmeCiz(x.m, x.dugme);
+    }
+  }
+
+  async function topluOnayla(m) {
+    if (topluDurum.has(m.seri)) return;
+    const n = genelEngel();
+    if (n) { B.bildir(n); return; }
+    const belgeler = onaylanabilirler(m).filter((b) => !calisan.has(b.id));
+    if (!belgeler.length) return;
+    if (!window.confirm(`${belgeler.length} belgenin PDF'i üretilip Drive'a yüklenecek:\n${hedefKlasor(m)}\n\nDrive'da aynı adlı PDF'ler yerinde değişir. Birkaç dakika sürebilir; sayfadan ayrılmayın.\nDevam edilsin mi?`)) return;
+    const T = window.DocxMakineCekirdek.TUR;
+    const d = { sira: 0, toplam: belgeler.length };
+    topluDurum.set(m.seri, d);
+    const tamam = [];
+    const atlanan = [];
+    const hatali = [];
+    yenidenCiz(m.seri);
+    try {
+      for (const b of belgeler) {
+        d.sira += 1;
+        topluCiz(m.seri);
+        const tur = T.get(b.tur);
+        const p = O.plan(m, b);
+        if (p.depo) {
+          const k = depoPdfAra(m, b, p);
+          if (k.soz) await k.soz.catch(() => {});
+        }
+        const neden = engel(m, b, p);
+        if (neden) {
+          atlanan.push(tur.ad);
+          notlar.set(b.id, { sinif: 'uyari', metin: `Toplu onayda atlandı: ${neden}`, url: '' });
+          continue;
+        }
+        // Satır kendi aşamasını gösterir (calisan önce gelir); öbür satırlar "Toplu onay sırasında"
+        (await onayla(m, b, true) ? tamam : hatali).push(tur.ad);
+      }
+    } finally {
+      topluDurum.delete(m.seri);
+      topluCiz(m.seri);
+      yenidenCiz(m.seri);
+    }
+    const parca = [`Toplu onay: ${tamam.length}/${belgeler.length} belge Drive'da`];
+    if (hatali.length) parca.push(`onaylanamadı: ${hatali.join(', ')}`);
+    if (atlanan.length) parca.push(`atlandı: ${atlanan.join(', ')}`);
+    B.bildir(`${parca.join(' · ')}${hatali.length || atlanan.length ? ' (nedeni kartların altında)' : '.'}`);
+  }
+
+  /** Makine sayfasının başındaki "Toplu onay → Drive" düğmesi (PDF'i olan belge yoksa null) */
+  function topluDugme(m) {
+    if (!B || !O || !onaylanabilirler(m).length) return null;
+    const dugme = el('button', 'btn btn-sm mk-toplu-onay');
+    dugme.type = 'button';
+    if (!topluDugmeler.has(m.seri)) topluDugmeler.set(m.seri, new Set());
+    topluDugmeler.get(m.seri).add({ m, dugme });
+    topluDugmeCiz(m, dugme);
+    dugme.addEventListener('click', () => {
+      const n = genelEngel();
+      if (n) { B.bildir(n); return; }
+      topluOnayla(m);
+    });
+    return dugme;
   }
 
   window.DocxOnay = {
@@ -380,9 +510,10 @@
         klasorDosyalari, bildir } */
     baglan(baglam) { B = baglam; },
     satir,
+    topluDugme,
     kopru,
     ayar,
     // Testler için
-    durum: (seri) => ({ kayit: kayitlar.get(seri) || null, calisan: [...calisan], notlar: [...notlar], depoPdfler: [...depoPdfler].map(([id, k]) => [id, k.durum, k.hata || '']) })
+    durum: (seri) => ({ kayit: kayitlar.get(seri) || null, calisan: [...calisan], toplu: topluDurum.get(seri) || null, notlar: [...notlar], depoPdfler: [...depoPdfler].map(([id, k]) => [id, k.durum, k.hata || '']) })
   };
 })();

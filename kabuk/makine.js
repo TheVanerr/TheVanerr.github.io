@@ -635,6 +635,9 @@
       tp.addEventListener('click', () => window.DocxTopluPdf.ac(m));
       alt.appendChild(tp);
     }
+    // Toplu onay: PDF'i olan bütün belgeler sırayla Drive'a (kabuk/onay.js); tek belge kartının altındaki düğmeyle
+    const to = window.DocxOnay && window.DocxOnay.topluDugme ? window.DocxOnay.topluDugme(m) : null;
+    if (to) alt.appendChild(to);
     bas.appendChild(alt);
     kap.appendChild(bas);
     kap.appendChild(kunyeKutusu(m));

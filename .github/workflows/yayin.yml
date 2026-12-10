@@ -34,6 +34,8 @@ jobs:
         run: node araclar/makine-test.js
       - name: Kabuk (belge onayı, Onayla → Drive)
         run: node araclar/onay-test.js
+      - name: Kabuk (toplu onay → Drive)
+        run: node araclar/toplu-onay-test.js
       - name: Kabuk (ortak GitHub anahtarı)
         run: node araclar/anahtar-test.js
       - name: Kabuk (gezinme ve simgeler)

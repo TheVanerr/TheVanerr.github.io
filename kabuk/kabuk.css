@@ -444,6 +444,10 @@ button.mk-seviye:hover { filter: brightness(1.25); }
 
 /* Toplu PDF penceresi (kabuk/toplu-pdf.js) */
 .mk-toplu { margin-left: auto; }
+.mk-toplu-onay { margin-left: auto; white-space: nowrap; }
+.mk-toplu + .mk-toplu-onay { margin-left: 6px; }
+.mk-toplu-onay.pasif { opacity: 0.5; cursor: help; }
+.mk-toplu-onay:disabled { opacity: 0.8; cursor: progress; }
 .tp-pencere {
   width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 18px 20px 16px;
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-top: 3px solid var(--dolfin);
