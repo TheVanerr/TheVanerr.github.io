@@ -10,6 +10,7 @@
    - dil sızıntısı: hedef dilde Türkçe harf veya sık Türkçe sözcük, EN'de Almanca, DE'de İngilizce sözcük.
    Ayrıca tarih: TR çeviriden yeniyse uygulama "çevirisi eskimiş" uyarısı verir.
    DATA: her anahtarda @en/@de satırı; yazı içeren değerde çeviri; çeviride aynı sayılar.
+   ORTAK: templates/ortak/zorunlu.json'daki bloklar kılavuzda var mı; kullanılan ortak metinler her dilde 1:1 mi.
    Sorun yoksa çıkış kodu 0. */
 const fs = require('fs');
 const path = require('path');
@@ -200,6 +201,35 @@ function trFiles(dir, out = []) {
   return out;
 }
 
+/* Ortak dokümantasyon hafızası (templates/ortak/): zorunlu.json'daki her blok kılavuzda kendi bölüm klasöründe
+   {{ORTAK:<ad>}} satırıyla bulunmalı; kullanılan her ortak metin her dilde olmalı ve TR ile 1:1 olmalı. */
+const ORTAK_LINE = /^[ \t]*\{\{ORTAK:([a-z0-9_-]+)\}\}[ \t]*$/gim;
+function checkOrtak(projectDir, langs, issues) {
+  const dir = path.join(projectDir, '..', '..', 'templates', 'ortak');
+  if (!fs.existsSync(dir)) return;
+  const used = new Map();
+  trFiles(projectDir).forEach((abs) => {
+    const rel = path.relative(projectDir, abs).split(path.sep).join('/');
+    for (const m of fs.readFileSync(abs, 'utf8').matchAll(ORTAK_LINE)) {
+      const ad = m[1].toLowerCase();
+      if (!used.has(ad)) used.set(ad, []);
+      used.get(ad).push(rel);
+    }
+  });
+  const zf = path.join(dir, 'zorunlu.json');
+  const zorunlu = fs.existsSync(zf) ? (JSON.parse(fs.readFileSync(zf, 'utf8')).bloklar || []) : [];
+  zorunlu.forEach((b) => {
+    if (!(used.get(b.ad) || []).some(rel => rel.startsWith(b.bolum + '/'))) {
+      issues.push(`ORTAK  zorunlu blok yok: {{ORTAK:${b.ad}}} → ${b.bolum}${b.yer ? ` (${b.yer})` : ''}`);
+    }
+  });
+  used.forEach((_, ad) => {
+    const src = path.join(dir, `${ad}.tr.md`);
+    if (!fs.existsSync(src)) { issues.push(`ORTAK  templates/ortak/${ad}.tr.md yok`); return; }
+    langs.forEach(lang => checkFile(src, lang, `templates/ortak/${ad}.tr.md`, issues));
+  });
+}
+
 function checkProject(projectDir, { langs, only } = {}) {
   const doc = yaml.load(fs.readFileSync(findProjectYaml(projectDir), 'utf8')) || {};
   const targets = langs && langs.length ? langs : (doc.diller || []).filter(l => l !== 'tr');
@@ -209,7 +239,10 @@ function checkProject(projectDir, { langs, only } = {}) {
     if (only && !rel.includes(only)) return;
     targets.forEach(lang => checkFile(abs, lang, rel, issues));
   });
-  if (!only) checkData(projectDir, targets, issues);
+  if (!only) {
+    checkData(projectDir, targets, issues);
+    checkOrtak(projectDir, targets, issues);
+  }
   return { issues, targets };
 }
 

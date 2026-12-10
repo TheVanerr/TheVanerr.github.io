@@ -94,3 +94,23 @@ test('DATA: çevrilmemiş yazı ve farklı sayı bulunur, sayısal değer çevri
   assert.match(text, /Tip\s+@en değeri çevrilmemiş/);
   assert.match(text, /Marka\s+@en satırı yok/);
 });
+
+test('ORTAK: zorunlu blok eksikse ve ortak metnin çevirisi bozuksa bulunur', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dil-kontrol-ortak-'));
+  const ortak = path.join(root, 'templates', 'ortak');
+  fs.mkdirSync(ortak, { recursive: true });
+  fs.writeFileSync(path.join(ortak, 'zorunlu.json'), JSON.stringify({
+    bloklar: [{ ad: 'test-blok', bolum: '09-maintenance', yer: '9.1' }, { ad: 'diger', bolum: '01-introduction' }]
+  }));
+  fs.writeFileSync(path.join(ortak, 'test-blok.tr.md'), 'Değer 0,1 Ω.\n');
+  fs.writeFileSync(path.join(ortak, 'test-blok.en.md'), 'Value 0.2 Ω.\n');
+  const dir = path.join(root, 'projects', 'makine1');
+  fs.mkdirSync(path.join(dir, '09-maintenance'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'project.yaml'), 'proje_adi: makine1\ndiller: [tr, en]\n');
+  fs.writeFileSync(path.join(dir, '09-maintenance', 'm.tr.md'), '**Yıllık**\n\n{{ORTAK:test-blok}}\n');
+  fs.writeFileSync(path.join(dir, '09-maintenance', 'm.en.md'), '**Annual**\n\n{{ORTAK:test-blok}}\n');
+  const text = checkProject(dir).issues.join('\n');
+  assert.doesNotMatch(text, /zorunlu blok yok: \{\{ORTAK:test-blok\}\}/);
+  assert.match(text, /zorunlu blok yok: \{\{ORTAK:diger\}\} → 01-introduction/);
+  assert.match(text, /templates\/ortak\/test-blok\.en\.md:1\s+sayılar farklı/);
+});
