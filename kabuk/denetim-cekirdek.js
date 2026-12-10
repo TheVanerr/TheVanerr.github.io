@@ -442,6 +442,11 @@
     const x = kel(a);
     const y = kel(b);
     if (!x.length || !y.length) return true;
+    // Noktalı / boşluklu ad ("K.SYSTEMS GmbH") ile firma kodu ("KSYSTE"): harfler birleşik karşılaştırılır
+    const tum = (s) => katla(s).replace(/[^A-Z]/g, '');
+    const ta = tum(a);
+    const tb = tum(b);
+    if (ta.length >= 3 && tb.length >= 3 && (ta.startsWith(tb) || tb.startsWith(ta))) return true;
     return x.some((p) => y.some((q) => p.startsWith(q) || q.startsWith(p)));
   }
 
