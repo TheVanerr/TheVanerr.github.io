@@ -528,14 +528,14 @@
     return out;
   }
 
-  /* Makinedeki standart semboller (DocumentX templates/ortak/makine-sembolleri: her makinede aynı 20 sembol) ve ISO 7010
+  /* Makinedeki standart semboller (DocumentX templates/ortak/makine-sembolleri: her makinede aynı 21 sembol) ve ISO 7010
      karşılıkları. Risk analizindeki işaret bu listede yoksa kılavuzdaki sembol listesiyle makine tutmuyor demektir. */
   const STANDART_SEMBOLLER = [
     ['W001', 'warning1', 'Genel Tehlike / Dikkat'], ['W017', 'warning2', 'Sıcak Yüzey'], ['W023', 'warning3', 'Aşındırıcı / Korozif Madde'],
     ['W019', 'warning4', 'Ezilme / Sıkışma'], ['W024', 'warning4', 'Ezilme / Sıkışma (el)'], ['W011', 'warning5', 'Kaygan Zemin'],
     ['W012', 'warning7', 'Elektrik Çarpması'], ['P003', 'warning6', 'Yanıcı Madde Yasak (açık alev)'], ['M002', 'kkd1', 'Kullanım Kılavuzuna Başvurun'],
     ['M010', 'kkd2', 'İş Elbisesi'], ['M008', 'kkd3', 'Çelik Burunlu Ayakkabı'], ['M009', 'kkd4', 'Koruyucu Eldiven'], ['M004', 'kkd5', 'Koruyucu Gözlük'],
-    ['M017', 'kkd6', 'Solunum Maskesi'], ['M016', 'kkd6', 'Solunum Maskesi (maske)'], ['IEC 60417-5019', 'bilgi1', 'Koruma Topraklaması']
+    ['M017', 'kkd6', 'Solunum Maskesi'], ['M016', 'kkd6', 'Solunum Maskesi (maske)'], ['M013', 'kkd7', 'Yüz Siperi'], ['IEC 60417-5019', 'bilgi1', 'Koruma Topraklaması']
   ];
   /** Risk analizindeki işaret → standart sembol ({ dosya, ad }) ya da null */
   function standartSembol(kod) {
