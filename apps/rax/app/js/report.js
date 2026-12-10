@@ -551,6 +551,34 @@
   }
 
   /* ---------- Risk grafiği: projedeki SF'lerin S/F/P yolları ---------- */
+  /** Çizim yazısının genişliği (SVG birimi = px): raporun yazı tipiyle (Carlito) ölçülür; tuval yoksa kestirilir */
+  let measureCtx = null;
+  function textW(html, size, bold) {
+    const plain = String(html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    if (!measureCtx && typeof document !== 'undefined') measureCtx = document.createElement('canvas').getContext('2d');
+    if (!measureCtx) return plain.length * size * (bold ? 0.52 : 0.48);
+    measureCtx.font = `${bold ? 700 : 400} ${size}px Carlito, RaSym, Calibri, sans-serif`;
+    return measureCtx.measureText(plain).width;
+  }
+  /** Yaprak etiketi: grafiğin sağındaki alana (x 462…696) sığmazsa satırlara kırılır; iki satıra sığmazsa yazı küçülür */
+  function graphNote(ids, tail, y, color) {
+    const parts = [...ids.map((id, i) => (i ? `· ${id}` : `◀ ${id}`)), tail];
+    const W = 696 - 470;
+    const wrap = (size) => parts.reduce((ls, w) => {
+      const l = ls[ls.length - 1];
+      if (l && textW(`${l} ${w}`, size, true) <= W) ls[ls.length - 1] = `${l} ${w}`;
+      else ls.push(w);
+      return ls;
+    }, []);
+    let size = 12;
+    let lines = textW(parts.join(' '), size, true) <= 696 - 462 ? [parts.join(' ')] : wrap(size);
+    while (lines.length > 2 && size > 8) { size -= 0.5; lines = wrap(size); }
+    if (lines.length === 1) return `<text x="462" y="${y + 5}" font-size="${size}" font-weight="700" fill="${color}">${lines[0]}</text>`;
+    const lh = size * 1.1;
+    const y0 = y + 5 - ((lines.length - 1) * lh) / 2;
+    return `<text x="462" y="${y0.toFixed(1)}" font-size="${size}" font-weight="700" fill="${color}">${lines.map((l, i) => `<tspan x="${i ? 470 : 462}" dy="${i ? lh.toFixed(1) : 0}">${l}</tspan>`).join('')}</text>`;
+  }
+
   function riskGraphSVG(p, L) {
     const COLORS = ['#e2231a', '#1a2540', '#0f766e', '#7c3aed', '#b45309', '#be185d'];
     const yS = { 1: 85, 2: 235 };
@@ -567,7 +595,7 @@
       const y = leaf(S, F, P);
       const c = COLORS[gi % COLORS.length];
       paths += `<path d="M30 160 V${yS[S]} H150 V${yF[`${S}-${F}`]} H280 V${y} H420" stroke="${c}" stroke-width="3.6" fill="none"${gi % 2 ? ' stroke-dasharray="7 4"' : ''}/>`;
-      notes += `<text x="462" y="${y + 5}" font-size="12" font-weight="700" fill="${c}">◀ ${ids.join(' · ')}  (S${S} · F${F} · P${P} → PLr ${C.PLR_GRAPH[S][F][P]})</text>`;
+      notes += graphNote(ids, `(S${S} · F${F} · P${P} → PLr ${C.PLR_GRAPH[S][F][P]})`, y, c);
       used.add(y);
     });
     const leaves = [[1, 1, 1], [1, 1, 2], [1, 2, 1], [1, 2, 2], [2, 1, 1], [2, 1, 2], [2, 2, 1], [2, 2, 2]];
@@ -604,7 +632,20 @@
       return esc((ch === 2 && parts[1] ? parts[1] : parts[0]).slice(0, 18));
     };
     const pre = { input: 'I', logic: 'L', output: 'O', other: 'S' };
-    const box = (x, y, w, t1, t2) => `<rect x="${x}" y="${y}" width="${w}" height="52" rx="4" fill="#f4f6fa" stroke="#1a2540" stroke-width="1.5"/><text x="${x + w / 2}" y="${y + 22}" font-size="12.5" font-weight="700" fill="#1a2540" text-anchor="middle">${t1}</text><text x="${x + w / 2}" y="${y + 40}" font-size="10.5" fill="#64748b" text-anchor="middle">${t2}</text>`;
+    // Kutu yazısı kutuya sığmazsa küçülür; en küçük boyutta da sığmayan kısa ad sonundan kısaltılır (tam ad alttaki tabloda)
+    const fit = (t, w, base, bold) => {
+      const room = w - 8;
+      let size = base;
+      while (size > 8 && textW(t, size, bold) > room) size -= 0.5;
+      let s = t;
+      while (textW(s, size, bold) > room && s.length > 4) s = `${s.replace(/…$/, '').slice(0, -2).replace(/&[#a-z0-9]*$/i, '').trimEnd()}…`;
+      return { s, size };
+    };
+    const box = (x, y, w, t1, t2) => {
+      const a = fit(t1, w, 12.5, true);
+      const b = fit(t2, w, 10.5, false);
+      return `<rect x="${x}" y="${y}" width="${w}" height="52" rx="4" fill="#f4f6fa" stroke="#1a2540" stroke-width="1.5"/><text x="${x + w / 2}" y="${y + 22}" font-size="${a.size}" font-weight="700" fill="#1a2540" text-anchor="middle">${a.s}</text><text x="${x + w / 2}" y="${y + 40}" font-size="${b.size}" fill="#64748b" text-anchor="middle">${b.s}</text>`;
+    };
     // Ok başları çizgi olarak çizilir (PDF'e de aynı geçer)
     const arrow = (d, mon) => {
       const pts = d.match(/-?\d+(?:\.\d+)?/g).map(Number);
@@ -661,7 +702,7 @@
     const last = ports[ports.length - 1];
     const lx = W - loadW - 4;
     g += last.dual ? arrow(`M${last.x + last.w} 56 H${lx - 18} V100 H${lx - 2}`) + arrow(`M${last.x + last.w} 164 H${lx - 18} V120 H${lx - 2}`) : arrow(`M${last.x + last.w} 110 H${lx - 2}`);
-    g += `<rect x="${lx}" y="70" width="${loadW}" height="80" rx="4" fill="#fdecea" stroke="#e2231a" stroke-width="1.5"/><text x="${lx + loadW / 2}" y="114" font-size="10.5" font-weight="700" fill="#1a2540" text-anchor="middle">${LOAD[lang]}</text>`;
+    g += `<rect x="${lx}" y="70" width="${loadW}" height="80" rx="4" fill="#fdecea" stroke="#e2231a" stroke-width="1.5"/><text x="${lx + loadW / 2}" y="114" font-size="${fit(LOAD[lang], loadW, 10.5, true).size}" font-weight="700" fill="#1a2540" text-anchor="middle">${LOAD[lang]}</text>`;
     const legend = `<path d="M10 236 H44" stroke="#e2231a" stroke-width="1.4" stroke-dasharray="5 3"/><text x="52" y="240" font-size="10.5" fill="#64748b">${L.diag.legend}</text>`;
     return `<svg class="sfd" viewBox="0 0 720 248" width="100%" role="img" aria-label="${esc(sf.name.tr)}">${g}${legend}</svg>`;
   }

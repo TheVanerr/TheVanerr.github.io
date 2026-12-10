@@ -100,6 +100,7 @@ node app/araclar/kontrol.mjs "projects/<klasör>"        # hata 0 olmalı; uyar�
 node app/araclar/lvd-kontrol.mjs "lvd/<klasör>"         # LVD raporu için (hata 0 olmalı)
 node app/araclar/sunucu.mjs                              # görsel kontrol için (arka planda)
 node app/araclar/test-tarayici.mjs "projects/<klasör>" <scratchpad> --sayfa 1,11,25 --pdf tr
+node app/araclar/sayfa-tasma.mjs ["projects/<klasör>" …] --cikti <scratchpad>   # PDF düzeninde taşan / kesilen metin (verilmezse bütün raporlar ve LVD'ler); 0 bulgu olmalı, --goruntu "<yol>@6,de:7" sayfa görüntüsü
 ```
 
-Uygulama kodunu değiştirirsen: `node --test test/github.test.js` (program klasöründen), `node app/araclar/test-donusum.mjs "_eski/app-v1/ornek_KBN-1B-1500.riskproj.json" "projects/<tam örnek proje>"` (`_eski/` arşivdeki eski R-AX deposunda; 0 fark beklenir, örnek projenin md'si elle değiştiyse farklar normaldir) ve tarayıcı testi. `app/assets/fonts/fonts.js` ile `logos.js` elle düzenlenmez, `araclar/` betikleriyle üretilir. Commit yalnız kullanıcı isterse.
+Uygulama kodunu değiştirirsen: `node --test test/github.test.js` ve sayfa motoru (`app/js/layout.js`: sayfadan uzun tablo, satır, paragraf, liste sayfa sonunda bölünür, devamında başlık satırı tekrar eder) değiştiyse `node app/araclar/test-sayfalama.mjs` (program klasöründen), `node app/araclar/test-donusum.mjs "_eski/app-v1/ornek_KBN-1B-1500.riskproj.json" "projects/<tam örnek proje>"` (`_eski/` arşivdeki eski R-AX deposunda; 0 fark beklenir, örnek projenin md'si elle değiştiyse farklar normaldir) ve tarayıcı testi. `app/assets/fonts/fonts.js` ile `logos.js` elle düzenlenmez, `araclar/` betikleriyle üretilir. Commit yalnız kullanıcı isterse.
