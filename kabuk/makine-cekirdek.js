@@ -399,7 +399,6 @@
       ilk eşleşen önek geçerli (uzun önekler önce yazılır); birden çok model verilirse görünüşü olan ilki.
       Yalnız kart resmi için kullanılır, belgeye ya da denetime girmez. */
   const SERI_MODEL_TAHMINI = [
-    ['1325', ['KBN 2B 1350']],
     ['1726', ['KNV']],
     ['0226', ['LYM']],
     ['032', ['KBN 1B']],
