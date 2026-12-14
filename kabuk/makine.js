@@ -53,8 +53,15 @@
   let taranmis = false;
   let tarama = null;
   let gorunen = null; // null: liste · '<seri>': makinenin belgeleri
-  const tercih = { sira: 'son', ara: '' };
-  try { tercih.sira = localStorage.getItem('docx_makine_sira') === 'seri' ? 'seri' : 'son'; } catch (e) { /* varsayılan */ }
+  // grup: '' (bütün makineler) | 'firma' | 'model'; secili: açılan grubun anahtarı (null: grup kartları)
+  const tercih = { sira: 'son', ara: '', grup: '', secili: null };
+  try {
+    tercih.sira = localStorage.getItem('docx_makine_sira') === 'seri' ? 'seri' : 'son';
+    const g = localStorage.getItem('docx_makine_grup');
+    tercih.grup = g === 'firma' || g === 'model' ? g : '';
+  } catch (e) { /* varsayılan */ }
+  const DC = () => window.DocxDenetimCekirdek; // model özü (aile + bölme + boyut) denetim çekirdeğinden
+  const modelOzu = (m) => (DC() && DC().modelOzu ? DC().modelOzu(m) : null);
 
   /* ─── Yardımcılar ──────────────────────────────────────── */
 
@@ -113,7 +120,10 @@
       const tx = db.transaction(metaVar ? ['files', 'meta'] : ['files'], 'readonly');
       const metaIstegi = metaVar ? istek(tx.objectStore('meta').get(k.metaAyar)) : Promise.resolve(null);
       const files = tx.objectStore('files');
-      const yollar = (await istek(files.getAllKeys())).filter((y) => typeof y === 'string' && (C.eslestir(k.uygulama, y) || C.seriIcerikGerekir(k.uygulama, y)));
+      const anahtarlar = await istek(files.getAllKeys());
+      const yollar = anahtarlar.filter((y) => typeof y === 'string' && (C.eslestir(k.uygulama, y) || C.seriIcerikGerekir(k.uygulama, y)));
+      // LayoutX: makine kartının resmi (views/view_iso.png) bu cihazda var mı
+      const gorunumler = new Set(anahtarlar.filter((y) => typeof y === 'string' && C.gorunumMu(k.uygulama, y)));
       const kayitlar = await Promise.all(yollar.map((y) => istek(files.get(y))));
       const meta = (await metaIstegi) || null;
       const yerel = new Map();
@@ -138,6 +148,7 @@
         // Bu cihazda silinip silmesi gönderilmemiş dosya: kaydı yok, eşitlenmiş hâli var
         for (const yol of Object.keys(taban)) if (!yerel.has(yol) && C.eslestir(k.uygulama, yol)) yerel.set(yol, { silindi: true });
       }
+      yerel.gorunumler = gorunumler;
       return { yerel, meta };
     } catch (e) {
       return { yerel: null, meta: null, hata: e };
@@ -258,8 +269,10 @@
       return new Map();
     }
     const yollar = new Map();
+    yollar.gorunumler = new Map(); // LayoutX: kart resimleri (views/view_iso.png) → { sha, boyut }
     for (const e of (agac && agac.tree) || []) {
       if (e.type !== 'blob') continue;
+      if (C.gorunumMu(k.uygulama, e.path)) yollar.gorunumler.set(e.path, { sha: e.sha, boyut: e.size || 0 });
       if (C.eslestir(k.uygulama, e.path)) yollar.set(e.path, { sha: e.sha, boyut: e.size || 0 });
       else if (C.seriIcerikGerekir(k.uygulama, e.path)) {
         // Seri yalnız dosyanın içinde (adı seri numarasız layout): içerik bir kez indirilir, dosya kimliğiyle saklanır
@@ -528,10 +541,125 @@
     }
   }
 
+  /* ─── Kart resimleri ────────────────────────────────────── */
+  /* LayoutX'in STEP'ten ürettiği izometrik görünüş (projects/<proje>/views/view_iso.png): bu cihazdaki kopyadan ya da
+     depodan okunur, küçültülür (en çok KUCUK_EN piksel), tarayıcının önbelleğinde dosya kimliğiyle saklanır
+     (görünüş değişmedikçe yeniden indirilmez). Görünüşü olmayan makinede aynı modeldeki makinenin görünüşü. */
+
+  const KUCUK_EN = 440;
+  const KUCUK_ONBELLEK = 'docx-makine-kucuk-v1';
+  const kucukler = new Map(); // anahtar → Promise<url|null>
+  let resimler = new Map(); // seri → { yol, ornek, kaynakSeri } (listeyi çizerken hesaplanır)
+
+  function gorunumBilgisi(yol) {
+    const d = durumlar.get('layoutx');
+    const uzak = d.uzak && d.uzak.gorunumler ? d.uzak.gorunumler.get(yol) : null;
+    const yerel = !!(d.yerel && d.yerel.gorunumler && d.yerel.gorunumler.has(yol));
+    return uzak || yerel ? { uzak, yerel, ayar: d.ayar } : null;
+  }
+
+  async function kucult(bayt) {
+    const bmp = await createImageBitmap(new Blob([bayt], { type: 'image/png' }));
+    const o = Math.min(1, KUCUK_EN / bmp.width);
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(bmp.width * o));
+    cv.height = Math.max(1, Math.round(bmp.height * o));
+    const g = cv.getContext('2d');
+    g.fillStyle = '#e9ecf0'; // görünüş saydam zeminli: kart zeminiyle aynı açık renk
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, cv.width, cv.height);
+    if (bmp.close) bmp.close();
+    return new Promise((res) => cv.toBlob((b) => res(b), 'image/webp', 0.86));
+  }
+
+  /** Görünüşün küçük resmi (nesne adresi); okunamazsa null */
+  function kucukResim(yol) {
+    const b = gorunumBilgisi(yol);
+    if (!b) return Promise.resolve(null);
+    const anahtar = b.uzak ? `sha:${b.uzak.sha}` : `yerel:${yol}`;
+    if (!kucukler.has(anahtar)) {
+      const p = (async () => {
+        const onbAdres = b.uzak ? `https://docx-kucuk.invalid/${b.uzak.sha}` : null;
+        let cache = null;
+        if (onbAdres && window.caches) {
+          try {
+            cache = await caches.open(KUCUK_ONBELLEK);
+            const r = await cache.match(onbAdres);
+            if (r) return URL.createObjectURL(await r.blob());
+          } catch (e) { cache = null; }
+        }
+        let bayt = null;
+        // Depodaki kimlik biliniyorsa önce depo (bu cihazdaki kopya eski olabilir); yoksa bu cihazdaki kopya
+        if (b.uzak && b.ayar) bayt = await sinirli(() => depoBayt(b.ayar, b.uzak.sha)).catch(() => null);
+        if (!bayt && b.yerel) bayt = await yerelBayt('layoutx-veri', yol);
+        if (!bayt) return null;
+        const blob = await kucult(bayt);
+        if (!blob) return null;
+        if (cache && onbAdres) cache.put(onbAdres, new Response(blob, { headers: { 'Content-Type': 'image/webp' } })).catch(() => {});
+        return URL.createObjectURL(blob);
+      })().catch(() => null);
+      kucukler.set(anahtar, p);
+      p.then((u) => { if (!u) kucukler.delete(anahtar); });
+    }
+    return kucukler.get(anahtar);
+  }
+
+  // Resimler kart ekrana girince yüklenir
+  const resimGozcu = 'IntersectionObserver' in window ? new IntersectionObserver((girdiler) => {
+    for (const g of girdiler) {
+      if (!g.isIntersecting) continue;
+      resimGozcu.unobserve(g.target);
+      resmiYukle(g.target);
+    }
+  }, { rootMargin: '300px' }) : null;
+
+  function resmiYukle(kap) {
+    const yol = kap.dataset.yol;
+    kucukResim(yol).then((url) => {
+      if (!url || !kap.isConnected) {
+        if (!url) kap.classList.add('yok');
+        return;
+      }
+      const img = kap.querySelector('img');
+      img.onload = () => img.classList.add('yuklendi');
+      img.src = url;
+    });
+  }
+
+  /** Kartın resim alanı; r: { yol, ornek, kaynakSeri, benzer } ya da null (görünüş yok) */
+  function resimAlani(r, ipucu) {
+    const kap = el('div', 'mk-resim');
+    if (!r) {
+      kap.classList.add('yok');
+      kap.title = 'Bu makinenin LayoutX görünüşü yok (STEP modelinden üretilir)';
+      return kap;
+    }
+    const img = el('img');
+    img.alt = '';
+    img.decoding = 'async';
+    kap.appendChild(img);
+    if (r.ornek) {
+      if (r.benzer === 'tahmin') {
+        kap.appendChild(el('span', 'mk-resim-not', `${r.tahmin} (seri no): ${r.kaynakSeri}`));
+        kap.title = `Bu makinenin görünüşü yok; seri numarasına göre ${r.tahmin} sayıldı, ${r.kaynakSeri} makinesinin görünüşü`;
+      } else {
+        const ad = { model: ['Aynı model', 'aynı modeldeki'], seri: ['Aynı seri', 'aynı serideki'], aile: ['Aynı aile', 'aynı ailedeki'] }[r.benzer || 'model'];
+        kap.appendChild(el('span', 'mk-resim-not', `${ad[0]}: ${r.kaynakSeri}`));
+        kap.title = `Bu makinenin görünüşü yok; ${ad[1]} ${r.kaynakSeri} makinesinin görünüşü`;
+      }
+    } else if (ipucu) kap.title = ipucu;
+    kap.dataset.yol = r.yol;
+    if (resimGozcu) resimGozcu.observe(kap);
+    else resmiYukle(kap);
+    return kap;
+  }
+
   function makineKarti(m) {
     const a = el('a', 'mk-kart');
     a.href = `#makine/${m.seri}`;
     a.dataset.seri = m.seri;
+    a.appendChild(resimAlani(resimler.get(m.seri) || null, 'LayoutX görünüşü (STEP modelinden)'));
     a.appendChild(el('div', 'mk-seri', m.seri));
     a.appendChild(el('div', 'mk-model', m.model || 'Model yazılmamış'));
     if (!m.model) a.lastChild.classList.add('soluk');
@@ -558,12 +686,53 @@
     return a;
   }
 
+  const GRUP_AD = {
+    firma: { tekil: 'firma', bos: 'Firma yazılmamış', tumu: 'Bütün firmalar' },
+    model: { tekil: 'model', bos: 'Model yazılmamış', tumu: 'Bütün modeller' }
+  };
+
+  function grupKarti(g) {
+    const ad = GRUP_AD[tercih.grup];
+    const k = el('button', 'mk-kart mk-grup-kart');
+    k.type = 'button';
+    k.dataset.grup = g.anahtar;
+    // Grubun resmi: kendi görünüşü olan ilk makine (yoksa aynı modelden ödünç olan)
+    const ilk = g.makineler.map((m) => resimler.get(m.seri)).filter(Boolean).sort((a, b) => a.ornek - b.ornek)[0] || null;
+    k.appendChild(resimAlani(ilk && { yol: ilk.yol, ornek: false }, ilk ? `Görünüş: ${ilk.kaynakSeri}` : ''));
+    k.appendChild(el('div', `mk-grup-ad${g.anahtar ? '' : ' soluk'}`, g.anahtar ? g.ad : ad.bos));
+    if (tercih.grup === 'model' && g.yazimlar.length) {
+      const y = el('div', 'mk-cesitler', g.yazimlar.slice(0, 3).join(' · ') + (g.yazimlar.length > 3 ? ` · +${g.yazimlar.length - 3}` : ''));
+      y.title = g.yazimlar.join('\n');
+      k.appendChild(y);
+    }
+    const c = g.cesitler;
+    const cesit = el('div', 'mk-cesitler', c.length ? c.slice(0, 4).join(' · ') + (c.length > 4 ? ` · +${c.length - 4}` : '') : ' ');
+    if (c.length) cesit.title = (tercih.grup === 'model' ? 'Firmalar:\n' : 'Modeller:\n') + c.join('\n');
+    k.appendChild(cesit);
+    const alt = el('div', 'mk-kart-alt', `${g.makineler.length} makine`);
+    if (g.son) alt.appendChild(el('span', 'mk-zaman', tarihYaz(g.son)));
+    k.appendChild(alt);
+    k.addEventListener('click', () => {
+      tercih.secili = g.anahtar;
+      $('makine').scrollTop = 0;
+      listeyiCiz();
+    });
+    return k;
+  }
+
+  function grupDugmeleri() {
+    for (const b of $('mkGrup').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.grup === tercih.grup));
+  }
+
   function listeyiCiz() {
     const kap = $('mkListe');
     kap.replaceChildren();
-    const liste = C.sirala(C.ara(makineler, tercih.ara), tercih.sira);
-    $('mkSayi').textContent = makineler.length ? (tercih.ara ? `${liste.length} / ${makineler.length} makine` : `${makineler.length} makine`) : '';
-    if (!liste.length) {
+    grupDugmeleri();
+    const bulunan = C.ara(makineler, tercih.ara);
+    resimler = C.kartResimleri(makineler, (yol) => !!gorunumBilgisi(yol), modelOzu);
+    const sayi = (n, ek) => (tercih.ara ? `${n} / ${makineler.length} makine` : `${n} makine`) + (ek || '');
+    if (!bulunan.length) {
+      $('mkSayi').textContent = makineler.length ? sayi(0) : '';
       const bos = el('div', 'panel mk-bos');
       if (!taranmis || tarama) {
         bos.textContent = 'Belgeler okunuyor…';
@@ -578,7 +747,40 @@
       return;
     }
     const izgara = el('div', 'mk-kartlar');
-    for (const m of liste) izgara.appendChild(makineKarti(m));
+    if (!tercih.grup) {
+      $('mkSayi').textContent = sayi(bulunan.length);
+      for (const m of C.sirala(bulunan, tercih.sira)) izgara.appendChild(makineKarti(m));
+      kap.appendChild(izgara);
+      return;
+    }
+    const ad = GRUP_AD[tercih.grup];
+    const gruplar = C.grupla(bulunan, tercih.grup, modelOzu);
+    const g = tercih.secili === null ? null : gruplar.find((x) => x.anahtar === tercih.secili);
+    if (tercih.secili === null || !g) {
+      // Grup kartları (açık grup aramada kalmadıysa da buraya dönülür)
+      $('mkSayi').textContent = sayi(bulunan.length, ` · ${gruplar.length} ${ad.tekil}`);
+      if (tercih.secili !== null && tercih.ara) {
+        const not = el('div', 'panel mk-bos', `Açık ${ad.tekil} grubunda "${tercih.ara}" ile eşleşen makine yok; eşleşen ${ad.tekil} grupları aşağıda.`);
+        not.style.marginBottom = '12px';
+        kap.appendChild(not);
+      } else tercih.secili = null;
+      for (const x of gruplar) izgara.appendChild(grupKarti(x));
+      kap.appendChild(izgara);
+      return;
+    }
+    $('mkSayi').textContent = sayi(g.makineler.length);
+    const bas = el('div', 'mk-grup-bas');
+    const geri = el('button', 'mk-geri', `← ${ad.tumu}`);
+    geri.type = 'button';
+    geri.addEventListener('click', () => {
+      tercih.secili = null;
+      listeyiCiz();
+    });
+    bas.appendChild(geri);
+    bas.appendChild(el('h2', '', g.anahtar ? g.ad : ad.bos));
+    if (g.cesitler.length) bas.appendChild(el('span', 'soluk', g.cesitler.join(' · ')));
+    kap.appendChild(bas);
+    for (const m of C.sirala(g.makineler, tercih.sira)) izgara.appendChild(makineKarti(m));
     kap.appendChild(izgara);
   }
 
@@ -680,7 +882,10 @@
     const m = gorunen === null ? null : makineler.find((x) => x.seri === gorunen);
     // Boş liste ve bulunamayan makinede mesaj okumanın bitip bitmediğine bağlı
     const bos = gorunen === null ? !makineler.length : !m;
-    const imza = JSON.stringify([gorunen, tercih.ara, tercih.sira, bos && taranmis && !tarama,
+    const lx = durumlar.get('layoutx');
+    const gorunumImza = [lx.uzak && lx.uzak.gorunumler ? [...lx.uzak.gorunumler.values()].map((v) => v.sha) : [],
+      lx.yerel && lx.yerel.gorunumler ? [...lx.yerel.gorunumler] : []];
+    const imza = JSON.stringify([gorunen, tercih.ara, tercih.sira, tercih.grup, tercih.secili, gorunumImza, bos && taranmis && !tarama,
       makineler.map((x) => [x.seri, x.model, x.firma, x.son, x.belgeler.map((b) => [b.id, b.bekliyor, b.yerel, b.uzak, b.zaman])])]);
     if (imza !== sonImza) {
       sonImza = imza;
@@ -1786,6 +1991,17 @@
       listeyiCiz();
     });
     $('mkYenile').addEventListener('click', () => yenile());
+    for (const b of $('mkGrup').querySelectorAll('button')) {
+      b.addEventListener('click', () => {
+        const g = b.dataset.grup === 'firma' || b.dataset.grup === 'model' ? b.dataset.grup : '';
+        if (g !== tercih.grup) tercih.secili = null;
+        else if (g) tercih.secili = null; // aynı düğmeye yeniden basınca grup kartlarına döner
+        tercih.grup = g;
+        try { localStorage.setItem('docx_makine_grup', g); } catch (e) { /* yok */ }
+        listeyiCiz();
+      });
+    }
+    grupDugmeleri();
   }
 
   function yenile() {

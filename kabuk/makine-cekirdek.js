@@ -332,6 +332,139 @@
     });
   }
 
+  /* ─── Gruplama: firmaya / modele göre ─────────────────────── */
+
+  /** Model grubunun anahtarı ve adı: modelOzu verilirse aile + bölme + boyut (seçenek kelimeleri P, DS, OTO … yok sayılır:
+      "KBN 1B P DS OTO 1850" ve "KBN 1B E DN 1850" → "KBN 1B 1850"); yoksa ya da aile çıkmazsa modelin kendisi */
+  function modelGrubu(model, modelOzu) {
+    const duz = bosluk(model).toLocaleUpperCase('tr');
+    if (!duz) return '';
+    if (typeof modelOzu === 'function') {
+      const o = modelOzu(duz);
+      if (o && o.aile) return bosluk([o.aile, ...(o.bolme || []), ...(o.boyut || [])].join(' '));
+    }
+    return duz;
+  }
+
+  /**
+   * Makineleri firmaya ('firma') ya da modele ('model') göre gruplar.
+   * @returns [{ anahtar, ad, makineler, cesitler: [model yazımları ya da firmalar, çoktan aza], son }]
+   *   Adı olan gruplar ada göre (sayılar doğal sırayla), adsız grup ('' — firma / model yazılmamış) en sonda.
+   */
+  function grupla(makineler, bicim, modelOzu) {
+    const gruplar = new Map();
+    for (const m of makineler) {
+      const anahtar = bicim === 'model' ? modelGrubu(m.model, modelOzu) : bosluk(m.firma).toLocaleUpperCase('tr');
+      if (!gruplar.has(anahtar)) gruplar.set(anahtar, { anahtar, ad: anahtar, makineler: [], cesitSay: new Map(), son: 0 });
+      const g = gruplar.get(anahtar);
+      g.makineler.push(m);
+      g.son = Math.max(g.son, m.son || 0);
+      const cesit = bosluk(m.model);
+      if (bicim === 'model') {
+        const f = bosluk(m.firma);
+        if (f) g.cesitSay.set(f, (g.cesitSay.get(f) || 0) + 1);
+        if (cesit) g.modelSay = (g.modelSay || new Map()).set(cesit, ((g.modelSay && g.modelSay.get(cesit)) || 0) + 1);
+      } else if (cesit) g.cesitSay.set(cesit, (g.cesitSay.get(cesit) || 0) + 1);
+    }
+    const coktanAza = (say) => [...(say || new Map()).entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr', { numeric: true })).map((e) => e[0]);
+    return [...gruplar.values()].map((g) => ({
+      anahtar: g.anahtar,
+      ad: g.ad,
+      makineler: g.makineler,
+      cesitler: coktanAza(g.cesitSay), // firmada: modeller · modelde: firmalar
+      yazimlar: bicim === 'model' ? coktanAza(g.modelSay) : [], // modelde: grubun model yazımları
+      son: g.son
+    })).sort((a, b) => (!a.anahtar) - (!b.anahtar) || a.ad.localeCompare(b.ad, 'tr', { numeric: true }));
+  }
+
+  /* ─── Kart resmi: LayoutX'in STEP'ten ürettiği izometrik görünüş ── */
+
+  const GORUNUM_DESENI = /^projects\/([^/]+)\/views\/view_iso\.png$/;
+  /** LayoutX yolu makinenin küçük resmi mi (proje klasöründeki views/view_iso.png) */
+  const gorunumMu = (uygulama, yol) => uygulama === 'layoutx' && GORUNUM_DESENI.test(String(yol || ''));
+
+  /** Makinenin LayoutX görünüşünün yolu (layout belgesinin klasöründe); layout belgesi yoksa null */
+  function gorunumYolu(m) {
+    for (const b of (m && m.belgeler) || []) {
+      if (b.uygulama !== 'layoutx' || b.tur !== 'layout') continue;
+      for (const f of b.dosyalar || []) {
+        const k = /^(projects\/[^/]+)\//.exec(f.yol || '');
+        if (k) return `${k[1]}/views/view_iso.png`;
+      }
+    }
+    return null;
+  }
+
+  /** Modeli bilinmeyen (ya da modelinden görünüş bulunamayan) makinenin seri numarası önekinden tahmin edilen model;
+      ilk eşleşen önek geçerli (uzun önekler önce yazılır); birden çok model verilirse görünüşü olan ilki.
+      Yalnız kart resmi için kullanılır, belgeye ya da denetime girmez. */
+  const SERI_MODEL_TAHMINI = [
+    ['1325', ['KBN 2B 1350']],
+    ['1726', ['KNV']],
+    ['0226', ['LYM']],
+    ['032', ['KBN 1B']],
+    ['042', ['VDL', 'KNV']]
+  ];
+  const seriModelTahmini = (seri) => {
+    const t = SERI_MODEL_TAHMINI.find(([onek]) => String(seri || '').startsWith(onek));
+    return t ? t[1] : [];
+  };
+
+  /**
+   * Her makinenin kart resmi: kendi görünüşü; yoksa en yakın akrabasının görünüşü (ornek: true):
+   * önce aynı model (aile + bölme + boyut), sonra aynı seri (aile + bölme, ör. KBN 1B), sonra aynı aile (KBN, LYM, VDL …);
+   * aynı basamakta boyutu en yakın olan, sonra seri numarası küçük olan. benzer: 'model' | 'seri' | 'aile'.
+   * Bunlardan resim çıkmazsa seri numarası önekinden tahmin edilen modelle (SERI_MODEL_TAHMINI) aynı yol; benzer: 'tahmin', tahmin: model.
+   * var(yol) → görünüş dosyası var mı. @returns Map seri → { yol, ornek, kaynakSeri[, benzer] }
+   */
+  function kartResimleri(makineler, var_, modelOzu) {
+    const out = new Map();
+    const ozu = (m) => {
+      const duz = bosluk(m.model).toLocaleUpperCase('tr');
+      const o = duz && typeof modelOzu === 'function' ? modelOzu(duz) : null;
+      if (!o || !o.aile) return duz ? { model: duz, seri: '', aile: '', boyut: NaN } : null;
+      const seri = bosluk([o.aile, ...(o.bolme || [])].join(' '));
+      const sayi = (o.boyut || []).map((b) => Number(String(b).replace(/\D/g, ''))).find((n) => n > 0);
+      return { model: modelGrubu(duz, modelOzu), seri, aile: o.aile, boyut: sayi === undefined ? NaN : sayi };
+    };
+    const kaynaklar = [];
+    for (const m of makineler) {
+      const yol = gorunumYolu(m);
+      if (yol && var_(yol)) {
+        out.set(m.seri, { yol, ornek: false, kaynakSeri: m.seri });
+        const o = ozu(m);
+        if (o) kaynaklar.push({ yol, seri: m.seri, o });
+      }
+    }
+    const BASAMAK = ['model', 'seri', 'aile'];
+    const enYakin = (o) => {
+      let en = null;
+      for (const k of kaynaklar) {
+        const basamak = BASAMAK.findIndex((b) => o[b] && o[b] === k.o[b]);
+        if (basamak < 0) continue;
+        const fark = Number.isNaN(o.boyut) || Number.isNaN(k.o.boyut) ? Infinity : Math.abs(o.boyut - k.o.boyut);
+        if (!en || basamak < en.basamak || (basamak === en.basamak && (fark < en.fark || (fark === en.fark && k.seri < en.k.seri)))) en = { k, basamak, fark };
+      }
+      return en;
+    };
+    for (const m of makineler) {
+      if (out.has(m.seri)) continue;
+      const o = ozu(m);
+      const en = o && enYakin(o);
+      if (en) {
+        out.set(m.seri, { yol: en.k.yol, ornek: true, kaynakSeri: en.k.seri, benzer: BASAMAK[en.basamak] });
+        continue;
+      }
+      for (const tahmin of seriModelTahmini(m.seri)) {
+        const et = enYakin(ozu({ model: tahmin }));
+        if (!et) continue;
+        out.set(m.seri, { yol: et.k.yol, ornek: true, kaynakSeri: et.k.seri, benzer: 'tahmin', tahmin });
+        break;
+      }
+    }
+    return out;
+  }
+
   /* ─── Toplu PDF (kabuk/toplu-pdf.js) ───────────────────────── */
 
   /** Windows'ta yasak karakterler tire, boşluklar tek; sondaki nokta / boşluk atılır */
@@ -370,6 +503,6 @@
 
   return {
     GRUPLAR, TURLER, TUR, KURALLAR, seriBul, adCoz, icerikCoz, eslestir, seriIcerikGerekir, icerikOkunur, birlestir, topla, sirala, ara, oyla,
-    dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan, firmaKodu, FIRMA_EN
+    dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan, firmaKodu, FIRMA_EN, modelGrubu, grupla, gorunumMu, gorunumYolu, kartResimleri
   };
 });

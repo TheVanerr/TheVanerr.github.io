@@ -130,6 +130,28 @@ a.iz-ogesi:hover, a.iz-ogesi:focus-visible { background: var(--panel-3); color: 
 button.mk-kaynak { cursor: pointer; font: inherit; font-size: 11.5px; }
 button.mk-kaynak:hover { background: var(--panel-3); }
 
+/* Gösterim: makineler / firmaya göre / modele göre */
+.mk-grup { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; height: 34px; }
+.mk-grup button { font: inherit; font-size: 13px; padding: 0 12px; background: var(--panel-2); color: var(--muted); border: 0; border-left: 1px solid var(--line); cursor: pointer; }
+.mk-grup button:first-child { border-left: 0; }
+.mk-grup button:hover { color: var(--text); background: var(--panel-3); }
+.mk-grup button[aria-pressed="true"] { background: var(--dolfin-soft); color: var(--text); box-shadow: inset 0 -2px 0 var(--dolfin-deep); }
+.mk-grup-bas { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
+.mk-grup-bas h2 { margin: 0; font-size: 20px; }
+.mk-grup-bas .soluk { font-size: 13px; }
+.mk-geri { font: inherit; font-size: 13px; padding: 4px 10px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.mk-geri:hover { color: var(--text); background: var(--panel-3); }
+/* Kart resmi: LayoutX'in STEP'ten ürettiği izometrik görünüş (çizgiler koyu, zemin açık) */
+.mk-resim { position: relative; height: 128px; margin: -2px -4px 10px; border-radius: 5px; background: #e9ecf0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.mk-resim img { max-width: 100%; max-height: 100%; object-fit: contain; opacity: 0; transition: opacity .2s; }
+.mk-resim img.yuklendi { opacity: 1; }
+.mk-resim.yok { background: var(--panel-2); border: 1px dashed var(--line); }
+.mk-resim.yok::after { content: 'Görünüş yok'; font-size: 11.5px; color: var(--faint); }
+.mk-resim-not { position: absolute; left: 6px; bottom: 5px; font-size: 10.5px; line-height: 1.4; padding: 0 6px; border-radius: 8px; background: rgba(20, 22, 27, .72); color: #e8eaef; }
+.mk-grup-kart { cursor: pointer; text-align: left; font: inherit; }
+.mk-grup-ad { font-size: 19px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.mk-grup-ad.soluk { font-weight: 600; }
+.mk-cesitler { font-size: 12.5px; color: var(--muted); margin: 4px 0 10px; overflow-wrap: anywhere; }
 .mk-kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; }
 .mk-kart {
   display: flex; flex-direction: column; min-width: 0;

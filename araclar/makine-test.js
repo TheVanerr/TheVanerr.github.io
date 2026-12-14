@@ -168,6 +168,81 @@ test('sıralama ve arama', () => {
   assert.strictEqual(C.ara(ms, '  ').length, 3);
 });
 
+test('gruplama: firmaya ve modele göre', () => {
+  const D = require(path.join(__dirname, '..', 'kabuk', 'denetim-cekirdek.js'));
+  const ms = [
+    { seri: '1000001', model: 'KBN 1B P DS OTO 1850', firma: 'ORNEK', belgeler: [], son: 10 },
+    { seri: '2000002', model: 'KBN 1B E DN 1850', firma: 'FIRMA', belgeler: [], son: 20 },
+    { seri: '3000003', model: 'LYM 950', firma: 'ORNEK', belgeler: [], son: 5 },
+    { seri: '4000004', model: '', firma: '', belgeler: [], son: 1 }
+  ];
+  const f = C.grupla(ms, 'firma');
+  assert.deepStrictEqual(f.map((g) => [g.anahtar, g.makineler.map((m) => m.seri)]),
+    [['FIRMA', ['2000002']], ['ORNEK', ['1000001', '3000003']], ['', ['4000004']]], 'ada göre, adsız en sonda');
+  assert.deepStrictEqual(f[1].cesitler, ['KBN 1B P DS OTO 1850', 'LYM 950'], 'firmada modeller');
+  assert.strictEqual(f[1].son, 10);
+  const m = C.grupla(ms, 'model', D.modelOzu);
+  assert.deepStrictEqual(m.map((g) => g.anahtar), ['KBN 1B 1850', 'LYM 950', ''], 'seçenek kelimeleri yok sayılır');
+  assert.deepStrictEqual(m[0].cesitler, ['FIRMA', 'ORNEK'], 'modelde firmalar');
+  assert.deepStrictEqual(m[0].yazimlar, ['KBN 1B E DN 1850', 'KBN 1B P DS OTO 1850']);
+  assert.deepStrictEqual(C.grupla(ms, 'model').map((g) => g.anahtar)[0], 'KBN 1B E DN 1850', 'modelOzu yoksa modelin kendisi');
+});
+
+test('kart resmi: LayoutX görünüşü, yoksa aynı modelden', () => {
+  const D = require(path.join(__dirname, '..', 'kabuk', 'denetim-cekirdek.js'));
+  assert.ok(C.gorunumMu('layoutx', 'projects/1000001-ORNEK-KBN 1B 1850/views/view_iso.png'));
+  assert.ok(!C.gorunumMu('layoutx', 'projects/1000001-ORNEK-KBN 1B 1850/views/view_top.png'));
+  assert.ok(!C.gorunumMu('bomx', 'projects/x/views/view_iso.png'));
+  const lay = (seri, klasor) => ({ uygulama: 'layoutx', tur: 'layout', dosyalar: [{ yol: `projects/${klasor}/${klasor.toLowerCase()}-layout-veri.json` }] });
+  const ms = [
+    { seri: '1000001', model: 'KBN 1B P DS OTO 1850', belgeler: [lay('1000001', '1000001-ORNEK-KBN 1B 1850')] },
+    { seri: '2000002', model: 'KBN 1B E DN 1850', belgeler: [{ uygulama: 'bomx', tur: 'bom', dosyalar: [{ yol: 'BOM/projeler/x/proje.json' }] }] },
+    { seri: '3000003', model: 'LYM 950', belgeler: [lay('3000003', 'KBN 2B 1650')] }
+  ];
+  assert.strictEqual(C.gorunumYolu(ms[0]), 'projects/1000001-ORNEK-KBN 1B 1850/views/view_iso.png');
+  assert.strictEqual(C.gorunumYolu(ms[1]), null);
+  const varolan = new Set(['projects/1000001-ORNEK-KBN 1B 1850/views/view_iso.png']);
+  const r = C.kartResimleri(ms, (y) => varolan.has(y), D.modelOzu);
+  assert.deepStrictEqual(r.get('1000001'), { yol: 'projects/1000001-ORNEK-KBN 1B 1850/views/view_iso.png', ornek: false, kaynakSeri: '1000001' });
+  assert.deepStrictEqual(r.get('2000002'), { yol: 'projects/1000001-ORNEK-KBN 1B 1850/views/view_iso.png', ornek: true, kaynakSeri: '1000001', benzer: 'model' }, 'aynı model');
+  assert.strictEqual(r.has('3000003'), false, 'görünüş dosyası yoksa resim yok');
+
+  // Aynı model yoksa aynı seri (aile + bölme), o da yoksa aynı aile; aynı basamakta boyutu en yakın olan
+  const v = (k) => `projects/${k}/views/view_iso.png`;
+  const ms2 = [
+    { seri: '1100001', model: 'KBN 1B 1500', belgeler: [lay('', 'A-KBN 1B 1500')] },
+    { seri: '1100002', model: 'KBN 2B 1650', belgeler: [lay('', 'B-KBN 2B 1650')] },
+    { seri: '1100003', model: 'KBN 2B 1350', belgeler: [lay('', 'C-KBN 2B 1350')] },
+    { seri: '1100004', model: 'LYM 950', belgeler: [lay('', 'D-LYM 950')] },
+    { seri: '2200001', model: 'KBN 1B P OTO 2050', belgeler: [] },
+    { seri: '2200002', model: 'KBN 2B 1500', belgeler: [] },
+    { seri: '2200003', model: 'KBN 3B 1850', belgeler: [] },
+    { seri: '2200004', model: 'LYM', belgeler: [] },
+    { seri: '2200005', model: 'VDL 2B 900', belgeler: [] },
+    { seri: '2200006', model: '', belgeler: [] }
+  ];
+  const var2 = new Set(['A-KBN 1B 1500', 'B-KBN 2B 1650', 'C-KBN 2B 1350', 'D-LYM 950'].map(v));
+  const r2 = C.kartResimleri(ms2, (y) => var2.has(y), D.modelOzu);
+  const ozet = (s) => r2.has(s) ? `${r2.get(s).kaynakSeri}/${r2.get(s).benzer}` : null;
+  assert.strictEqual(ozet('2200001'), '1100001/seri', 'KBN 1B 2050 → KBN 1B');
+  assert.strictEqual(ozet('2200002'), '1100002/seri', 'KBN 2B 1500 → 1350 ve 1650 eşit uzaklıkta, küçük seri no');
+  assert.strictEqual(ozet('2200003'), '1100002/aile', 'KBN 3B 1850 → KBN ailesinde en yakın boy (1650)');
+  assert.strictEqual(ozet('2200004'), '1100004/seri', 'yalnız aile adı (LYM) → LYM 950');
+  assert.strictEqual(ozet('2200005'), null, 'ailede görünüş yoksa resim yok');
+  assert.strictEqual(ozet('2200006'), null, 'model yazılmamışsa ve seri öneki bilinmiyorsa resim yok');
+
+  // Seri numarası öneki: 0226… → LYM, 032… → KBN 1B (yalnız başka yoldan resim çıkmazsa)
+  const r3 = C.kartResimleri([...ms2, { seri: '0226001', model: '', belgeler: [] }, { seri: '0326001', model: '', belgeler: [] }, { seri: '0326002', model: 'KBN 2B 1650', belgeler: [] }], (y) => var2.has(y), D.modelOzu);
+  assert.deepStrictEqual(r3.get('0226001'), { yol: v('D-LYM 950'), ornek: true, kaynakSeri: '1100004', benzer: 'tahmin', tahmin: 'LYM' });
+  assert.strictEqual(r3.get('0326001').kaynakSeri, '1100001', '032… → KBN 1B');
+  assert.strictEqual(r3.get('0326002').benzer, 'model', 'modeli yazılıysa önek kullanılmaz');
+  const r4 = C.kartResimleri([...ms2, { seri: '0426001', model: '', belgeler: [] }, { seri: '0426002', model: '', belgeler: [] }, { seri: '1000009', model: 'VDL 1B 900', belgeler: [lay('', 'E-VDL 2B 900')] }].filter((m) => m.seri !== '0426002'), (y) => var2.has(y), D.modelOzu);
+  assert.strictEqual(r4.has('0426001'), false, '042… → VDL, yoksa KNV; ikisinin de görünüşü yoksa resim yok');
+  var2.add(v('E-VDL 2B 900'));
+  const r5 = C.kartResimleri([{ seri: '0426001', model: '', belgeler: [] }, { seri: '1000009', model: 'VDL 1B 900', belgeler: [lay('', 'E-VDL 2B 900')] }], (y) => var2.has(y), D.modelOzu);
+  assert.deepStrictEqual([r5.get('0426001').tahmin, r5.get('0426001').kaynakSeri], ['VDL', '1000009'], '042… → VDL görünüşü');
+});
+
 test('içerik: garanti/CE müşteri, makine kodu firma alanı', () => {
   assert.deepStrictEqual(C.icerikCoz({ model: ' KBN  2B ', musteri: 'ORNEK' }), { model: 'KBN 2B', firma: 'ORNEK' });
   assert.deepStrictEqual(C.icerikCoz({ model: '', firma: 'FIRMA' }), { model: '', firma: 'FIRMA' });

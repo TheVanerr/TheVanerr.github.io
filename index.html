@@ -107,6 +107,9 @@
           <h1>Makineler</h1>
           <p class="alt">Seri numarasıyla kaydedilen belgeler makineye göre toplanır: BOM, P&amp;ID, pnömatik, pano, layout, risk analizi, LVD, kılavuz, garanti, CE. Makineye tıklayınca belgeleri, belgeye tıklayınca uygulaması açılır.</p>
           <div class="mk-arac">
+            <div class="mk-grup" id="mkGrup" role="group" aria-label="Gösterim">
+              <button type="button" data-grup="" aria-pressed="true">Makineler</button><button type="button" data-grup="firma" aria-pressed="false" title="Firma kartları; firmaya basınca o firmanın makineleri">Firmaya göre</button><button type="button" data-grup="model" aria-pressed="false" title="Model kartları; modele basınca o modeldeki makineler">Modele göre</button>
+            </div>
             <input type="search" id="mkAra" class="mk-ara" placeholder="Seri no, model ya da firma ara…" aria-label="Makine ara" autocomplete="off" spellcheck="false">
             <select id="mkSira" class="mk-sira" aria-label="Sıralama">
               <option value="son">Son değişen önce</option>
