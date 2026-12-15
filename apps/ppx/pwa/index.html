@@ -79,12 +79,12 @@
       // Uygulama anahtarın geçersiz olduğunu görünce bırakır: program beklemeden açılmaz, önce denetlenir
       const RECHECK_FLAG = 'ppx_denetle';
       const views = ['busy', 'login', 'failed', 'unsupported'];
-      // Doğrudan bağlantı (#ac=pid|pnomatik&proje=<klasör>, DOCX Makine sayfası) programın giriş ekranına taşınır,
-      // o da programa geçer (ortak/ppx-boot.js). Yalnız bu iki değer taşınır; sorgu (?…) okunmaz.
+      // Doğrudan bağlantı (#ac=pid|pnomatik&proje=<klasör> ya da &makine=<kayıt>, DOCX Makine sayfası) programın giriş ekranına taşınır,
+      // o da programa geçer (ortak/ppx-boot.js). Yalnız bu üç değer taşınır; sorgu (?…) okunmaz.
       const ileri = (() => {
         const q = new URLSearchParams(location.hash.slice(1));
         const o = new URLSearchParams();
-        for (const k of ['ac', 'proje']) if (q.get(k)) o.set(k, q.get(k));
+        for (const k of ['ac', 'proje', 'makine']) if (q.get(k)) o.set(k, q.get(k));
         const s = o.toString();
         return s ? `#${s}` : '';
       })();

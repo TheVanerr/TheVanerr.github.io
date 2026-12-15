@@ -3653,8 +3653,11 @@ async function hashOpen(){
   const name=fileBase(ad.replace(/\.panoetiket$/i,'').replace(/\.json$/i,'').replace(/\.panoetiket$/i,''))+EXT;
   if(doc.gh&&doc.file===name){hideHome();return true}
   if(!await guardUnsaved('Proje aç')){showHome();return true}
-  try{await openGh(name);hideHome()}
-  catch(e){toast(`${displayName(name)} açılamadı: ${e.message}`,true);showHome()}
+  try{
+    /* cihazdaki kopya geride olabilir: proje yoksa depodan alinmasi beklenir */
+    await ExBoot.belgeBekle(async()=>!!(await (await ghDb()).meta(DB_KOK+name)),'Pano etiketi açılıyor…');
+    await openGh(name);hideHome()
+  }catch(e){toast(`${displayName(name)} açılamadı: ${e.message}`,true);showHome()}
   return true;
 }
 window.addEventListener('hashchange',hashOpen);

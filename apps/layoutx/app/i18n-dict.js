@@ -2276,6 +2276,10 @@ const LAYOUT_DICT = {
 "Serial no., customer and model are required",
 "Seriennr., Kunde und Modell sind erforderlich"
 ],
+"Proje açılıyor…": [
+"Opening project…",
+"Projekt wird geöffnet…"
+],
 "proje yok": [
 "no project",
 "kein Projekt"

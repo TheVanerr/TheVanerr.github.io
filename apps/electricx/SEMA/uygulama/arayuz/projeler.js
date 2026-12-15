@@ -266,11 +266,16 @@
     try { bekleyenAdres = decodeURIComponent(m[1]); } catch (e) { bekleyenAdres = m[1]; }
     adresAc();
   }
-  function adresAc() {
+  async function adresAc() {
     if (!bekleyenAdres || !a.hazir) return;
     const k = bekleyenAdres;
     bekleyenAdres = null;
     history.replaceState(null, "", location.pathname + location.search);
+    // Cihazdaki kopya geride olabilir: proje yoksa depodan alınması beklenir
+    if (!bul(k) && etkin() && window.ExBoot) {
+      await ExBoot.belgeBekle(async () => { a.liste = await ProjeKayit.listele(depo()); return !!bul(k); }, "Şema açılıyor…");
+      if (bekleyenAdres) return; // beklerken başka proje istendi
+    }
     const p = bul(k);
     if (!p) { U.sekmeAc("projeler"); a.ara = ara.value = k; yaz(); U.durum(`Proje bulunamadı: ${k}`, "uyari"); return; }
     if (p.kaynak) ac(p);

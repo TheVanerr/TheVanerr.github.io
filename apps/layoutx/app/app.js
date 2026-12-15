@@ -552,6 +552,27 @@ const LayoutApp = (() => {
 
   /* ─────────────────────────── Çalışma ekranı ─────────────────────────── */
 
+  /** Web: proje bu cihazın kopyasında yoksa depodan alınması beklenir (DOCX makine sayfası depoyu okur, cihazdaki kopya geride
+      kalmış olabilir). İkinci deneme, proje depoya girmeden başlamış bir eşitleme sürüyorsa diyedir. */
+  async function projeyiBekle(name) {
+    const varMi = async () => (await api('GET', '/api/projects')).some((p) => p.name === name);
+    if (await varMi()) return;
+    const perde = document.createElement('div');
+    perde.setAttribute('role', 'status');
+    perde.style.cssText = "position:fixed;inset:0;z-index:940;display:grid;place-items:center;background:#1b1e24;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif";
+    perde.textContent = t_('Proje açılıyor…');
+    document.body.appendChild(perde);
+    try {
+      for (let i = 0; i < 2; i += 1) {
+        onDbStatus(await LayoutWeb.Sync.sync());
+        if (await varMi()) break;
+      }
+      await renderProjects();
+    } catch (e) { /* bağlantı hatası durum yazısında görünür; proje açılamazsa openProject söyler */ } finally {
+      perde.remove();
+    }
+  }
+
   async function openProject(name, opts) {
     const o = opts || {};
     await flushSave();
@@ -2017,6 +2038,7 @@ const LayoutApp = (() => {
     if (q.get('new') === '1') newProjectModal();
     else if (q.get('sablon') === '1') openTemplate();
     else if (q.get('p')) {
+      if (WEB) await projeyiBekle(q.get('p'));
       await openProject(q.get('p'), { section: q.get('s') || undefined });
       if (q.get('s')) selectSection(q.get('s'), { keepTab: true });
       if (q.get('tab')) selectRightTab(q.get('tab'));

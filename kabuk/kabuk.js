@@ -341,7 +341,13 @@
     else if (h.dx) { if (!kilavuzSec(f, h.dx)) cerceveGotur(f, adres); }
     else if (h.hash && !h.arama && ayniSayfa(f, adres)) {
       // Aynı sayfa: yalnız adres parçası değişir (adres çerçevenin kendi adresine göre tam yazılır)
-      try { f.contentWindow.location.replace(f.contentWindow.location.href.split('#')[0] + h.hash); } catch { f.src = adres; }
+      try {
+        const w = f.contentWindow;
+        const onceki = w.location.hash;
+        w.location.replace(w.location.href.split('#')[0] + h.hash);
+        // Adres zaten buysa tarayıcı hashchange göndermez; uygulama kendi içinde listeye dönmüş olabilir: belge yeniden istenir
+        if (w.location.hash === onceki) w.dispatchEvent(new w.HashChangeEvent('hashchange'));
+      } catch { f.src = adres; }
     } else cerceveGotur(f, adres);
     if (baglam && baglam.seri) baglamlar.set(id, { seri: String(baglam.seri), model: baglam.model || '', tur: baglam.tur || '' });
     else baglamlar.delete(id);

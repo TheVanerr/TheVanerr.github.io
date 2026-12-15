@@ -64,7 +64,7 @@
     { uygulama: 'ppx', tur: 'pnomatik', desen: /^PNOMATIK\/projects\/([^/]+)\/pnomatik\/cizim\.json$/,
       ac: (ad) => ({ hash: `#ac=pnomatik&proje=${enc(ad)}` }) },
     { uygulama: 'ppx', tur: 'kodlar', desen: /^ML\/kayitlar\/([^/]+)\.json$/, adYok: true, icerik: true,
-      ac: () => ({ hash: '#ac=pid' }) },
+      ac: (ad) => ({ hash: `#ac=pid&makine=${enc(ad)}` }) },
     { uygulama: 'rax', tur: 'risk', desen: /^projects\/([^/_.][^/]*)\/[^/]+\.md$/i,
       ac: (ad) => ({ arama: `?ac=${enc(`projects/${ad}`)}` }) },
     // Model şablonundan üretilen rapor: models/<aile>/<model>/raporlar/<rapor>/ (aile alt modelsizse models/<aile>/raporlar/)

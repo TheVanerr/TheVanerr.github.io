@@ -64,6 +64,7 @@ test('yol kuralları: her uygulamanın belgesi ve açılış adresi', () => {
     '1234567-ORNEK & CO-KBN', 'adres parçasından aynen geri okunur');
   assert.strictEqual(e('ppx', 'P&ID/projects/1234567-ORNEK-KBN 2B 1650/proje.json'), null, 'çizimsiz proje belge değildir');
   assert.strictEqual(e('ppx', 'ML/kayitlar/1234567.json').tur, 'kodlar');
+  assert.deepStrictEqual(e('ppx', 'ML/kayitlar/1234567.json').ac, { hash: '#ac=pid&makine=1234567' }, 'makinenin kendi kaydı açılır');
   assert.strictEqual(e('ppx', 'ML/kayitlar/kodlar.json'), null);
 
   const risk = e('rax', 'projects/1234567-ORNEK-KBN 2B 1650/00-proje.md');

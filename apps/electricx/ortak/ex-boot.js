@@ -30,6 +30,7 @@
   const FOCUS_SYNC_GAP_MS = 60 * 1000;
   // Bu cihazda veri varsa açılış eşitlemeyi en çok bu kadar bekler; geç gelen değişiklik ekrana sonradan uygulanır
   const FIRST_SYNC_WAIT_MS = 600;
+  const ESITLE_BEKLE_MS = 30000;
   // Şema projelerinin PDF'leri büyüyebilir: her cihaz bütün projeleri indirmesin, açıldığında insin.
   // ES/ geçmiş müşteri şemalarıdır (yalnız veri deposunda); programlar okumaz, hiçbir cihaza kendiliğinden inmez.
   const lazy = (path) => /^ES\//.test(path) || /^SEMA\/projeler\/.+\.pdf$/i.test(path);
@@ -232,6 +233,54 @@
     });
   }
 
+  /* ─── Doğrudan bağlantı: belge cihazda yoksa beklenir ───── */
+
+  /** Bekleme perdesi; dönen işlev kaldırır */
+  function bekleme(metin) {
+    const p = document.createElement('div');
+    p.setAttribute('role', 'status');
+    p.style.cssText = "position:fixed;inset:0;z-index:940;display:grid;place-items:center;background:#1b1e24;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif";
+    p.textContent = metin;
+    document.body.appendChild(p);
+    return () => p.remove();
+  }
+
+  /** Depoyla şimdi eşitler; gömülü programda eşitlemeyi kabuk yapar (index.html), bitince haber verir */
+  let esitleNo = 0;
+  function esitle() {
+    if (!gomulu) return db.sync().catch(() => {});
+    return new Promise((resolve) => {
+      const no = ++esitleNo;
+      const bitir = () => {
+        clearTimeout(sure);
+        window.removeEventListener('message', dinle);
+        resolve();
+      };
+      const dinle = (e) => {
+        if (e.source === window.parent && e.data && e.data.ex === 'esitlendi' && e.data.no === no) bitir();
+      };
+      const sure = setTimeout(bitir, ESITLE_BEKLE_MS);
+      window.addEventListener('message', dinle);
+      window.parent.postMessage({ ex: 'esitle', no }, '*');
+    });
+  }
+
+  /** Adresteki belge bu cihazın kopyasında yoksa depodan alınması beklenir: DOCX makine sayfası depoyu okur, cihazdaki kopya
+      geride kalmış olabilir. varMi() → (söz) belge var mı; ikinci deneme, belge depoya girmeden başlamış eşitleme içindir. */
+  async function belgeBekle(varMi, metin) {
+    if (await varMi()) return true;
+    const kaldir = bekleme(metin || 'Belge açılıyor…');
+    try {
+      for (let i = 0; i < 2; i += 1) {
+        await esitle();
+        if (await varMi()) return true;
+      }
+      return false;
+    } finally {
+      kaldir();
+    }
+  }
+
   const api = {
     ready() {
       if (!readyPromise) readyPromise = connect();
@@ -254,6 +303,7 @@
       if (gomulu) window.parent.postMessage({ ex: 'git', program }, '*');
       else location.href = program === 'ana' ? anaUrl : `${anaUrl}#${program}`;
     },
+    belgeBekle,
     chipText,
     /** Bu sekme önizlemede (salt okunur) mı */
     onizleme: onizleme.acik,

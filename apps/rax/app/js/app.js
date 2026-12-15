@@ -1986,7 +1986,16 @@ hazirlayan: Fatih GÜRAL
     }
     await scan();
     const want = new URLSearchParams(location.search).get('ac');
-    const target = findEntry(want || '') || null;
+    let target = findEntry(want || '') || null;
+    if (want && !target) {
+      // Kayıtlı liste geride olabilir (DOCX makine sayfası depoyu okur): depodaki son liste beklenir, sonra rapor açılır
+      const g = gate('<h1>Risk analizi açılıyor…</h1><p>Depodaki son kayıtlar alınıyor.</p>');
+      try { await store.refresh(true); } catch (e) { /* bağlantı hatası: kayıtlı liste kullanılır */ }
+      await scan();
+      g.classList.add('hidden');
+      target = findEntry(want) || null;
+      if (!target) toast('Risk analizi bulunamadı', true);
+    }
     if (target) openEntry(target);
     else showHome();
     // Liste bu tarayıcıda kayıtlı kopyadan geldiyse depo arkadan denetlenir: yenilik varsa ana ekran hemen yenilenir

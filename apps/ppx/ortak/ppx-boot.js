@@ -165,9 +165,11 @@
   }
 
   /** Eşitlemede başka cihazdan gelen çizim: açık çizim eski kalmış olabilir */
+  let belgeBekleniyor = false;
   function warnChanged(paths) {
     const drawings = paths.filter((p) => /cizim\.json/.test(p));
-    if (!drawings.length || !initialSyncDone || window.PPX_LAUNCHER) return;
+    // belgeBekleniyor: proje henüz açılmadı, gelen çizim zaten güncel hâliyle açılacak
+    if (!drawings.length || !initialSyncDone || belgeBekleniyor || window.PPX_LAUNCHER) return;
     afterDom(() => {
       let bar = document.getElementById('ppxChanged');
       if (!bar) {
@@ -413,6 +415,35 @@
     return '';
   }
 
+  /* ─── Doğrudan bağlantı: belge cihazda yoksa beklenir ───── */
+
+  /** Bekleme perdesi; dönen işlev kaldırır */
+  function bekleme(metin) {
+    const p = document.createElement('div');
+    p.setAttribute('role', 'status');
+    p.style.cssText = "position:fixed;inset:0;z-index:940;display:grid;place-items:center;background:#1b1e24;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif";
+    p.textContent = metin;
+    document.body.appendChild(p);
+    return () => p.remove();
+  }
+
+  /** Adresteki proje bu cihazın kopyasında yoksa depodan alınması beklenir: DOCX makine sayfası depoyu okur, cihazdaki kopya
+      geride kalmış olabilir. varMi() → (söz) proje var mı; ikinci deneme, proje depoya girmeden başlamış eşitleme içindir. */
+  async function belgeBekle(varMi, metin) {
+    if (!db || await varMi()) return;
+    const kaldir = bekleme(metin || 'Proje açılıyor…');
+    belgeBekleniyor = true;
+    try {
+      for (let i = 0; i < 2; i += 1) {
+        await db.sync().catch(() => {});
+        if (await varMi()) return;
+      }
+    } finally {
+      belgeBekleniyor = false;
+      kaldir();
+    }
+  }
+
   const api = {
     ready() {
       if (locked) {
@@ -423,6 +454,7 @@
       return readyPromise;
     },
     db: () => db,
+    belgeBekle,
     settings,
     docxPdf,
     syncWarning,
@@ -445,8 +477,8 @@
   window.__PPX = api;
   applyActivePatches();
 
-  // Doğrudan bağlantı (DOCX Makine sayfası): giriş ekranının adresi #ac=pid|pnomatik[&proje=<klasör>] ise programa
-  // geçilir (sayfa açıkken adres değişince de); program ?proje= ile o projeyi açar (engine/app.js > boot)
+  // Doğrudan bağlantı (DOCX Makine sayfası): giriş ekranının adresi #ac=pid|pnomatik[&proje=<klasör> | &makine=<kayıt>] ise programa
+  // geçilir (sayfa açıkken adres değişince de); program ?proje= ile o projeyi, P&ID ?makine= ile o makinenin kodlarını açar (engine/app.js > boot)
   if (!locked) {
     const yalin = (u) => u.split(/[?#]/)[0].replace(/index\.html$/, '');
     const dogrudan = () => {
@@ -454,7 +486,8 @@
       const hedef = { pid: pidUrl, pnomatik: pnxUrl }[q.get('ac')];
       if (!hedef || yalin(location.href) !== yalin(launcherUrl)) return;
       document.documentElement.style.visibility = 'hidden';
-      location.replace(hedef + (q.get('proje') ? `?proje=${encodeURIComponent(q.get('proje'))}` : ''));
+      const belge = ['proje', 'makine'].find((k) => q.get(k));
+      location.replace(hedef + (belge ? `?${belge}=${encodeURIComponent(q.get(belge))}` : ''));
     };
     dogrudan();
     window.addEventListener('hashchange', dogrudan);

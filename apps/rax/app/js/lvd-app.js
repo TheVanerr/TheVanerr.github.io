@@ -505,7 +505,13 @@
     msg('LVD raporu hazırlanıyor…', true);
     try {
       await root.RaPdfDom.loadFonts();
-      await loadReport(path);
+      try { await loadReport(path); } catch (e) {
+        // Kayıtlı liste geride olabilir (DOCX makine sayfası depoyu okur): depodaki son listeyle bir kez daha denenir
+        if (e.name !== 'NotFoundError') throw e;
+        await store.refresh(true);
+        if (S.path !== path) return;
+        await loadReport(path);
+      }
       renderDoc();
       msg(null);
       startWatch();

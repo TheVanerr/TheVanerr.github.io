@@ -263,6 +263,9 @@
           if (m.ex === 'yazildi') {
             db.touch();
             yenileGecikmeli();
+          } else if (m.ex === 'esitle') {
+            // Gömülü program adresteki belgeyi bulamadı: depo şimdi alınır (değişen yollar 'degisti' ile önce gider)
+            db.sync().catch(() => {}).then(() => e.source.postMessage({ ex: 'esitlendi', no: m.no }, '*'));
           } else if (m.ex === 'baslik') {
             kaynak.dataset.baslik = m.baslik;
             if (kaynak.dataset.program === aktif) document.title = baslik(`${m.baslik} · ELECTRICX`);

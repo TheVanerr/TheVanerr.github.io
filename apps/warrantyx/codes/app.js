@@ -294,15 +294,44 @@
     document.body.classList.toggle('in-editor', name === 'editor');
   }
 
+  /** Adres bir belgeyi gösteriyorsa { tur, seri }; değilse null */
+  function adrestekiBelge() {
+    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    if (!h.startsWith('belge/') && !h.startsWith('ce/')) return null;
+    return { tur: h.startsWith('ce/') ? 'ce' : 'garanti', seri: h.slice(h.indexOf('/') + 1) };
+  }
+
+  const belgeBekleme = (acik) => $('belgeBekle').classList.toggle('hidden', !acik);
+
+  /**
+   * Adresteki belge bu cihazın kopyasında yoksa depodan alınması beklenir: DOCX makine sayfası depoyu okur, cihazdaki
+   * kopya geride kalmış olabilir. İkinci deneme, belge depoya girmeden başlamış bir eşitleme sürüyorsa diyedir.
+   */
+  async function belgeyiBekle({ tur, seri }) {
+    const yol = TUR[tur].yol(seri);
+    for (let i = 0; i < 2 && !belgeVar(yol); i += 1) {
+      belgeBekleme(true);
+      try {
+        await state.db.sync();
+      } catch { /* çevrimdışı: bu cihazdaki kopya kullanılır */ }
+      await belgeleriOku();
+    }
+  }
+
   async function route() {
     if (!state.ready) return;
-    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
-    if (h.startsWith('belge/') || h.startsWith('ce/')) {
+    const istenen = adrestekiBelge();
+    if (istenen) {
+      const adres = location.hash;
       await kaydetSimdi();
-      const tur = h.startsWith('ce/') ? 'ce' : 'garanti';
-      editorAc(tur, h.slice(h.indexOf('/') + 1));
+      await belgeyiBekle(istenen);
+      if (location.hash !== adres) return; // beklerken başka yere geçildi: o geçişin kendi route'u ekranı kurar
+      belgeBekleme(false);
+      editorAc(istenen.tur, istenen.seri);
       return;
     }
+    belgeBekleme(false);
+    const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     await kaydetSimdi();
     state.acik = null;
     anaEkran(['ayarlar', 'veritabani', 'ce'].includes(h) ? h : h === 'ce-yeni' ? 'ce' : 'belgeler');
@@ -1819,11 +1848,14 @@
       return;
     }
     ekran('home');
+    // Adres bir belgeyi gösteriyorsa (DOCX makine sayfası) liste hiç görünmez, doğrudan belge açılır
+    belgeBekleme(!!adrestekiBelge());
     $('docList').innerHTML = '<div class="empty-list">Veritabanına bağlanıyor…</div>';
     sabitOlaylar();
     try {
       state.db = await WxBoot.ready();
     } catch (e) {
+      belgeBekleme(false);
       $('docList').innerHTML = `<div class="empty-list">Veritabanı açılamadı: ${esc(e.message)}</div>`;
       hazirRed(new Error(`WarrantyX veritabanı açılamadı: ${e.message}`));
       return;

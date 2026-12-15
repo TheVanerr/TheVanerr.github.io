@@ -1505,7 +1505,10 @@ const PidApp = (() => {
     await showHome();
     // Doğrudan bağlantı (DOCX Makine sayfası; giriş ekranı ?ac= ile buraya geçer): ?proje=<klasör> o projeyi açar
     const istenen = new URLSearchParams(location.search).get('proje');
-    if (istenen) await openProject(istenen);
+    if (istenen) {
+      if (window.PpxBoot) await window.PpxBoot.belgeBekle(async () => (await api().readProject(istenen)).ok);
+      await openProject(istenen);
+    }
   }
 
   const publicApi = {

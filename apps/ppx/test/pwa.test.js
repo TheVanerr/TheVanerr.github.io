@@ -792,18 +792,20 @@ test('eski kayıtlı cihazda değişiklik yoksa da kayıt tamamlanır; giriş ek
   assert.match(shell, /if \(!recheck && shell\.hasKey\(\) && installed && PpxKabuk\.sameSource\(installed\.source, program\)\) \{\s*location\.replace\(shell\.appUrl \+ ileri\);/);
 });
 
-test('doğrudan bağlantı (DOCX Makine sayfası): giriş ekranı yalnız ac ve proje değerini taşır, program o projeyi açar', () => {
+test('doğrudan bağlantı (DOCX Makine sayfası): giriş ekranı yalnız ac, proje ve makine değerini taşır, program o belgeyi açar', () => {
   const shell = fs.readFileSync(path.join(ROOT, 'pwa/index.html'), 'utf8');
   // Adres parçasından (#ac=…&proje=…) okunur: giriş ekranı sorguyu hiç okumaz (çıkış işareti testi)
-  assert.match(shell, /const q = new URLSearchParams\(location\.hash\.slice\(1\)\);\s*const o = new URLSearchParams\(\);\s*for \(const k of \['ac', 'proje'\]\)/);
+  assert.match(shell, /const q = new URLSearchParams\(location\.hash\.slice\(1\)\);\s*const o = new URLSearchParams\(\);\s*for \(const k of \['ac', 'proje', 'makine'\]\)/);
   assert.equal((shell.match(/location\.replace\(shell\.appUrl \+ ileri\)/g) || []).length, 2);
   const boot = fs.readFileSync(path.join(ROOT, 'ortak/ppx-boot.js'), 'utf8');
   assert.match(boot, /const q = new URLSearchParams\(location\.hash\.slice\(1\)\);\s*const hedef = \{ pid: pidUrl, pnomatik: pnxUrl \}\[q\.get\('ac'\)\]/);
   assert.match(boot, /if \(!locked\) \{\s*const yalin/);
   assert.match(boot, /window\.addEventListener\('hashchange', dogrudan\);/);
+  assert.match(boot, /\['proje', 'makine'\]\.find\(\(k\) => q\.get\(k\)\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'P-IDX/P&ID/codes/engine/app.js'), 'utf8'), /if \(istenenMakine\) await openMachineRecord\(istenenMakine\);/);
   for (const p of ['P-IDX/P&ID/codes/engine/app.js', 'PNOMATIKX/PNOMATIK/codes/engine/app.js']) {
     const app = fs.readFileSync(path.join(ROOT, p), 'utf8');
-    assert.match(app, /await showHome\(\);\s*\/\/.*\s*const istenen = new URLSearchParams\(location\.search\)\.get\('proje'\);\s*if \(istenen\) await openProject\(istenen\);/, p);
+    assert.match(app, /await showHome\(\);\s*\/\/.*\s*const istenen = new URLSearchParams\(location\.search\)\.get\('proje'\);\s*if \(istenen\) \{\s*if \(window\.PpxBoot\) await window\.PpxBoot\.belgeBekle\(async \(\) => \(await api\(\)\.readProject\(istenen\)\)\.ok\);\s*await openProject\(istenen\);/, p);
   }
 });
 

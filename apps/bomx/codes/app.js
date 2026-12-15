@@ -522,6 +522,16 @@ const BomxApp = (() => {
 
   window.DocxPdf = { surum: 1, hazir, uret: docxUret };
 
+  /** Proje bu cihazın kopyasında yoksa depodan alınması beklenir: DOCX makine sayfası depoyu okur, cihazdaki kopya geride
+      kalmış olabilir. İkinci deneme, proje depoya girmeden başlamış bir eşitleme sürüyorsa diyedir. */
+  async function projeyiBekle(id) {
+    for (let i = 0; i < 2 && !(await state.store.readProject(id)); i += 1) {
+      try {
+        await state.db.sync();
+      } catch { /* çevrimdışı: bu cihazdaki kopya kullanılır */ }
+    }
+  }
+
   async function boot() {
     // Kurulum ekranı yok: ortak anahtar varsa depoya, yoksa bu tarayıcının veritabanına açılır
     const settings = BomxBoot.settings();
@@ -544,7 +554,9 @@ const BomxApp = (() => {
       hazirRed(new Error(`BOMX veritabanı açılamadı: ${e && e.message ? e.message : e}`));
       return;
     }
-    b.close();
+    // Doğrudan bağlantı (DOCX Makine sayfası): ?proje=<proje klasörü> o projeyi açar; açılana kadar liste yerine bekleme görünür
+    const istenen = DOCX_PDF ? null : new URLSearchParams(location.search).get('proje');
+    if (!istenen) b.close();
     BomxBoot.onStatus(onStatus);
     BomxHome.init();
     BomxLibrary.init();
@@ -559,9 +571,14 @@ const BomxApp = (() => {
       await docxHazirla().then(hazirCoz, (e) => hazirRed(e));
       return;
     }
-    // Doğrudan bağlantı (DOCX Makine sayfası): ?proje=<proje klasörü> o projeyi açar
-    const istenen = new URLSearchParams(location.search).get('proje');
-    if (istenen) await openProject(istenen);
+    if (istenen) {
+      try {
+        await projeyiBekle(istenen);
+      } finally {
+        b.close();
+      }
+      await openProject(istenen);
+    }
     loadPpx();
     hazirCoz();
   }

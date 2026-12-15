@@ -280,6 +280,21 @@
     }
   }
 
+  /** Adresteki proje listede yok: depodan alınması beklenir, sonra ekran yeniden kurulur (ExBoot.belgeBekle) */
+  let aranan = '';
+  async function projeyiBekle(id) {
+    aranan = id;
+    try {
+      await ExBoot.belgeBekle(async () => {
+        await yukle();
+        return projeler.some((x) => x.id === id);
+      }, 'Pano listesi açılıyor…');
+      goster();
+    } finally {
+      aranan = '';
+    }
+  }
+
   function goster() {
     if (duzen) {
       // Düzenlerken başka projeye/listeye geçiş: kaydedilmemiş değişiklik varsa sorulur
@@ -298,7 +313,15 @@
       duzenBitir();
     }
     const h = decodeURIComponent(location.hash.slice(1));
-    const p = h.startsWith('p/') ? projeler.find((x) => x.id === h.slice(2)) : null;
+    const istenen = h.startsWith('p/') ? h.slice(2) : '';
+    const p = istenen ? projeler.find((x) => x.id === istenen) : null;
+    if (istenen && !p) {
+      if (aranan !== istenen) {
+        projeyiBekle(istenen);
+        return;
+      }
+      toast(`Proje bulunamadı: ${istenen}`, true);
+    }
     acik = p || null;
     $('home').classList.toggle('hidden', !!p);
     $('gorunum').classList.toggle('hidden', !p);

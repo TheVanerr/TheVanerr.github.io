@@ -1334,6 +1334,20 @@ const PidApp = (() => {
     window.addEventListener('drop', (e) => e.preventDefault());
   }
 
+  /** Doğrudan bağlantı: makine kaydı bu cihazda yoksa depodan alınması beklenir */
+  async function openMachineRecord(ad) {
+    const bul = () => PidMachines.machines.find((m) => m._file === `${ad}.json`);
+    if (!bul() && window.PpxBoot) {
+      await window.PpxBoot.belgeBekle(async () => {
+        await PidMachines.load();
+        return !!bul();
+      }, 'Makine kodları açılıyor…');
+    }
+    const makine = bul();
+    await showHome({ tab: 'machines', machineId: makine && makine.id });
+    if (!makine) toast(`Makine kaydı bulunamadı: ${ad}`, 'error');
+  }
+
   async function boot() {
     await PidxHost.ready();
     $('btnFolder').textContent = `Klasör: ${PidxHost.rootName()}`;
@@ -1353,7 +1367,13 @@ const PidApp = (() => {
     await showHome();
     // Doğrudan bağlantı (DOCX Makine sayfası; giriş ekranı ?ac= ile buraya geçer): ?proje=<klasör> o projeyi açar
     const istenen = new URLSearchParams(location.search).get('proje');
-    if (istenen) await openProject(istenen);
+    if (istenen) {
+      if (window.PpxBoot) await window.PpxBoot.belgeBekle(async () => (await api().readProject(istenen)).ok);
+      await openProject(istenen);
+    }
+    // ?makine=<kayıt dosyasının adı, uzantısız>: Makineler sekmesinde o makinenin kodları
+    const istenenMakine = new URLSearchParams(location.search).get('makine');
+    if (istenenMakine) await openMachineRecord(istenenMakine);
   }
 
   const publicApi = {
