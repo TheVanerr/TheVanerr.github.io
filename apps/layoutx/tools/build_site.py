@@ -14,7 +14,7 @@ VERSION = opts.get("version") or os.environ.get("GITHUB_SHA", "")[:12] or time.s
 if os.path.isdir(OUT):
     shutil.rmtree(OUT)
 os.makedirs(OUT)
-skip = shutil.ignore_patterns("__pycache__", "*.pyc", "*.tmp")
+skip = shutil.ignore_patterns("__pycache__", "*.pyc", "*.tmp", "*.md")
 # Depo kökü zaten sitenin kendisidir (Pages "Deploy from branch" ile de çalışır); burada yalnız gereken dosyalar
 # ayıklanır (Python araçları, belgeler siteye girmez) ve service worker'a sürüm yazılır.
 shutil.copytree(os.path.join(ROOT, "app"), os.path.join(OUT, "app"), ignore=skip)
