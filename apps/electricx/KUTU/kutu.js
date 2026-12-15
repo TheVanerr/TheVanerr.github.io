@@ -295,6 +295,9 @@
     }
   }
 
+  /** Adresteki pano ekrana geldi (ya da yok): opak bekleme perdesi kalkar (index.html > belge-bekle) */
+  const perdeKalksin = () => { if (window.BelgeBekle) window.BelgeBekle.kapat(); };
+
   function goster() {
     if (duzen) {
       // Düzenlerken başka projeye/listeye geçiş: kaydedilmemiş değişiklik varsa sorulur
@@ -327,6 +330,7 @@
     $('gorunum').classList.toggle('hidden', !p);
     if (!p) {
       document.title = 'Malzeme Listesi';
+      perdeKalksin();
       return;
     }
     $('gAd').textContent = p.seri ? `${p.seri} · ${p.model}` : p.model;
@@ -339,7 +343,7 @@
     yanCiz();
     const oge = $('yanListe').querySelector('[aria-current="page"]');
     if (oge) oge.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    paftaCiz(p);
+    paftaCiz(p).finally(perdeKalksin);
   }
 
   function projeAc(id) {
@@ -866,6 +870,7 @@
       if ((kayit && kayit.hash) !== cizilenHash) goster();
     });
   })().catch((e) => {
+    perdeKalksin();
     $('projeListe').innerHTML = `<p class="home-empty">Veritabanı açılamadı: ${esc(e.message)}</p>`;
   });
 })();

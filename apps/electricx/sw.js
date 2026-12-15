@@ -91,7 +91,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(ONBELLEK);
     try {
-      const yanit = await fetch(istek);
+      // no-cache: tarayıcının HTTP önbelleği (GitHub Pages 10 dk) atlanır; değişmeyen dosya için yalnız 304 gelir
+      const yanit = await fetch(istek, { cache: 'no-cache' });
       if (yanit.ok && yanit.type === 'basic') cache.put(istek, yanit.clone()).catch(() => {});
       return yanit;
     } catch (hata) {

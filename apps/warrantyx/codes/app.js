@@ -301,7 +301,8 @@
     return { tur: h.startsWith('ce/') ? 'ce' : 'garanti', seri: h.slice(h.indexOf('/') + 1) };
   }
 
-  const belgeBekleme = (acik) => $('belgeBekle').classList.toggle('hidden', !acik);
+  /** Opak bekleme perdesi (index.html > belge-bekle) */
+  const belgeBekleme = (acik) => { if (window.BelgeBekle) window.BelgeBekle[acik ? 'ac' : 'kapat'](); };
 
   /**
    * Adresteki belge bu cihazın kopyasında yoksa depodan alınması beklenir: DOCX makine sayfası depoyu okur, cihazdaki
@@ -326,8 +327,7 @@
       await kaydetSimdi();
       await belgeyiBekle(istenen);
       if (location.hash !== adres) return; // beklerken başka yere geçildi: o geçişin kendi route'u ekranı kurar
-      belgeBekleme(false);
-      editorAc(istenen.tur, istenen.seri);
+      try { editorAc(istenen.tur, istenen.seri); } finally { belgeBekleme(false); }
       return;
     }
     belgeBekleme(false);
@@ -1842,6 +1842,7 @@
     anahtariIzle(s.token || '');
     // Yayında yerel mod yoktur: ortak anahtar yoksa program açılmaz, DOCX ana ekranına yönlendirir
     if (!s.mode) {
+      belgeBekleme(false);
       ekran('setup');
       $('setupConnect').innerHTML = anahtarYokHtml();
       hazirRed(new Error(`WarrantyX: ${WxBoot.ANAHTAR_YOK}`));

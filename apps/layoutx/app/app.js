@@ -557,20 +557,13 @@ const LayoutApp = (() => {
   async function projeyiBekle(name) {
     const varMi = async () => (await api('GET', '/api/projects')).some((p) => p.name === name);
     if (await varMi()) return;
-    const perde = document.createElement('div');
-    perde.setAttribute('role', 'status');
-    perde.style.cssText = "position:fixed;inset:0;z-index:940;display:grid;place-items:center;background:#1b1e24;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif";
-    perde.textContent = t_('Proje açılıyor…');
-    document.body.appendChild(perde);
     try {
       for (let i = 0; i < 2; i += 1) {
         onDbStatus(await LayoutWeb.Sync.sync());
         if (await varMi()) break;
       }
       await renderProjects();
-    } catch (e) { /* bağlantı hatası durum yazısında görünür; proje açılamazsa openProject söyler */ } finally {
-      perde.remove();
-    }
+    } catch (e) { /* bağlantı hatası durum yazısında görünür; proje açılamazsa openProject söyler */ }
   }
 
   async function openProject(name, opts) {
@@ -2049,6 +2042,13 @@ const LayoutApp = (() => {
   }
 
   // DOCX Toplu PDF (?docx-pdf=1, app/docx-pdf.js): yalnız kanca çalışır, arayüz açılmaz
-  if (!window.LX_DOCX_PDF) document.addEventListener('DOMContentLoaded', init);
+  // Adres bir projeyi gösteriyorsa proje ekrana gelene kadar opak perde (index.html > belge-bekle)
+  const perdeKalksin = () => { if (window.BelgeBekle) window.BelgeBekle.kapat(); };
+  if (!window.LX_DOCX_PDF) {
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.BelgeBekle && new URLSearchParams(location.search).get('p')) window.BelgeBekle.ac(t_('Proje açılıyor…'));
+      init().finally(perdeKalksin);
+    });
+  }
   return { state, openProject, showHome };
 })();

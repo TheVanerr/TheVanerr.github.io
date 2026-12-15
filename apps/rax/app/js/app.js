@@ -68,7 +68,12 @@
     const g = $('gate');
     g.innerHTML = `<div class="gate-box"><img class="gate-logo" src="${logo('assets/logos/dolfin.png')}" alt="">${html}</div>`;
     g.classList.remove('hidden');
+    perde(false); // bağlantı ya da hata ekranı kullanıcıyı bekler
     return g;
+  }
+  /** Adresteki rapor ekrana gelene kadar opak perde (index.html > belge-bekle) */
+  function perde(metin) {
+    if (root.BelgeBekle) { if (metin) root.BelgeBekle.ac(metin); else root.BelgeBekle.kapat(); }
   }
   // DOCX ana ekranı (ortak anahtar orada girilir): sitede /docx/apps/rax/app/ → /docx/index.html; test modunda da aynı düzen
   const DOCX_HOME = '../../../index.html';
@@ -1966,6 +1971,8 @@ hazirlayan: Fatih GÜRAL
   }
 
   async function init() {
+    const adresteki = new URLSearchParams(location.search);
+    if (!DOCX_PDF && (adresteki.get('ac') || adresteki.get('lvd'))) perde(adresteki.get('ac') ? 'Risk analizi açılıyor…' : 'LVD raporu açılıyor…');
     bind();
     store.onStatus(renderConn);
     $('homeLogo').src = logo('assets/logos/dolfin.png');
@@ -1985,19 +1992,20 @@ hazirlayan: Fatih GÜRAL
       return;
     }
     await scan();
-    const want = new URLSearchParams(location.search).get('ac');
+    const want = adresteki.get('ac');
     let target = findEntry(want || '') || null;
     if (want && !target) {
       // Kayıtlı liste geride olabilir (DOCX makine sayfası depoyu okur): depodaki son liste beklenir, sonra rapor açılır
-      const g = gate('<h1>Risk analizi açılıyor…</h1><p>Depodaki son kayıtlar alınıyor.</p>');
       try { await store.refresh(true); } catch (e) { /* bağlantı hatası: kayıtlı liste kullanılır */ }
       await scan();
-      g.classList.add('hidden');
       target = findEntry(want) || null;
       if (!target) toast('Risk analizi bulunamadı', true);
     }
-    if (target) openEntry(target);
-    else showHome();
+    if (target) openEntry(target).finally(() => perde(false));
+    else {
+      showHome();
+      if (!adresteki.get('lvd')) perde(false); // ?lvd=: perdeyi LVD raporu açılınca lvd-app.js kaldırır
+    }
     // Liste bu tarayıcıda kayıtlı kopyadan geldiyse depo arkadan denetlenir: yenilik varsa ana ekran hemen yenilenir
     // (açık rapor kendi 2,5 sn'lik denetimiyle yenilenir)
     store.settled().then(async (changed) => {

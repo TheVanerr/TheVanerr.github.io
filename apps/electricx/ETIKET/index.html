@@ -4,6 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pano Etiketi</title>
+<script>
+/* belge-bekle: adres bir belgeyi gösteriyorsa (DOCX makine sayfası) ilk çizimden belge ekrana gelene kadar opak perde: liste
+   hiç görünmez. Program BelgeBekle.ac(metin) / kapat() çağırır. Parça bütün sayfalarda aynıdır (araclar/belge-bekle-test.js). */
+(function () {
+  var h = document.documentElement, sure = 0, sahip = false;
+  function kapat() { clearTimeout(sure); h.removeAttribute('data-belge-bekle'); }
+  function ac(metin) { h.setAttribute('data-belge-bekle', metin || 'Belge açılıyor…'); clearTimeout(sure); sure = setTimeout(kapat, 90000); }
+  var s = document.createElement('style');
+  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#14161b;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif}";
+  document.head.appendChild(s);
+  window.BelgeBekle = { ac: function (m) { sahip = true; ac(m); }, kapat: function () { sahip = true; kapat(); } };
+  var belge = /[?&](?:proje|makine|p|ac|lvd)=[^&]/.test(location.search) || /^#(?:ac=|\/?(?:(?:kutu|etiket|sema)\/)?(?:p|belge|ce)(?:\/|%2F).)/i.test(location.hash);
+  if (!belge || /[?&]docx-pdf=1(?:&|$)/.test(location.search)) return;
+  ac();
+  // Programın önbellekten gelen eski sürümü perdeyi tanımaz: sahiplenen yoksa kısa sürede kalkar
+  window.addEventListener('load', function () { setTimeout(function () { if (!sahip) kapat(); }, 5000); });
+})();
+</script>
 <link rel="icon" href="../ortak/varliklar/ikon.svg" type="image/svg+xml">
 <style>
 /* ELECTRICX teması: koyu grafit, Dolfin kırmızısı. Etiket kâğıdı ve baskı renkleri çizimde kalır. */
@@ -3651,13 +3669,16 @@ async function hashOpen(){
   let ad=m[1];try{ad=decodeURIComponent(ad)}catch(e){}
   history.replaceState(null,'',location.pathname+location.search);
   const name=fileBase(ad.replace(/\.panoetiket$/i,'').replace(/\.json$/i,'').replace(/\.panoetiket$/i,''))+EXT;
-  if(doc.gh&&doc.file===name){hideHome();return true}
-  if(!await guardUnsaved('Proje aç')){showHome();return true}
+  const perdeKalksin=()=>{if(window.BelgeBekle)BelgeBekle.kapat()};
+  if(doc.gh&&doc.file===name){hideHome();perdeKalksin();return true}
+  if(hist[hi]!==savedJson)perdeKalksin(); /* kaydedilmemis is sorulacak: soru perdenin altinda kalmasin */
+  if(!await guardUnsaved('Proje aç')){showHome();perdeKalksin();return true}
   try{
     /* cihazdaki kopya geride olabilir: proje yoksa depodan alinmasi beklenir */
     await ExBoot.belgeBekle(async()=>!!(await (await ghDb()).meta(DB_KOK+name)),'Pano etiketi açılıyor…');
     await openGh(name);hideHome()
   }catch(e){toast(`${displayName(name)} açılamadı: ${e.message}`,true);showHome()}
+  finally{perdeKalksin()}
   return true;
 }
 window.addEventListener('hashchange',hashOpen);

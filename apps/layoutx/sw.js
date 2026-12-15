@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
   if (/\/(api|files|preview)\//.test(url.pathname)) return;                // masaüstü sunucusunun canlı verisi
   e.respondWith((async () => {
     try {
-      const res = await fetch(req);
+      const res = await fetch(req, { cache: 'no-cache' }); // HTTP önbelleği (GitHub Pages 10 dk) atlanır; değişmeyen dosya 304
       if (res.ok && res.type === 'basic') {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => null);

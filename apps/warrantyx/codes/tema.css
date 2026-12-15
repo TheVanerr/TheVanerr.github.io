@@ -24,7 +24,6 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; overflow: hidden; }
 .hidden, [hidden] { display: none !important; }
-.belge-bekle { position: fixed; inset: 0; z-index: 800; display: grid; place-items: center; background: #1b1e24; color: #c6cbd5; font-size: 15px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: #8ab4ff; }
 

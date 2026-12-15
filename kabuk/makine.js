@@ -1958,7 +1958,8 @@
 
   /** Kabuğun üst çubuğundaki iz için: belge hangi makineden açıldı (Makineler › seri · model › belge türü) */
   function belgeBaglami(b) {
-    const m = makineler.find((x) => x.belgeler.includes(b));
+    // Kimlikle aranır: belgeler arkada yeniden okununca nesneler yenilenir, karttaki eski kalır
+    const m = makineler.find((x) => x.belgeler.some((y) => y.id === b.id));
     if (!m) return null;
     const t = C.TUR.get(b.tur);
     return { seri: m.seri, model: m.model || '', tur: t ? t.ad : '' };

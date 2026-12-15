@@ -417,21 +417,15 @@
 
   /* ─── Doğrudan bağlantı: belge cihazda yoksa beklenir ───── */
 
-  /** Bekleme perdesi; dönen işlev kaldırır */
-  function bekleme(metin) {
-    const p = document.createElement('div');
-    p.setAttribute('role', 'status');
-    p.style.cssText = "position:fixed;inset:0;z-index:940;display:grid;place-items:center;background:#1b1e24;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif";
-    p.textContent = metin;
-    document.body.appendChild(p);
-    return () => p.remove();
-  }
+  // Bekleme perdesi (sayfadaki belge-bekle) açıksa sahiplenilir: belge ekrana gelince program kaldırır
+  if (window.BelgeBekle && document.documentElement.hasAttribute('data-belge-bekle')) window.BelgeBekle.ac();
 
   /** Adresteki proje bu cihazın kopyasında yoksa depodan alınması beklenir: DOCX makine sayfası depoyu okur, cihazdaki kopya
-      geride kalmış olabilir. varMi() → (söz) proje var mı; ikinci deneme, proje depoya girmeden başlamış eşitleme içindir. */
+      geride kalmış olabilir. varMi() → (söz) proje var mı; ikinci deneme, proje depoya girmeden başlamış eşitleme içindir.
+      Perde (cizim.html > belge-bekle) burada kalkmaz: program belge ekrana gelince BelgeBekle.kapat() çağırır. */
   async function belgeBekle(varMi, metin) {
     if (!db || await varMi()) return;
-    const kaldir = bekleme(metin || 'Proje açılıyor…');
+    if (window.BelgeBekle) window.BelgeBekle.ac(metin || 'Proje açılıyor…');
     belgeBekleniyor = true;
     try {
       for (let i = 0; i < 2; i += 1) {
@@ -440,7 +434,6 @@
       }
     } finally {
       belgeBekleniyor = false;
-      kaldir();
     }
   }
 

@@ -556,6 +556,7 @@ const BomxApp = (() => {
     }
     // Doğrudan bağlantı (DOCX Makine sayfası): ?proje=<proje klasörü> o projeyi açar; açılana kadar liste yerine bekleme görünür
     const istenen = DOCX_PDF ? null : new URLSearchParams(location.search).get('proje');
+    // (opak perde: index.html > belge-bekle)
     if (!istenen) b.close();
     BomxBoot.onStatus(onStatus);
     BomxHome.init();
@@ -584,11 +585,12 @@ const BomxApp = (() => {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    if (window.BelgeBekle && new URLSearchParams(location.search).get('proje') && !DOCX_PDF) window.BelgeBekle.ac('Malzeme listesi açılıyor…');
     boot().catch((e) => {
       console.error(e);
       showFatal(e);
       hazirRed(e);
-    });
+    }).finally(() => { if (window.BelgeBekle) window.BelgeBekle.kapat(); });
   });
 
   return {

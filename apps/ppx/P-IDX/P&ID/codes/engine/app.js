@@ -1487,7 +1487,10 @@ const PidApp = (() => {
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    // Adres bir belgeyi gösteriyorsa belge ekrana gelene kadar opak perde (cizim.html > belge-bekle)
+    if (window.BelgeBekle && !new URLSearchParams(location.search).has('docx-pdf') && /[?&](proje|makine)=/.test(location.search)) window.BelgeBekle.ac();
     const run = boot();
+    run.catch(() => {}).then(() => { if (window.BelgeBekle) window.BelgeBekle.kapat(); });
     run.then(docxStarted.resolve, docxStarted.reject);
   });
   return publicApi;

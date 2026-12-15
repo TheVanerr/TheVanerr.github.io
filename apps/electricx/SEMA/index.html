@@ -4,6 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Şema Çeviri</title>
+<script>
+/* belge-bekle: adres bir belgeyi gösteriyorsa (DOCX makine sayfası) ilk çizimden belge ekrana gelene kadar opak perde: liste
+   hiç görünmez. Program BelgeBekle.ac(metin) / kapat() çağırır. Parça bütün sayfalarda aynıdır (araclar/belge-bekle-test.js). */
+(function () {
+  var h = document.documentElement, sure = 0, sahip = false;
+  function kapat() { clearTimeout(sure); h.removeAttribute('data-belge-bekle'); }
+  function ac(metin) { h.setAttribute('data-belge-bekle', metin || 'Belge açılıyor…'); clearTimeout(sure); sure = setTimeout(kapat, 90000); }
+  var s = document.createElement('style');
+  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#14161b;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif}";
+  document.head.appendChild(s);
+  window.BelgeBekle = { ac: function (m) { sahip = true; ac(m); }, kapat: function () { sahip = true; kapat(); } };
+  var belge = /[?&](?:proje|makine|p|ac|lvd)=[^&]/.test(location.search) || /^#(?:ac=|\/?(?:(?:kutu|etiket|sema)\/)?(?:p|belge|ce)(?:\/|%2F).)/i.test(location.hash);
+  if (!belge || /[?&]docx-pdf=1(?:&|$)/.test(location.search)) return;
+  ac();
+  // Programın önbellekten gelen eski sürümü perdeyi tanımaz: sahiplenen yoksa kısa sürede kalkar
+  window.addEventListener('load', function () { setTimeout(function () { if (!sahip) kapat(); }, 5000); });
+})();
+</script>
 <link rel="icon" href="../ortak/varliklar/ikon.svg" type="image/svg+xml">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>

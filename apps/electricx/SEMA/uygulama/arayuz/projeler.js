@@ -151,6 +151,34 @@
     U.pencere({ baslik: p.klasor, alt: "Proje dosyaları", icerik: ic, genis: 720 });
   }
 
+  /** Kaynağı olmayan projenin kayıtlı şema PDF'i: pencerede, tarayıcının PDF görüntüleyicisinde */
+  async function ciktiGoster(p) {
+    const d = await ProjeKayit.dosyalar(depo(), p.klasor);
+    if (!d.ciktilar.length) { dosyalarPenceresi(p); return; }
+    U.durum("Şema PDF'i açılıyor", "", { donen: true });
+    let adres = "";
+    const cerceve = el("iframe", { title: p.klasor, style: { width: "100%", height: "calc(100vh - 190px)", border: "0", borderRadius: "4px", background: "#fff" } });
+    const goster = async (x) => {
+      const bayt = await ProjeKayit.dosyaOku(depo(), x.yol);
+      if (adres) URL.revokeObjectURL(adres);
+      adres = URL.createObjectURL(new Blob([bayt], { type: "application/pdf" }));
+      cerceve.src = adres;
+    };
+    try {
+      await goster(d.ciktilar[0]);
+      U.pencere({
+        baslik: p.klasor, alt: "Kayıtlı şema (kaynak PDF yok, yeniden çevrilemez)", icerik: cerceve, genis: 1600,
+        dugmeler: [
+          ...(d.ciktilar.length > 1 ? d.ciktilar.map((x) => el("button", { class: "dugme kucuk", type: "button", metin: x.ad, onclick: () => goster(x).catch((e) => U.durum("Açılamadı: " + hata(e), "hata")) })) : []),
+          el("button", { class: "dugme", type: "button", metin: "Dosyalar", onclick: () => dosyalarPenceresi(p) }),
+          el("button", { class: "dugme ana", type: "button", metin: "İndir", onclick: () => dosyalariIndir(d.ciktilar, `${p.klasor}.zip`) }),
+        ],
+        kapaninca: () => URL.revokeObjectURL(adres),
+      });
+      U.durum("Kayıtlı şema açıldı.", "tamam");
+    } catch (e) { U.durum("Şema açılamadı: " + hata(e), "hata"); }
+  }
+
   async function sil(p) {
     const c = await U.soru({
       baslik: "Projeyi sil", metin: `${p.klasor} bütün dosyalarıyla (kaynak, çıktılar, sürümler) kalıcı olarak silinsin mi? Bu geri alınamaz.`,
@@ -183,11 +211,11 @@
     else cipler.push(el("span", { class: "pk-cip uyari", metin: "Çıktı kaydedilmedi" }));
     if (!p.kaynak) cipler.push(el("span", { class: "pk-cip uyari", metin: "Kaynak PDF yok" }));
     if (p.surum) cipler.push(el("span", { class: "pk-cip", metin: `${p.surum} önceki sürüm` }));
-    const ac_ = () => (p.kaynak ? ac(p) : dosyalarPenceresi(p));
+    const ac_ = () => (p.kaynak ? ac(p) : ciktiGoster(p));
     const k = el("article", {
       class: "proje-kart" + (p.klasor === hal.proje ? " secili" : "") + (p.kaynak ? "" : " kaynaksiz"),
       tabindex: "0", role: "button", "aria-label": `${p.klasor} projesini aç`,
-      title: p.kaynak ? `Aç: ${p.kaynak.ad}` : "Kaynak PDF yok: dosyaları gösterir",
+      title: p.kaynak ? `Aç: ${p.kaynak.ad}` : "Kaynak PDF yok: kayıtlı şemayı gösterir",
       onclick: ac_, onkeydown: (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === k) { e.preventDefault(); ac_(); } },
     },
       el("div", { class: "pk-no", metin: p.seri || p.klasor }),
@@ -271,16 +299,26 @@
     const k = bekleyenAdres;
     bekleyenAdres = null;
     history.replaceState(null, "", location.pathname + location.search);
+    // Önceki şema ya da liste görünmesin: perde yeni şema ekrana gelince kalkar
+    if (window.BelgeBekle) window.BelgeBekle.ac("Şema açılıyor…");
     // Cihazdaki kopya geride olabilir: proje yoksa depodan alınması beklenir
     if (!bul(k) && etkin() && window.ExBoot) {
       await ExBoot.belgeBekle(async () => { a.liste = await ProjeKayit.listele(depo()); return !!bul(k); }, "Şema açılıyor…");
       if (bekleyenAdres) return; // beklerken başka proje istendi
     }
     const p = bul(k);
-    if (!p) { U.sekmeAc("projeler"); a.ara = ara.value = k; yaz(); U.durum(`Proje bulunamadı: ${k}`, "uyari"); return; }
-    if (p.kaynak) ac(p);
-    else { U.sekmeAc("projeler"); a.ara = ara.value = p.klasor; yaz(); }
+    if (!p) { U.sekmeAc("projeler"); a.ara = ara.value = k; yaz(); perdeKalksin(); U.durum(`Proje bulunamadı: ${k}`, "uyari"); return; }
+    try {
+      if (p.kaynak) await ac(p);
+      else {
+        // Çevrilecek kaynak yok (yalnız teslim edilen çıktı saklı): kayıtlı şema PDF'i açılır
+        U.sekmeAc("projeler"); a.ara = ara.value = p.klasor; yaz();
+        await ciktiGoster(p);
+      }
+    } finally { if (!bekleyenAdres) perdeKalksin(); }
   }
+  /** Adresteki şema ekrana geldi (ya da yok): opak bekleme perdesi kalkar (SEMA/index.html > belge-bekle) */
+  function perdeKalksin() { if (window.BelgeBekle) window.BelgeBekle.kapat(); }
   window.addEventListener("hashchange", adresOku);
 
   function secimiYansit() {

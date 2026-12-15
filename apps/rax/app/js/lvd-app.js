@@ -1499,7 +1499,9 @@
       if (!store.ready) { if (tries > 600) clearInterval(t); return; }
       clearInterval(t);
       try { await scanList(); } catch (e) { /* yok */ }
-      if (want) { if (want === '1' || want === 'liste') openList(); else openReport(want); }
+      if (want) {
+        try { if (want === '1' || want === 'liste') openList(); else await openReport(want); } finally { if (root.BelgeBekle) root.BelgeBekle.kapat(); }
+      }
     }, 300);
   }
 
