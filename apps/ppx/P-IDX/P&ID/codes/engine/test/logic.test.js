@@ -836,6 +836,30 @@ test('proximity sensörü: ZS enstrümanıdır, pozisyon kontrolünde konum geri
   assert.ok(tr.some((t) => /Konum doğrulanmadan.*PE02/.test(t)), JSON.stringify(tr));
 });
 
+test('kapak switchi interlock üzerinden valfe bağlıysa konum bildirmez, kapak açıkken valfi durdurur', () => {
+  const build = (interlock) => {
+    const drawing = Model.createDrawing('Test');
+    const s = drawing.sheets[0];
+    const lid = Model.addSymbol(s, 'i.switch', 60, 90, { tag: 'SW18', func: 'ZS' });
+    const valve = Model.addSymbol(s, 'v.solenoid', 200, 90, { tag: 'SWB46' });
+    const vp = { node: valve.id, port: Sym.get('v.solenoid').ports[0].id };
+    if (interlock) {
+      const il = Model.addSymbol(s, 'i.interlock', 130, 90, {});
+      Model.addLine(s, { node: lid.id, port: 'R' }, { node: il.id, port: 'L' }, { kind: 'signal' });
+      Model.addLine(s, { node: il.id, port: 'R' }, vp, { kind: 'signal' });
+    } else {
+      Model.addLine(s, { node: lid.id, port: 'R' }, vp, { kind: 'signal' });
+    }
+    return run(drawing).logic.map((r) => r.text);
+  };
+  const withInterlock = build(true);
+  assert.ok(withInterlock.some((t) => /apa[kğ].* açıkken .*SWB46.* çalışmaz/.test(t)), JSON.stringify(withInterlock));
+  assert.ok(!withInterlock.some((t) => /konumunu bildirir/.test(t)), JSON.stringify(withInterlock));
+  // Doğrudan bağlantı eskisi gibi geri bildirimdir
+  const direct = build(false);
+  assert.ok(direct.some((t) => /SW18.*konumunu bildirir/.test(t)), JSON.stringify(direct));
+});
+
 test('düzenlenen kalıp cümleye girer, diğer dillere dokunmaz', () => {
   const patterns = { tr: { 'conditions.lock': 'Kapak kilitlenmeden', 'reasons.lock': 'Kilit sinyali gelmeden çevrim başlamaz.' } };
   const options = { catalog: CATALOG, safety: new Map(), patterns };

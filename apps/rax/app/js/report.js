@@ -121,7 +121,7 @@
       sections.push({ newPage: true, html: `
         ${h2('1', L.s1, null, null, K.kapsam)}
         <p${p.purpose ? at(K.amac) : ''}>${p.purpose ? X(p.purpose) : L.purpose(v)}</p>
-        ${ev.elec.any || p.elec.date ? `<p>${L.elecPara(p.elec.date ? esc(p.elec.date) : ph(L.fill))}</p>` : ''}
+        ${ev.elec.any || p.elec.date ? `<p>${L.elecPara(p.elec.date ? esc(p.elec.date) : ph(L.fill), !ev.elec.any || ev.elec.hv.n > 0)}</p>` : ''}
         ${ev.thermal.any ? `<p>${L.thermoPara(TD.date ? esc(TD.date) : ph(L.fill)).replace(/\bD\b/, ev.annex.thermal)}</p>` : ''}
         ${ev.noise.any ? `<p>${L.noisePara(ND.date ? esc(ND.date) : ph(L.fill), ev.annex.noise)}</p>` : ''}
         ${Xn(p.outOfScope) ? `<div class="note"${at(K.kapsamDisi)}><b>${L.outOfScope}</b> ${X(p.outOfScope)}</div>` : ''}

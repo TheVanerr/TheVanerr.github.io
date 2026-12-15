@@ -1077,6 +1077,10 @@
 
       for (const { node: target, via, pos } of traced.targets) {
         let r = ruleFor(sensor, target, purposeOfValve);
+        // Kapak switchi valfe interlock üzerinden gidiyorsa konum bildirmez, kapak açıkken valfi durdurur
+        if (sensor.kind === 'door' && target.kind === 'valve' && via.some((v) => v.kind === 'interlock')) {
+          r = { effect: 'block', cond: 'doorOpen', fn: 'doorGuard' };
+        }
         if (r.effect === 'command' && pos && sensor.purpose === 'selector') r = Object.assign({}, r, { effect: 'select', pos });
         // Standart sensörün opsiyon ekipmanı ayrı cümle olur: standart koruma opsiyon gibi işaretlenmez
         const key = `${r.effect}|${r.cond || ''}|${r.fn || ''}|${r.reason || ''}|${r.pos || ''}|${!sensor.optional && target.optional ? 'o' : ''}`;
