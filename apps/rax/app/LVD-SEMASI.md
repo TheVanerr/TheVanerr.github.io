@@ -121,6 +121,7 @@ Her test bir alt başlıktır; `- durum:` yazılabilir: `kurulum yerinde` · `uy
 - durum: kurulum yerinde
 | No | Saat | Devre | Koruma | Zs | Zs max | Fotoğraf |
 | 1 | | L1 – PE, ana şalter çıkışı | C25 | 0,48 | | olcum/ZS 1.jpg |     ← Zs max boşsa U0 / Ia (B 5·In, C 10·In, D 20·In)
+                                                             ← Hesapla doğrulanan satırda Devre sonuna "(hesap)" yazılır; bütün satırlar hesapsa rapor "ölçülmüş" yerine "hesaplanmış" der
 
 ## Yalıtım direnci (R_ISO)                                   ← §18.3
 | Çift | Saat | U | Değer | Nokta | Fotoğraf |                 ← U: uygulanan test gerilimi (V DC), isteğe bağlı; tolerans dışıysa uygun değil

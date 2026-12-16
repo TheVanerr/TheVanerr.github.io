@@ -126,6 +126,8 @@
     const libVis = Object.fromEntries(LIB.VISUAL.map((v) => [v.id, v]));
     const libFunc = Object.fromEntries(LIB.FUNC.map((f) => [f.id, f]));
     const tests = ev.tests;
+    // Test 2 hesapla doğrulanmışsa (bütün satırların Devre sütununda "(hesap)") metin "ölçülmüş" değil "hesaplanmış" der
+    const hesap = (k) => k === 'loop' && tests.loop.rows.length > 0 && tests.loop.rows.every((x) => /\(hesap\)/i.test((x.r.circuit && x.r.circuit.tr) || ''));
     const ref = LVD.pwrRef(m);
     const unit = { rpe: 'Ω', vd: 'V', loop: 'Ω', iso: 'MΩ', hv: 'mA', res: 'V', leak: 'mA', pwr: 'V' };
     const tag = { rpe: 'R<sub>PE</sub>', vd: 'ΔU', loop: 'Z<sub>s</sub>', iso: 'R<sub>ISO</sub>', hv: 'HV', res: 'U', leak: 'I<sub>PE</sub>', pwr: 'P' };
@@ -181,7 +183,7 @@
         if (p) { const s = max('s'); const q = max('q'); parts.push(E.pwrP(`${fmtM(p)} kW`, s ? `${fmtM(s)} kVA` : '', q ? `${fmtM(q)} kVAR` : '')); }
         txt = E.pwr(parts);
       } else {
-        txt = E.meas(t.n, E.what[k], rng(t.rows.filter((x) => x.v).map((x) => x.v), unit[k]));
+        txt = (hesap(k) ? E.calc : E.meas)(t.n, E.what[k], rng(t.rows.filter((x) => x.v).map((x) => x.v), unit[k]));
         const lim = k === 'vd' ? 'ΔU<sub>max</sub>' : limShort[k];
         const valFails = t.rows.filter((x) => x.ok === false && x.valOk !== true);
         if (k === 'leak' && valFails.length) txt += ` ${E.leakWarn(Lf.leakMax)}`;
@@ -356,7 +358,7 @@
       }
       B.vd = table('vd', [[C.no, 10, 1], [C.time, 16], [C.point], [C.cs, 15, 1], [C.i, 14, 1], [C.du, 16, 1], [C.limit, 17, 1], [C.ev, 10, 1], [C.photo, 10, 1]],
         (x) => [tagCell(x), timeCell(x), ptCell(x.r.point), `<td class="c num-cell">${x.r.cs ? `${numCell(x.r.cs)} mm²` : '—'}</td>`, `<td class="c num-cell">${numCell(x.r.i, 'A')}</td>`, valCell('vd', x), `<td class="c num-cell">${x.lim != null ? `≤ ${fmt(x.lim, x.lim < 1 ? 3 : 2)} V` : '—'}</td>`, evCell('vd', x), rf('vd', x)]);
-      B.loop = table('loop', [[C.no, 10, 1], [C.time, 16], [C.circuit], [C.device, 22, 1], [C.zs, 22, 1], [C.zsmax, 20, 1], [C.ev, 10, 1], [C.photo, 10, 1]],
+      B.loop = table('loop', [[C.no, 10, 1], [C.time, 16], [hesap('loop') ? C.circuitCalc : C.circuit], [C.device, 22, 1], [hesap('loop') ? C.zsCalc : C.zs, 22, 1], [C.zsmax, 20, 1], [C.ev, 10, 1], [C.photo, 10, 1]],
         (x) => [tagCell(x), timeCell(x), ptCell(x.r.circuit), `<td class="c">${esc(x.r.device) || '—'}</td>`, valCell('loop', x), `<td class="c num-cell">${x.lim != null ? `≤ ${fmt(x.lim, 2)} Ω` : '—'}</td>`, evCell('loop', x), rf('loop', x)]);
       B.iso = table('iso', [[C.no, 14, 1], [C.time, 16], [C.circuit], [has('iso', 'u') ? C.umeas : C.uiso, 17, 1], ['R<sub>ISO</sub>', 22, 1], [C.limit, 15, 1], [C.ev, 10, 1], [C.photo, 10, 1]],
         (x) => [tagCell(x), timeCell(x), ptCell(x.r.point), `<td class="c num-cell">${x.r.u ? numCell(x.r.u, 'V') : `${Lf.isoU} V`}</td>`, valCell('iso', x), `<td class="c num-cell">≥ ${Lf.isoMin} MΩ</td>`, evCell('iso', x), rf('iso', x)]);
@@ -369,7 +371,7 @@
       B.pwr = table('pwr', [[C.no, 8, 1], [C.state], [C.u, 14, 1], [C.dun, 15, 1], [C.i, 14, 1], [C.pf, 11, 1], [C.p, 15, 1], [C.s, 15, 1], [C.q, 16, 1], [C.ev, 9, 1], [C.photo, 9, 1]],
         (x) => [tagCell(x), ptCell(x.r.point), `<td class="c num-cell"><b>${numCell(x.r.u, 'V')}</b></td>`, `<td class="c num-cell">${sgn(x.du)}</td>`, `<td class="c num-cell">${numCell(x.r.i, 'A')}</td>`, `<td class="c num-cell">${numCell(x.r.pf)}</td>`, `<td class="c num-cell">${numCell(x.r.p, 'kW')}</td>`, `<td class="c num-cell">${numCell(x.r.s, 'kVA')}</td>`, `<td class="c num-cell">${numCell(x.r.q, 'kVAR')}</td>`, evCell('pwr', x), rf('pwr', x)]);
       const H = { rpe: T.h71, vd: T.h7vd, loop: T.h72, iso: T.h73, hv: T.h74, res: T.h75, leak: T.h76, pwr: T.h7pwr };
-      const Pp = { rpe: T.p71, vd: T.p7vd, loop: T.p72, iso: T.p73, hv: T.p74, res: T.p75, leak: T.p76, pwr: T.p7pwr };
+      const Pp = { rpe: T.p71, vd: T.p7vd, loop: hesap('loop') ? T.p72calc : T.p72, iso: T.p73, hv: T.p74, res: T.p75, leak: T.p76, pwr: T.p7pwr };
       // Önce bölüm başlığı (içindekiler sırası), sonra alt başlıklar
       const head = h2('7', T.s7, T.s7ref, null, KY.olcumler);
       const body = MEAS_ORDER.map((k, i) => `${h3(`7.${i + 1} ${H[k]}`, `lvd-sec-7-${i + 1}`)}${doneK(k) ? `<p>${Pp[k](Lf)}</p>` : ''}${B[k]}`).join('');
