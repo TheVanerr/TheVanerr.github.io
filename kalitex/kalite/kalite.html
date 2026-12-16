@@ -9011,7 +9011,7 @@
             ["Yük", "Makine tam yükte, en az 15–30 dk"],
             ["Karşılaştır", "Aynı yükteki 3 faz / benzer bileşen"],
             ["Emisivite", "Kablo izolasyonu, plastik: ≈ 0,95"],
-            ["Kayıt", "Termal foto → forma (K9010 elektrik panosu)"]
+            ["Kayıt", "Termal foto → forma (K9023–K9032 termal kamera)"]
           ],
           kabul: "Benzer yükteki benzer bileşenler arasındaki sıcaklık farkına göre (NETA MTS sınıflandırması): 1–3 °C olası kusur, incelenmeli; "
             + "4–15 °C muhtemel kusur, onarılmalı; 15 °C üstü ciddi kusur, makine sevk edilmeden hemen onarılmalı.",
@@ -9021,7 +9021,7 @@
             "Pano kapağını <b>yalnızca yetkili kişi</b> açsın; gerilimli parçalara yaklaşmadan, kapak açıklığından görüntü alın.",
             "Ana şalter, sigortalar, kontaktörler ve klemens sırasını tarayın. Üç fazı aynı karede tutun ve <b>Delta T</b> ile en sıcak fazı diğerleriyle karşılaştırın.",
             "Sıcak bir nokta bulursanız UT201+ ile o fazın akımını ölçün; uygulamanın <b>elektrik modu</b>nda akımı görüntüye not edin.",
-            "Görüntüyü kaydedip KaliteX formuna <b>fotoğraf</b> olarak ekleyin (ilgili maddeye veya K9010). Sorunlu bağlantıyı sıkıp makine tekrar ısındıktan sonra yeniden çekin."
+            "Görüntüyü kaydedip KaliteX formuna <b>fotoğraf</b> olarak ekleyin (<b>TERMAL KAMERA 1.–10. GÖRÜNTÜ</b>, K9023–K9032). Sorunlu bağlantıyı sıkıp makine tekrar ısındıktan sonra yeniden çekin."
           ],
           dikkat: [
             "Çıplak bakır bara, parlak vida başı ve metal kapak yansıtıcıdır; ortamdaki ısıyı yansıtır, kendi sıcaklığını göstermez. <b>Kablo izolasyonunu, plastik gövdeyi veya klemens yüzeyini</b> ölçün.",
@@ -9051,7 +9051,7 @@
             "<b>Su yüzeyini</b> ölçün (su için emisivite ≈ 0,95) ve termostat / PLC ekranındaki değerle karşılaştırın.",
             "Tankın dış yüzeyini rezistans hizasından tarayın: her rezistans bölgesi benzer renkte olmalı. Soğuk kalan bölgede o elemanın akımını UT201+ ile ölçün.",
             "Kapak, gövde ve kumanda paneli çevresinde operatörün dokunabileceği yüzeylerin sıcaklığını kontrol edin.",
-            "Görüntüleri kaydedip forma fotoğraf olarak ekleyin."
+            "Görüntüleri kaydedip forma fotoğraf olarak ekleyin (<b>TERMAL KAMERA 1.–10. GÖRÜNTÜ</b>, K9023–K9032)."
           ],
           dikkat: [
             "<b>Parlak paslanmaz çelik</b> termal kamerada aynaya benzer: çevredeki sıcak / soğuk nesneleri yansıtır ve emisivite ayarıyla bile güvenilir ölçülmez. Ölçüm noktasına mat siyah bant yapıştırıp (emisivite ≈ 0,95) bandı ölçün.",
@@ -9123,7 +9123,7 @@
             ["Mesafe", "Makineden 1 m · kulak hizası (~1,6 m)"],
             ["Mod", "SLOW + MAX"],
             ["Arka plan", "Ölçümden en az 10 dB düşük"],
-            ["Form", "K4051 ultrasonik · K4061 anormal ses"]
+            ["Form", "K9019–K9022 (4 nokta) · K4051 ultrasonik · K4061 anormal ses"]
           ],
           kabul: "Makine Direktifi (2006/42/AT): operatör konumunda A ağırlıklı ses basıncı 70 dB(A)'yı aşıyorsa değeri, aşmıyorsa bunu kullanım kılavuzunda belirtin. "
             + "Kalite kontrolde aynı modelin ilk makinelerinde ölçtüğünüz değeri referans alın; belirgin artış (ör. 3 dB üstü) arıza belirtisidir.",
@@ -9132,7 +9132,7 @@
             "Makineyi en gürültülü çalışma durumuna alın (pompa, fanlar ve varsa ultrasonik ünite birlikte).",
             "Cihazı <b>SLOW</b> ve <b>MAX</b> moduna alın; makineden <b>1 m</b> uzakta, operatörün kulak hizasında, mikrofon makineye dönük tutun.",
             "Operatör tarafından ve makinenin dört yönünden 10–15 saniye ölçün; vücudunuzu cihazla makine arasına sokmayın.",
-            "En yüksek değeri forma yazın; anormal ses duyduğunuz noktayı (ör. pompa) yakından ölçüp nota ekleyin."
+            "Dört yönün en yüksek değerlerini <b>GÜRÜLTÜ ÖLÇÜMÜ 1.–4. NOKTA</b> maddelerine (K9019–K9022) dB(A) olarak yazın; anormal ses duyduğunuz noktayı (ör. pompa) yakından ölçüp nota ekleyin."
           ],
           dikkat: [
             "Rüzgârlık süngeri takılı olsun; fan çıkışına doğrudan tutmayın — hava akımı sahte gürültü okutur.",
@@ -13894,6 +13894,7 @@
       let son = -1, sonHer = -1;
       etkin.forEach((k, i) => { if (((sunucu.get(k) || {}).grup || '') === e.grup) { sonHer = i; if (sirali.has(k)) son = i; } });
       if (son < 0) son = sonHer;
+      if (son < 0 && e.sonraGrup) etkin.forEach((k, i) => { if (((sunucu.get(k) || {}).grup || '') === e.sonraGrup) son = i; }); // yeni grup: bu grubun altına
       const sira = son >= 0 ? [...etkin.slice(0, son + 1), ...bizim, ...etkin.slice(son + 1)] : [...etkin, ...bizim];
       await sbUpsert('kalite_parametreleri', [khBuildOrderRow(sira, now)], 'kod');
     }
@@ -14353,6 +14354,8 @@
     const olusma = kxFormOlusma(), m = window.kfCurrentModel;
     const formda = new Set(d.filter(r => r && r[0]).map(r => String(r[0]).toUpperCase().trim()));
     const gizli = new Set(kxYmGizli()[kxEksikAnahtar()] || []);
+    // Kullanıcı (2026-12-16): RİSK ANALİZİ maddeleri yalnız bundan sonra açılan formlarda; önceki formlara önerilmez
+    KX_ATAMA_GECISLERI.forEach(g => { if (g.maddeler && g.yalnizYeniForm) g.maddeler().forEach(x => gizli.add(x.kod)); });
     return khGetModelParams(m).filter(p => p.kod && !formda.has(String(p.kod).toUpperCase().trim()) && !gizli.has(p.kod)
       && (ilk.an[m + '|' + p.kod] || 0) > olusma);
   }
@@ -15326,7 +15329,46 @@
     { anahtar: 'mst_eco_02',
       hedefler: () => [{ id: 'mst-eco-02', kaynak: 'mst-pro-02', kodlar: ['K1021', 'K1022', 'K1023'] }],
       mesaj: (model, atama) => `✓ MST ECO 02'ye ${atama} madde atandı: MST PRO 02'nin maddeleri, amortisör ve gerdirme. Farkları Kalite Havuzu'nda düzeltebilirsiniz.` },
+    // v37 (2026-12-16), kullanıcı istedi: bütün formlara gürültü ölçümü (4 nokta), termal kamera (10 görüntü) ve risk
+    // analizi (10 fotoğraf) — risk analizinin bilgileri makinenin kalite raporundan alınır. Maddeler havuzda yok, geçiş
+    // ekler (kxMaddeGecisi). Ayrı grup: kullanılmayan görüntü / fotoğraf grup başlığındaki "Tümü: KD" ile kapatılır,
+    // DÖKÜMANTASYON'un "Tümü: EVET"i çekilmemiş fotoğrafı EVET yapmaz.
+    { anahtar: 'risk_analizi_maddeleri', grup: 'RİSK ANALİZİ', sonraGrup: 'DÖKÜMANTASYON', yalnizYeniForm: true, // önceki formlara "Forma ekle" şeridi çıkmaz (kxEksikMaddeler)
+      maddeler: () => [
+        ...[1, 2, 3, 4].map(n => ['N', `GÜRÜLTÜ ÖLÇÜMÜ ${n}. NOKTA (DBA)`]),
+        ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ['T', `TERMAL KAMERA ${n}. GÖRÜNTÜ`]),
+        ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ['T', `RİSK ANALİZİ ${n}. FOTOĞRAF`])
+      ].map(([tur, aciklama], i) => ({ kod: 'K' + (9019 + i), tur, aciklama })), // K9019–K9042
+      mesaj: (model, madde) => `✓ RİSK ANALİZİ grubu eklendi: ${madde} madde (gürültü, termal kamera, risk analizi fotoğrafı), ${model} model ve projede.` },
   ];
+  // Yeni maddeleri havuza ekler, bütün modellere (eskiler dahil) ve maddesi olan projelere atar. Hızlı madde eklemenin
+  // yoluyla yazılır: yalnızca yeni satırlar + sıra satırı + eksik atamalar; yarıda kalırsa sonraki açılışta tamamlanır.
+  // Maddesi olmayan proje atlanır: yalnızca bu maddelerle açılan form tam bir kontrol listesi sanılmasın.
+  async function kxMaddeGecisi(g) {
+    const kayit = {
+      id: 'gecis-' + g.anahtar, grup: g.grup, sonraGrup: g.sonraGrup, mids: KH_MODELS.map(m => m.id),
+      satirlar: g.maddeler().map(x => {
+        const sb = ymSablon(g.grup, x.tur);
+        return { kod: x.kod, alan_turu: x.tur, uzunluk: sb.uzunluk, desimal: sb.desimal, grup_kodu: sb.grupKodu, aciklama: x.aciklama, grup: g.grup, oto: true };
+      })
+    };
+    return kxMkKilitle(async () => {
+      const y = await kxMkSunucuyaYaz(kayit);
+      if (!y.ok) throw new Error('KOD çakışması: ' + y.cakisma.map(c => c.kod).join(', '));
+      const kodlar = y.e.satirlar.map(x => x.kod);
+      const [projeler, atama] = await Promise.all([
+        sbGetAll('projeler', 'select=id,status&order=id'),
+        sbGetAll('proje_atama', 'select=project_id,parametre_kod&order=project_id,parametre_kod')
+      ]);
+      const dolu = new Set(atama.map(a => a.project_id)), var_ = new Set(atama.map(a => a.project_id + '|' + a.parametre_kod));
+      const hedef = projeler.filter(p => p.status === 'active' && dolu.has(p.id));
+      const eksik = hedef.flatMap(p => kodlar.filter(k => !var_.has(p.id + '|' + k)).map(k => ({ project_id: p.id, parametre_kod: k })));
+      for (let i = 0; i < eksik.length; i += 200) await sbPost('proje_atama', eksik.slice(i, i + 200));
+      await kxMkHavuzaUygula(y.e);
+      if (PH._ready) await phLoadFromSupabase(() => !PH._dirty && !KH._dirty && !KH.editCell);
+      return { madde: kodlar.length, model: kayit.mids.length + hedef.length, atama: y.e.eklenenAtama.length + eksik.length };
+    });
+  }
   let _atamaGecisDeneme = 0;
   async function kxAtamaGecis() {
     try {
@@ -15343,6 +15385,14 @@
       for (const g of bekleyen) {
         if (yapildi.has(g.anahtar)) { localStorage.setItem('kx_' + g.anahtar, '1'); continue; }
         if (KH._dirty || _khSyncing || KH.editCell) return;
+        if (g.maddeler) {
+          if (PH._dirty || _phSyncing) return;
+          const n = await kxMaddeGecisi(g); // hata: aşağıda yakalanır, sonraki açılışta tamamlanır
+          await sbUpsert('kx_ayarlar', { anahtar: g.anahtar, deger: { tarih: new Date().toISOString(), ...n }, updated_at: new Date().toISOString() }, 'anahtar');
+          localStorage.setItem('kx_' + g.anahtar, '1');
+          if (n.atama) kfToast(g.mesaj(n.model, n.madde), 8000);
+          continue;
+        }
         const kodSatir = new Map();
         KH.paramData.forEach((r, ri) => { if (r && r[0]) kodSatir.set(String(r[0]).trim(), ri); });
         let eklenen = 0, model = 0;
@@ -15656,7 +15706,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v36'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v37'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;
