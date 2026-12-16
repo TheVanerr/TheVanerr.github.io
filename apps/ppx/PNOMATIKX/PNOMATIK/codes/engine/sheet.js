@@ -465,10 +465,23 @@
     const colW = 62;
     const maxRows = 17;
     const headH = 6;
-    const footH = ctx.showPid === false ? 8.4 : 12;
-    const columns = Math.max(1, Math.ceil(rows.length / maxRows));
+    // Elle verilen sütun sayısı (item.columns): lejant alçak ve geniş dizilir, sütun en uzun ada göre genişler, notlar yan yana
+    const fixed = Math.min(4, Math.max(0, Math.floor(Number(item.columns) || 0)));
+    // IEC 81346 projesinde köşeli parantezde P&ID tanıtımı yazar (ortak/iec81346.js)
+    const pidNote = typeof PpxIec !== 'undefined' && PpxIec.aktif() ? t.pidNoteIec : t.pidNote;
+    const notes = [{ text: t.standardNote, size: 2.3, fill: INK }, { text: t.optionNote, size: 2.3, fill: OPTION_COLOR }];
+    if (ctx.showPid !== false) notes.push({ text: pidNote, size: 2.1, fill: INK });
+    const noteCols = fixed || 1;
+    const footH = 1.2 + Math.ceil(notes.length / noteCols) * 3.6;
+    const columns = fixed ? Math.min(fixed, rows.length || 1) : Math.max(1, Math.ceil(rows.length / maxRows));
     const perCol = rows.length ? Math.ceil(rows.length / columns) : 0;
-    const w = colW * columns;
+    const colX = [0];
+    for (let c = 0; c < columns; c += 1) {
+      const names = rows.slice(c * perCol, (c + 1) * perCol).map((r) => 18 + r.label.length * 2.3 * 0.45);
+      const under = notes.filter((note, i) => i % noteCols === c).map((note) => 5 + note.text.length * note.size * 0.48);
+      colX.push(colX[c] + (fixed ? Math.ceil(Math.max(0, ...names, ...under)) : colW));
+    }
+    const w = colX[columns];
     const h = headH + perCol * rowH + footH + 1;
     item.w = w;
     item.h = h;
@@ -484,7 +497,7 @@
     rows.forEach((row, i) => {
       const col = Math.floor(i / perCol);
       const r = i % perCol;
-      const rx = item.x + col * colW;
+      const rx = item.x + colX[col];
       const cy = item.y + headH + r * rowH + rowH / 2;
       parts.push(`<g color="${INK}">${legendSample(row, rx + 9, cy)}</g>`);
       parts.push(textEl(rx + 16, cy, row.label, { size: 2.3, fill: INK, middle: true }));
@@ -492,11 +505,10 @@
 
     const fy = item.y + h - footH;
     parts.push(`<path d="M${n(item.x)} ${n(fy)}H${n(item.x + w)}" stroke="${INK}" stroke-width="0.2"/>`);
-    parts.push(textEl(item.x + 2, fy + 3.4, t.standardNote, { size: 2.3, fill: INK }));
-    parts.push(textEl(item.x + 2, fy + 7, t.optionNote, { size: 2.3, fill: OPTION_COLOR }));
-    // IEC 81346 projesinde köşeli parantezde P&ID tanıtımı yazar (ortak/iec81346.js)
-    const pidNote = typeof PpxIec !== 'undefined' && PpxIec.aktif() ? t.pidNoteIec : t.pidNote;
-    if (ctx.showPid !== false) parts.push(textEl(item.x + 2, fy + 10.6, pidNote, { size: 2.1, fill: INK }));
+    notes.forEach((note, i) => {
+      const nx = item.x + (fixed ? colX[Math.min(i % noteCols, columns - 1)] : 0) + 2;
+      parts.push(textEl(nx, fy + 3.4 + Math.floor(i / noteCols) * 3.6, note.text, { size: note.size, fill: note.fill }));
+    });
 
     if (ctx.interactive) {
       parts.push(`<rect class="hit" x="${n(item.x)}" y="${n(item.y)}" width="${w}" height="${n(h)}" fill="transparent" stroke="none"/>`);

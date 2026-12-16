@@ -606,11 +606,16 @@ const PidPanels = (() => {
     });
   }
 
-  function inspectLegend() {
+  function inspectLegend(item) {
     $('inspector').innerHTML = `
       <div class="insp-head"><div class="insp-title">Lejant</div></div>
-      <div class="field-help">Bu sayfadaki hat tipleri ve semboller otomatik listelenir. Sürükleyerek taşıyabilirsiniz.</div>
+      ${sel('fLegendCols', 'Sütun', [['', 'Otomatik'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], String(item.columns || ''))}
+      <div class="field-help">Bu sayfadaki hat tipleri ve semboller otomatik listelenir. Sürükleyerek taşıyabilirsiniz. Sütun sayısı artınca lejant alçalıp genişler.</div>
     `;
+    onField('fLegendCols', 'change', (el) => {
+      app.editor.updateItem(item, { columns: Number(el.value) || undefined });
+      inspectLegend(item);
+    });
   }
 
   let spacingPref = null;
@@ -846,7 +851,7 @@ const PidPanels = (() => {
     else if (PidModel.isSymbol(items[0])) inspectSymbol(items[0]);
     else if (PidModel.isLine(items[0])) inspectLine(items[0]);
     else if (items[0].type === 'text') inspectText(items[0]);
-    else inspectLegend();
+    else inspectLegend(items[0]);
   }
 
   function focusField(item) {

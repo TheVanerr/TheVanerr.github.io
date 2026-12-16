@@ -227,3 +227,21 @@ test('manyetik sensör çizimi: silindirde gövdeye oturur, pistonda mıknatıs,
   const ids = Sheet.legendRows(sheet, 'tr').filter((r) => r.type === 'symbol').map((r) => r.id);
   assert.ok(ids.includes('k.cylSensor') && ids.includes('k.cylSensorPnp'), ids.join(', '));
 });
+
+test('lejant sütunu: verilmezse tek sütun aynı kalır, verilince alçalır, dar dizilir, bütün satırları ve notları taşır', () => {
+  const drawing = emptyDrawing();
+  const sheet = drawing.sheets[0];
+  Sym.all().filter((def) => !def.hidden && def.role !== 'junction').slice(0, 12).forEach((def, i) => Model.addSymbol(sheet, def.id, 40 + i * 25, 60, {}));
+  const item = Model.addLegend(sheet, 24, 150);
+  const rows = Sheet.legendRows(sheet, 'de');
+  const draw = (showPid) => Sheet.sheetSvg({ dil: 'de' }, drawing, 0, { showPid });
+  draw(true);
+  assert.equal(item.w, 62);
+  assert.equal(+item.h.toFixed(3), +(6 + rows.length * 4.7 + 12 + 1).toFixed(3));
+  item.columns = 3;
+  const svg = draw(false);
+  assert.equal(+item.h.toFixed(3), +(6 + Math.ceil(rows.length / 3) * 4.7 + 4.8 + 1).toFixed(3));
+  assert.ok(item.w > 62 && item.w < 3 * 90, `genişlik ${item.w}`);
+  for (const r of rows) assert.ok(svg.includes(Sheet.esc(r.label)), r.label);
+  assert.ok(svg.includes(Sheet.esc(Sheet.TEXT.de.optionNote)));
+});
