@@ -100,7 +100,7 @@ Kural numaraları (R1.2 gibi) üzerinden konuşulur. Stok kodu biçimi her zaman
 
 | Kalem | KBN 1B | KBN 2B (PLC'li) | LYM |
 |---|---|---|---|
-| Ana kesme | Pako | TMŞ + döner kol | Pako |
+| Ana kesme | Pako | TMŞ + döner kol + 2 koruma kapağı | Pako |
 | Aşırı akım koruma 4P | 1 | Yok | 1 |
 | Röle seti (RXM + soket) | 4 soket (döner nozzle: 6) | Yok — yaprak röle | 3 soket (invertör: 4) |
 | Güç kaynağı | MDR 100/24 `10 02772` | LRS 350/24 `10 06963` | MDR 20/24 `10 02491` |
@@ -124,6 +124,7 @@ Kural numaraları (R1.2 gibi) üzerinden konuşulur. Stok kodu biçimi her zaman
 - **R5.11 TMŞ (yalnız KBN 2B)** — Schneider EasyPact CVS F (36 kA), 3P3D, TM-D termik-manyetik. Tablo akımını karşılayan en küçük In seçilir (tablo 6.14). Termik ayarı Ir = 0,7–1 × In; Ir tablo akımına ayarlanır. 250 A üstü → uydurma, yetmediğini yaz.
 - **R5.12 TMŞ döner kolu** — Her TMŞ'ye 1 adet LV429338 uzatılmış döner kol (siyah, IP55): kesici pano içinde, kol kapakta. CVS 100/160/250'nin hepsine aynı kol uyar.
 - **R5.13 LYM röle seti** — MİNYATÜR RÖLE RXM4AB1BD 24V `10 01398` 1 adet, MİNYATÜR RÖLE RXM4AB1P7 220V `10 00294` 2 adet, RÖLE SOKETİ RXZE2M114M `10 00295` 3 adet. Sepet invertörü varsa +1 RXM4AB1P7 ve +1 soket (R4.1c/d) → en çok 4 soket. Sensör sayısı röle sayısını artırmaz.
+- **R5.14 TMŞ koruma kapağı** — Panoda TMŞ varsa (model fark etmez) her TMŞ'ye 2 adet LV429517 uzun klemens koruma kapağı (3P, IP40) eklenir: 1 üst (giriş), 1 alt (çıkış). Kapak TMŞ ile gelmez, ayrı satılır; bir referans 1 kapaktır. CVS 100/160/250'nin hepsine aynı kapak uyar. Önden kablo veya izoleli bara bağlantısı içindir.
 
 ## 6. Stok katalogu
 
@@ -314,6 +315,7 @@ Stok kodları henüz yok (R0.5a). 36 kA @ 415 V. Gövde 3P: 105 × 161 × 86 mm 
 | EasyPact CVS250F TM200D 3P3D | 200 A / 140–200 A | LV525332 | STOK KODU YOK |
 | EasyPact CVS250F TM250D 3P3D | 250 A / 175–250 A | LV525333 | STOK KODU YOK |
 | Uzatılmış döner kol, siyah, NSX/CVS 100–250 | Her TMŞ'ye 1 | LV429338 | STOK KODU YOK |
+| Uzun klemens koruma kapağı 3P, NSX/CVS 100–250 | Her TMŞ'ye 2 (üst + alt) | LV429517 | STOK KODU YOK |
 
 ## 7. KBN 1B (manuel pano)
 
@@ -382,7 +384,7 @@ Stok kodları henüz yok (R0.5a). 36 kA @ 415 V. Gövde 3P: 105 × 161 × 86 mm 
 - **R11.11 Isıtıcı** — KBN 1B: yalnız LC1K1610M7 çizilir. KBN 2B: kontaktör + 3P sigorta. Termik/MKŞ çizilmez.
 - **R11.12 Klemens satırı** — solda birkaç geniş güç klemensi, her motor 4, her ısıtıcı 3 (ısıtıcı hatvesi daha geniş), kumanda hatveleri; toplam ray içinde.
 - **R11.13 Ray dışı** — ön yüz/kapı elemanları (ORDEL, acil stop, buton, lamba, priz, HMI vb.) DIN rayına zorla sığdırılmaz; aynı SVG'de not veya ayrı gösterim.
-- **R11.13a TMŞ** — DIN rayına değil montaj plakasına vidalanır; 3P gövde 105×161 mm. Satır 1'de en solda durur, satır yüksekliği buna göre hesaplanır (R11.8). Döner kol mili kapağa çıkar.
+- **R11.13a TMŞ** — DIN rayına değil montaj plakasına vidalanır; 3P gövde 105×161 mm. Satır 1'de en solda durur, satır yüksekliği buna göre hesaplanır (R11.8). Döner kol mili kapağa çıkar. Üstte ve altta koruma kapaklarına (R5.14) yer bırakılır; kapağın ölçüsü Schneider çiziminden alınır, uydurulmaz.
 
 ### Çizim
 

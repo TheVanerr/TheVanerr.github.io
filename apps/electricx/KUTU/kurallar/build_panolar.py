@@ -131,6 +131,7 @@ MODELS = [
         "standard": [
             {"series": "TMŞ EasyPact CVS F 3P3D", "photo": "LV516332", "choices": "16 … 250 A (12 boy)", "note": "Tablo akımına göre en küçük In", "rule": "R5.11"},
             {"code": "LV429338", "qty": 1, "note": "TMŞ döner kolu", "rule": "R5.12"},
+            {"code": "LV429517", "qty": 2, "note": "TMŞ koruma kapağı, üst + alt", "rule": "R5.14"},
             {"series": "Kaçak akım 4P", "photo": "10 00304", "choices": "25 · 40 · 63 · 80 · 100 A", "note": "Grup başına 1", "rule": "R5.4"},
             {"code": "10 10820", "qty": "kaçak akım başına 1", "rule": "R1.3"},
             {"code": "10 06963", "qty": 1, "rule": "R5.1"},
@@ -177,7 +178,7 @@ MODELS = [
              "items": [("10 04538", 1)], "kb": [0, 0]},
         ],
         "rules": ["R1.0", "R1.1", "R1.2", "R1.3", "R1.5", "R4.2", "R4.4", "R4.6", "R4.7b",
-                  "R1.6", "R5.1", "R5.2", "R5.4", "R5.5", "R5.9", "R5.10", "R5.11", "R5.12",
+                  "R1.6", "R5.1", "R5.2", "R5.4", "R5.5", "R5.9", "R5.10", "R5.11", "R5.12", "R5.14",
                   "R8.1", "R8.2", "R8.3", "R8.4", "R8.4a", "R8.5", "R8.6", "R8.7",
                   "R9.1", "R9.2", "R9.3", "R9.4", "R9.7", "R11.13a", "R14.1", "R14.4", "R14.7"],
     },
