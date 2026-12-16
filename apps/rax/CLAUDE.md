@@ -45,6 +45,15 @@ Kullanıcı verir: LVD ölçümleri (R<sub>PE</sub>, yalıtım, gerilim dayanım
 
 1. Klasör: `projects/<iş no>-<FİRMA KODU>-<MODEL>/` (ör. `1234567-ORNEKF-KBN 1B 1500`). Alt klasörler: `foto/` (genel, panel, detay), `kurulum/` (test kurulumu, Ek B), `olcum/` (ölçüm ekranları), `gurultu/`, `termal/` (`.bmt`), `kaynak/` (şema, kılavuz; rapora girmez), `cikti/`.
 2. Ölçüm fotoğraflarını adlandırma kuralıyla koy: `PE 1.jpg` …, `L1-L2 ISO.jpg`, `L1-L2 FLASH.jpg`, `GURULTU 1.jpg`. Fotoğraflara bakarak ekrandaki değeri ve saati oku; kullanıcının verdiği değerle çelişirse sor.
+   **Kalite raporundan alınanlar** (KaliteX formundaki RİSK ANALİZİ grubu; 16.12.2026'dan sonra açılan formlarda vardır). Kaynak, projenin `kaynak/` klasörüne konan kalite raporu PDF'idir (fotoğrafın üstünde madde kodu yazar):
+
+   | Madde | Risk analizinde |
+   |---|---|
+   | K9019–K9022 GÜRÜLTÜ ÖLÇÜMÜ 1.–4. NOKTA (DBA) | `# Gürültü` tablosunun 1.–4. satırı, LpA = formdaki değer; fotoğrafı `gurultu/GURULTU 1.jpg` … `GURULTU 4.jpg` |
+   | K9023–K9032 TERMAL KAMERA 1.–10. GÖRÜNTÜ | `termal/TERMAL 1.jpg` … (`# Fotoğraflar`'da tür `olcum`, Ek C). Kural motoru termal sonucu yalnız `.bmt`'den hesaplar: aynı görüntünün `.bmt` dosyası verilmediyse iste; JPG'den okunan sıcaklık `# Termografi`'de kaynağı belirtilerek yazılır, `## D-x` açılmaz |
+   | K9033–K9042 RİSK ANALİZİ 1.–10. FOTOĞRAF | `foto/` (`genel-gorunum.jpg`, `kontrol-paneli.jpg`, `detay-NN.jpg`): fotoğrafa bakıp türünü (`kapak`, `panel`, `genel`, `detay`) ve üç dilde açıklamasını yaz; tehlike noktası fotoğrafı da bunlardan seçilir |
+
+   KD ya da boş madde: ölçüm / fotoğraf yoktur, uydurulmaz. Formdaki nokta sırası konum bildirmez: maddenin DURUM notunda konum yoksa fotoğraftan anla, anlaşılmıyorsa sor. Bu gruptaki fotoğraflar ile LVD ölçümlerininkiler dışında kalite raporundan fotoğraf alınmaz (hata ve kontrol fotoğrafları hiçbir belgeye girmez); grup formda yoksa (eski form) fotoğraf kullanıcıdan istenir.
 3. `.bmt` varsa `node app/araclar/termal-incele.mjs "<klasör>/termal" --cikti <scratchpad>` ile önizlemeleri üret, görüntülere bakıp işaretçileri (alan / nokta / çıplak sac / HS) piksel koordinatıyla yaz.
 4. md dosyalarını yaz (`00-proje.md` … `07-sonuc.md`). En yakın model şablonundan veya tam örnek projeden başla; makineye göre her satırı yeniden değerlendir, kopyalayıp bırakma.
 5. Kontrol et (aşağıda) ve kullanıcıya özetle: klasör, sayfa sayısı, risk dağılımı, PL sonuçları, ölçüm sonuçları, açık noktalar ve emin olmadığın veriler.
