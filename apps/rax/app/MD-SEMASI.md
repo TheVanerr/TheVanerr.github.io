@@ -169,6 +169,7 @@ x, y: fotoğraf genişliği / yüksekliğinin yüzdesi (numaralı kırmızı iş
   - en: …
 - F: 2 — Kapak her yüklemede açılır; çevrim aralığı < 15 dk.
 - P: 1 — Pompa sesi duyulur; kapak elle ve yavaş açılır.
+- olasılık: düşük — …                   ← isteğe bağlı; tehlikeli olayın olasılığı düşükse PLr bir kademe iner (EN ISO 13849-1 Ek A), gerekçe zorunlu
 
 ### Giriş · Kat. 3
 - bileşen: B1 — SICK i14 Lock, çift kanal … | … | …

@@ -260,7 +260,7 @@
     {
       const hzIds = [...new Set(p.sfs.flatMap((sf) => sf.hazards))].filter(hzNo).sort().join(', ');
       const sfRows = p.sfs.map((sf) => `<tr${at(sf._k)}><td><b>${sf.id}</b></td><td${at(alan(sf, 'desc') || alan(sf, 'name'))}><b>${X(sf.name)}:</b> ${X(sf.desc)}</td><td${at(alan(sf, 'trigger'))}>${X(sf.trigger)}</td><td${at(alan(sf, 'safe'))}>${X(sf.safe)}</td><td${at(alan(sf, 'hazards'))}>${sf.hazards.filter(hzNo).join(', ') || '—'}</td></tr>`).join('') || emptyRow(5, NO_SF[lang]);
-      const jRows = p.sfs.map((sf, i) => { const r = evals[i].plr; return `<tr${at(sf._k)}><td><b>${sf.id}</b></td><td${at(alan(sf, 'S'))}><b>S${sf.S}</b> — ${X(sf.just.S)}</td><td${at(alan(sf, 'F'))}><b>F${sf.F}</b> — ${X(sf.just.F)}</td><td${at(alan(sf, 'P'))}><b>P${sf.P}</b> — ${X(sf.just.P)}</td><td class="c">${r ? `<span class="pill pl" style="background:${C.PL_COLOR[r]}">${r}</span>` : '—'}</td></tr>`; }).join('') || emptyRow(5, NO_SF[lang]);
+      const jRows = p.sfs.map((sf, i) => { const r = evals[i].plr; return `<tr${at(sf._k)}><td><b>${sf.id}</b></td><td${at(alan(sf, 'S'))}><b>S${sf.S}</b> — ${X(sf.just.S)}</td><td${at(alan(sf, 'F'))}><b>F${sf.F}</b> — ${X(sf.just.F)}</td><td${at(alan(sf, 'P'))}><b>P${sf.P}</b> — ${X(sf.just.P)}${sf.low ? `<br><span${at(alan(sf, 'W'))}><b>${L.lowProb}</b> — ${X(sf.just.W)}</span>` : ''}</td><td class="c">${r ? `<span class="pill pl" style="background:${C.PL_COLOR[r]}">${r}</span>` : '—'}</td></tr>`; }).join('') || emptyRow(5, NO_SF[lang]);
       const notes = p.sfNotes.map((n) => `<div class="note${n.kind === 'warn' ? ' warn' : ''}"${at(n._k)}>${X(n.text)}</div>`).join('');
       sections.push({ newPage: true, html: `
         ${h2('9', L.s9, null, null, K.guvenlik)}
@@ -562,7 +562,7 @@
   }
   /** Yaprak etiketi: grafiğin sağındaki alana (x 462…696) sığmazsa satırlara kırılır; iki satıra sığmazsa yazı küçülür */
   function graphNote(ids, tail, y, color) {
-    const parts = [...ids.map((id, i) => (i ? `· ${id}` : `◀ ${id}`)), tail];
+    const parts = [...ids.map((id, i) => (i ? `· ${id}` : `◀ ${id}`)), ...[].concat(tail)];
     const W = 696 - 470;
     const wrap = (size) => parts.reduce((ls, w) => {
       const l = ls[ls.length - 1];
@@ -594,8 +594,9 @@
       const [S, F, P] = k.split('-').map(Number);
       const y = leaf(S, F, P);
       const c = COLORS[gi % COLORS.length];
+      const lowIds = p.sfs.filter((sf) => sf.low && ids.includes(sf.id)).map((sf) => sf.id);
       paths += `<path d="M30 160 V${yS[S]} H150 V${yF[`${S}-${F}`]} H280 V${y} H420" stroke="${c}" stroke-width="3.6" fill="none"${gi % 2 ? ' stroke-dasharray="7 4"' : ''}/>`;
-      notes += graphNote(ids, `(S${S} · F${F} · P${P} → PLr ${C.PLR_GRAPH[S][F][P]})`, y, c);
+      notes += graphNote(ids, [`(S${S} · F${F} · P${P} → PLr ${C.PLR_GRAPH[S][F][P]})`, ...(lowIds.length ? [...(lowIds.length < ids.length ? lowIds.map((id, i) => `${id}${i < lowIds.length - 1 ? ',' : ':'}`) : []), `${L.lowProbShort} → ${C.plrOf({ S, F, P, low: true })}`] : [])], y, c);
       used.add(y);
     });
     const leaves = [[1, 1, 1], [1, 1, 2], [1, 2, 1], [1, 2, 2], [2, 1, 1], [2, 1, 2], [2, 2, 1], [2, 2, 2]];

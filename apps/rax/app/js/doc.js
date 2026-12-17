@@ -354,6 +354,10 @@
       const [Sv, Sj] = numberAndText(F(c, 's'));
       const [Fv, Fj] = numberAndText(F(c, 'f'));
       const [Pv, Pj] = numberAndText(F(c, 'p'));
+      const Wt = ML(c, 'olasilik', 'olasılık', 'probability'); // "düşük — gerekçe": PLr bir kademe iner
+      const low = /^\s*(dusuk|low|niedrig)/.test(norm((Wt && Wt.tr) || ''));
+      const Wj = {};
+      if (low) for (const l of Object.keys(Wt)) Wj[l] = String(Wt[l] || '').replace(/^\s*\S+\s*[—–-]\s*/, '');
       const subs = c.children.map((sc) => {
         const catM = /kat(?:egori)?\.?\s*([B1-4])/i.exec(sc.title);
         const cat = (TXT(sc, 'kategori', 'kat', 'category') || (catM ? catM[1] : '')).toUpperCase().replace(/^KAT\.?\s*/, '');
@@ -380,12 +384,12 @@
         safe: ML(c, 'guvenli durum', 'güvenli durum', 'safe') || L3(''),
         hazards: ids(TXT(c, 'tehlikeler', 'tehlike', 'hazards')).map((x) => normId('H', x)).filter(Boolean),
         S: Sv || 2, F: Fv || 1, P: Pv || 1,
-        just: { S: Sj, F: Fj, P: Pj },
+        low, just: { S: Sj, F: Fj, P: Pj, W: low ? Wj : null },
         pfh: TXT(c, 'pfh', 'pfhd'),
         subs, line: c.line,
         _k: kaynak(ctx, c.line),
         _kAlan: alanlarK(ctx, c, { name: ['ad', 'isim', 'name'], desc: ['tanim', 'tanım', 'aciklama', 'açıklama', 'desc'], trigger: ['tetikleyici', 'tetik', 'trigger'],
-          safe: ['guvenli durum', 'güvenli durum', 'safe'], hazards: ['tehlikeler', 'tehlike', 'hazards'], S: ['s'], F: ['f'], P: ['p'], pfh: ['pfh', 'pfhd'] })
+          safe: ['guvenli durum', 'güvenli durum', 'safe'], hazards: ['tehlikeler', 'tehlike', 'hazards'], S: ['s'], F: ['f'], P: ['p'], W: ['olasilik', 'olasılık', 'probability'], pfh: ['pfh', 'pfhd'] })
       });
     }
   };

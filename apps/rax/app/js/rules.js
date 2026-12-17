@@ -313,6 +313,7 @@
       sf.hazards.filter((x) => !hids.has(x)).forEach((x) => c('error', `${sf.id}: ${x} tehlikesi yok`, sf.id));
       if (!sf.subs.length) c('error', `${sf.id}: alt sistem (### Giriş / Mantık / Çıkış) yazılmamış`, sf.id);
       for (const k of ['S', 'F', 'P']) if (!has(sf.just[k])) c('warn', `${sf.id}: ${k} gerekçesi yazılmamış`, sf.id);
+      if (sf.low && !has(sf.just.W)) c('error', `${sf.id}: düşük olasılık gerekçesi yazılmamış`, sf.id);
       const e = ev.sf[i];
       if (e.pl && e.plr && !e.ok) c('error', `${sf.id}: ulaşılan PL ${e.pl} < PLr ${e.plr}`, sf.id);
       if (!e.pl) c('warn', `${sf.id}: PL hesaplanamadı (B10D/MTTFd, DC veya kategori eksik)`, sf.id);

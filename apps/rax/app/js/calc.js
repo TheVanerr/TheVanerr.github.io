@@ -12,7 +12,12 @@
   /** EN ISO 13849-1 Ek A risk grafiği: S → F → P → PLr */
   const PLR_GRAPH = { 1: { 1: { 1: 'a', 2: 'b' }, 2: { 1: 'b', 2: 'c' } }, 2: { 1: { 1: 'c', 2: 'd' }, 2: { 1: 'd', 2: 'e' } } };
 
-  const plrOf = (sf) => (PLR_GRAPH[sf.S] && PLR_GRAPH[sf.S][sf.F] && PLR_GRAPH[sf.S][sf.F][sf.P]) || null;
+  const plrGraph = (sf) => (PLR_GRAPH[sf.S] && PLR_GRAPH[sf.S][sf.F] && PLR_GRAPH[sf.S][sf.F][sf.P]) || null;
+  /** Tehlikeli olayın olasılığı gerekçeyle düşükse (sf.low) PLr bir kademe iner (EN ISO 13849-1 Ek A) */
+  const plrOf = (sf) => {
+    const r = plrGraph(sf);
+    return r && sf.low ? PL_ORDER[Math.max(0, PL_ORDER.indexOf(r) - 1)] : r;
+  };
   /** R = O × Ş → r1 (1–6 kabul edilebilir), r2 (8–12 ALARP), r3 (15–25 kabul edilemez) */
   const riskLevel = (r) => (r <= 6 ? 'r1' : r <= 12 ? 'r2' : 'r3');
   const plGE = (a, b) => !!a && !!b && PL_ORDER.indexOf(a) >= PL_ORDER.indexOf(b);
@@ -95,5 +100,5 @@
     };
   }
 
-  return { PL_ORDER, PL_COLOR, PLR_GRAPH, plrOf, riskLevel, plGE, numOrNull, nopOf, tablePL, evalSub, combinePL, ccfScore, evalSF };
+  return { PL_ORDER, PL_COLOR, PLR_GRAPH, plrGraph, plrOf, riskLevel, plGE, numOrNull, nopOf, tablePL, evalSub, combinePL, ccfScore, evalSF };
 });
