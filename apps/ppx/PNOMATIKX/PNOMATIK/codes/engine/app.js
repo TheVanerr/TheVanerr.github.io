@@ -1072,20 +1072,19 @@ const PidApp = (() => {
   function appendDocument(root, options) {
     const editor = state.editor;
     const meta = editor.project;
-    // Sıra: kapak, Açıklama 1, Açıklama 2 (kod eşleştirme), şema sayfaları. Kapak numarasız, gerisi tek sırada numaralanır.
+    // Sıra her dilde: kapak, önce şema sayfaları, arkasından Açıklama 1 ve Açıklama 2 (kod eşleştirme). Kapak numarasız, gerisi tek sırada numaralanır.
     const reportCount = PidReport.pageCount(options);
     const sheetCount = options.sheets ? editor.drawing.sheets.length : 0;
     const total = reportCount + sheetCount;
     if (options.cover) {
       root.appendChild(PidCovers.build(state.coverDesign, meta, editor.drawing, { pages: total || documentPageCount() }));
     }
-    for (const page of PidReport.buildPages(options, 1, total)) root.appendChild(page);
     if (options.sheets) {
       editor.drawing.sheets.forEach((sheet, i) => {
         const ctx = Object.assign({}, editor.ctx, {
           interactive: false,
           hiddenLayers: hiddenLayers(),
-          pageNumber: reportCount + i + 1,
+          pageNumber: i + 1,
           pageTotal: total
         });
         const wrap = document.createElement('div');
@@ -1094,6 +1093,7 @@ const PidApp = (() => {
         root.appendChild(wrap);
       });
     }
+    for (const page of PidReport.buildPages(options, sheetCount + 1, total)) root.appendChild(page);
   }
 
   /** Seçili bölümlere göre belgenin numaralı sayfa sayısı (kapak hariç) */
@@ -1124,11 +1124,11 @@ const PidApp = (() => {
         <form class="modal" id="pdfForm">
           <h2>PDF İndir</h2>
           ${row('cover', 'Kapak')}
+          ${row('sheets', 'Pnömatik şema sayfaları', String(state.editor.drawing.sheets.length))}
           ${row('components', 'Açıklama 1: Bileşen listesi', count(data.components.length, 'boş'))}
           ${row('logic', 'Açıklama 1: Bağlantı mantığı', count(data.logic.length, 'boş'))}
           ${row('safety', 'Açıklama 1: Güvenlik fonksiyonları', count(data.safety.length, 'boş'))}
           ${row('mapping', 'Açıklama 2: P&amp;ID – pnömatik kod eşleştirme', required ? `${data.mappingDiffers} farklı kod · zorunlu` : count(data.mapping.length, 'boş'), required)}
-          ${row('sheets', 'Pnömatik şema sayfaları', String(state.editor.drawing.sheets.length))}
           <div class="pdf-langs">
             <span>Belge dili</span>
             ${DOC_LANGS.map(([id, code, name]) => `<label class="pdf-lang${opts.langs.includes(id) ? ' is-on' : ''}" title="${name}"><input type="checkbox" data-lang="${id}"${opts.langs.includes(id) ? ' checked' : ''}>${code}</label>`).join('')}

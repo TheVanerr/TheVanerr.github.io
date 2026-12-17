@@ -544,7 +544,7 @@ const PidReport = (() => {
     }
     const count = pageCount(opts);
     const sheetCount = opts.sheets ? app.editor.drawing.sheets.length : 0;
-    const pages = buildPages(opts, 1, count + sheetCount);
+    const pages = buildPages(opts, sheetCount + 1, count + sheetCount);
     box.replaceChildren();
     $('rsInfo').textContent = count ? `A3 yatay · ${count} sayfa${required ? ' · Açıklama 2 zorunlu' : ''}` : 'A3 yatay';
     if (!pages.length) {

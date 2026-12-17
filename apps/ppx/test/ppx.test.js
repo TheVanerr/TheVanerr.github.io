@@ -821,6 +821,18 @@ test('Pnömatik PDF motoru P&ID ile aynı: dosyalar, stil kuralı ve yazı tiple
   assert.equal(read(pnx), read(pid), 'pdf.js iki programda aynı kalmalı');
 });
 
+test('PDF sırası iki programda da kapak, çizim sayfaları, açıklama sayfaları; numaralar sıraya uyar', () => {
+  for (const dir of ['P-IDX/P&ID', 'PNOMATIKX/PNOMATIK']) {
+    const app = fs.readFileSync(path.join(ROOT, dir, 'codes/engine/app.js'), 'utf8');
+    const govde = app.slice(app.indexOf('function appendDocument('), app.indexOf('/**', app.indexOf('function appendDocument(')));
+    const yer = ['PidCovers.build(', 'PidSheet.sheetSvg(', 'PidReport.buildPages(options, sheetCount + 1, total)'].map((s) => govde.indexOf(s));
+    assert.ok(yer[0] > 0 && yer[0] < yer[1] && yer[1] < yer[2], `${dir}: ${yer}`);
+    assert.match(govde, /pageNumber: i \+ 1,/, dir);
+    // Açıklama penceresindeki numaralar PDF'tekiyle aynı
+    assert.match(fs.readFileSync(path.join(ROOT, dir, 'codes/engine/report.js'), 'utf8'), /buildPages\(opts, sheetCount \+ 1, count \+ sheetCount\)/, dir);
+  }
+});
+
 test('kapak logosu iki programda da yüklenen veriden gelir: dosyadan açılınca belgeye girer', () => {
   for (const dir of ['P-IDX/P&ID', 'PNOMATIKX/PNOMATIK']) {
     assert.match(fs.readFileSync(path.join(ROOT, dir, 'codes/engine/covers.js'), 'utf8'), /app\.logoUri\(path\)/, dir);

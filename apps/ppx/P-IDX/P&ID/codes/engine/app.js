@@ -755,24 +755,23 @@ const PidApp = (() => {
     else if (!res.canceled) toast(`Etiket listesi kaydedilemedi: ${res.error}`, 'error');
   }
 
-  /** Bir dildeki tam belgeyi (kapak, açıklama, çizim) yazdırma alanına ekler */
+  /** Bir dildeki tam belgeyi (kapak, çizim, açıklama) yazdırma alanına ekler */
   function appendDocument(root, options) {
     const editor = state.editor;
     const meta = editor.project;
-    // Sıra: kapak, açıklama sayfaları, çizim sayfaları. Kapak numarasız, gerisi tek sırada numaralanır.
+    // Sıra her dilde: kapak, önce çizim sayfaları, arkasından açıklama sayfaları. Kapak numarasız, gerisi tek sırada numaralanır.
     const reportCount = PidReport.pageCount(options);
     const sheetCount = options.sheets ? editor.drawing.sheets.length : 0;
     const total = reportCount + sheetCount;
     if (options.cover) {
       root.appendChild(PidCovers.build(state.coverDesign, meta, editor.drawing, { pages: total || documentPageCount() }));
     }
-    for (const page of PidReport.buildPages(options, 1, total)) root.appendChild(page);
     if (options.sheets) {
       editor.drawing.sheets.forEach((sheet, i) => {
         const ctx = Object.assign({}, editor.ctx, {
           interactive: false,
           hiddenLayers: hiddenLayers(),
-          pageNumber: reportCount + i + 1,
+          pageNumber: i + 1,
           pageTotal: total
         });
         const wrap = document.createElement('div');
@@ -781,6 +780,7 @@ const PidApp = (() => {
         root.appendChild(wrap);
       });
     }
+    for (const page of PidReport.buildPages(options, sheetCount + 1, total)) root.appendChild(page);
   }
 
   /** Belge dilini geçici olarak değiştirir; tablolar o dilde yeniden üretilir */
@@ -874,10 +874,10 @@ const PidApp = (() => {
         <form class="modal" id="pdfForm">
           <h2>PDF İndir</h2>
           ${row('cover', 'Kapak')}
+          ${row('sheets', 'P&ID çizim sayfaları', String(state.editor.drawing.sheets.length))}
           ${row('components', 'Açıklama: Bileşen listesi', count(data.components.length, 'boş'))}
           ${row('logic', 'Açıklama: Bağlantı mantığı', count(data.logic.length, 'boş'))}
           ${row('safety', 'Açıklama: Güvenlik fonksiyonları', count(data.safety.length, 'boş'))}
-          ${row('sheets', 'P&ID çizim sayfaları', String(state.editor.drawing.sheets.length))}
           <div class="pdf-langs">
             <span>Belge dili</span>
             ${DOC_LANGS.map(([id, code, name]) => `<label class="pdf-lang${opts.langs.includes(id) ? ' is-on' : ''}" title="${name}"><input type="checkbox" data-lang="${id}"${opts.langs.includes(id) ? ' checked' : ''}>${code}</label>`).join('')}
