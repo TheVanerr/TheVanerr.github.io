@@ -49,14 +49,14 @@ test('garanti süresi belgede seçilir (13 ay ya da 2 yıl); çalışma saati, b
   assert.equal(a.kapakTasarimi, 'bant', 'kaldırılan kapak tasarımı Kırmızı Bant olur');
   assert.ok(!('garantiYil' in a), 'garanti süresi ayarlarda değil, belgede');
   let e = WxKayit.etkin({ seriNo: 'X' }, a);
-  assert.deepEqual(e.garanti, { sayi: 13, birim: 'ay', sartYil: 1 }, 'varsayılan 13 ay');
+  assert.deepEqual(e.garanti, { sayi: 13, birim: 'ay' }, 'varsayılan 13 ay');
   assert.equal(e.garantiSaat, 2500);
   assert.equal(e.kapak, 'bant');
   assert.equal(e.satici.unvan, 'CNK ELEKTRONİK MAKİNE SANAYİ A.Ş.');
   assert.equal(e.satici.eposta, 'dolfin@dolfintr.com', 'satıcı imalatçıyla aynıyken e-posta dolfin@dolfintr.com');
   e = WxKayit.etkin({ seriNo: 'X', garantiSuresi: '2yil', garantiYil: '3', garantiSaat: 4000, kapak: 'foto', satici: { ayni: false, unvan: 'BAYİ A.Ş.' } }, a);
   assert.equal(e.belge.kapak, '');
-  assert.deepEqual(e.garanti, { sayi: 2, birim: 'yil', sartYil: 2 });
+  assert.deepEqual(e.garanti, { sayi: 2, birim: 'yil' });
   assert.equal(e.garantiSaat, 2500, 'eski belgedeki çalışma saati yok sayılır');
   assert.equal(e.kapak, 'bant');
   assert.equal(e.satici.unvan, 'BAYİ A.Ş.');
@@ -337,7 +337,7 @@ test('şart metinlerinde doldurulmamış yer tutucu kalmaz; yapı üç dilde ayn
     assert.deepEqual(shape(id), shape('tr'), id);
   }
   const tr = JSON.stringify(WxMetin.sartBloklari('tr', e));
-  assert.ok(tr.includes('Garanti süresi fatura tarihinden itibaren başlar ve 1 yıl veya 2500 (çalışma) saattir. (Hangisi önce dolarsa)'), '13 ay: şartlarda 1 yıl');
+  assert.ok(tr.includes('Garanti süresi fatura tarihinden itibaren başlar ve 13 ay veya 2500 (çalışma) saattir. (Hangisi önce dolarsa)'), '13 ay: şartlarda da 13 ay');
   const iki = JSON.stringify(WxMetin.sartBloklari('tr', WxKayit.etkin({ seriNo: 'X', garantiSuresi: '2yil' }, null)));
   assert.ok(iki.includes('Garanti süresi fatura tarihinden itibaren başlar ve 2 yıl veya 2500 (çalışma) saattir. (Hangisi önce dolarsa)'), '2 yıl: şartlarda 2 yıl');
   assert.ok(tr.includes('<strong>10 yıllık yedek parça temin garantisine</strong>'));
@@ -346,9 +346,9 @@ test('şart metinlerinde doldurulmamış yer tutucu kalmaz; yapı üç dilde ayn
 test('İngilizce ve Almancada tekil ve çoğul doğru yazılır', () => {
   const one = WxKayit.etkin({ seriNo: 'X', garantiSuresi: '13ay' }, null);
   const two = WxKayit.etkin({ seriNo: 'X', garantiSuresi: '2yil' }, null);
-  assert.ok(JSON.stringify(WxMetin.sartBloklari('en', one)).includes('is 1 year or 2500'));
+  assert.ok(JSON.stringify(WxMetin.sartBloklari('en', one)).includes('is 13 months or 2500'));
   assert.ok(JSON.stringify(WxMetin.sartBloklari('en', two)).includes('is 2 years or 2500'));
-  assert.ok(JSON.stringify(WxMetin.sartBloklari('de', one)).includes('beträgt 1 Jahr oder'));
+  assert.ok(JSON.stringify(WxMetin.sartBloklari('de', one)).includes('beträgt 13 Monate oder'));
   assert.ok(JSON.stringify(WxMetin.sartBloklari('de', two)).includes('beträgt 2 Jahre oder'));
   assert.deepEqual(WxMetin.dil('en').istatistik.garanti(2, 'yil'), ['YEARS', 'WARRANTY']);
   assert.deepEqual(WxMetin.dil('en').istatistik.garanti(13, 'ay'), ['MONTHS', 'WARRANTY']);

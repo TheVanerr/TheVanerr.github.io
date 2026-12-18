@@ -1,7 +1,7 @@
 /* Belge metinleri: garanti belgesi TR, EN, DE; CE uygunluk beyanı TR, EN, DE (dosyanın sonunda).
    Garanti şartları sade Markdown'dır; sayfalara bölme belge.js'te kendiliğinden yapılır.
      # Başlık   ## Ara başlık   > Vurgulu kutu   * Madde   **kalın**   {{yer tutucu}}
-   Yer tutucular belgede seçilen garanti süresiyle (13 ay → "1 yıl", 2 yıl → "2 yıl") ve ayarlardaki
+   Yer tutucular belgede seçilen garanti süresiyle (13 ay → "13 ay", 2 yıl → "2 yıl") ve ayarlardaki
    çalışma saati, yedek parça ve kullanım ömrüyle dolar.
    TR ve DE metni eski garanti belgesinden alındı; EN metni bu ikisinden çevrildi.
    Bu dosya tarayıcıya bağlı değildir; Node testleri aynı kodu çalıştırır. */
@@ -19,7 +19,7 @@
   const TR_SARTLAR = `
 # GARANTİ ŞARTLARI VE KOŞULLARI
 
-> **Garanti süresi fatura tarihinden itibaren başlar ve {{garantiYilMetin}} veya {{garantiSaat}} (çalışma) saattir. (Hangisi önce dolarsa)**
+> **Garanti süresi fatura tarihinden itibaren başlar ve {{garantiSureMetin}} veya {{garantiSaat}} (çalışma) saattir. (Hangisi önce dolarsa)**
 
 Ürün, sadece bu kullanım kılavuzunda açıklandığı şekilde kullanılması, hiçbir şekilde kurcalanmamış olması, yetkisiz personel tarafından onarılmamış olması ve gerektiğinde sadece orijinal yedek parçaların kullanılmış olması kaydıyla, beyan edilen özelliklere göre tüm uygunsuzluklara karşı şirketimizin garantisi altındadır ve yasalarca korunmaktadır.
 
@@ -54,7 +54,7 @@ Müşteri, aşağıdaki durumlarda ürünün tamamen değiştirilmesi, iadesi ve
     kicker: 'ENDÜSTRİYEL PARÇA YIKAMA MAKİNELERİ',
     sayfa: (n, t) => `Sayfa ${n} / ${t}`,
     yer: (a) => ({
-      garantiYilMetin: `${sayi(a.garanti.sartYil)} yıl`,
+      garantiSureMetin: `${sayi(a.garanti.sayi)} ${a.garanti.birim === 'ay' ? 'ay' : 'yıl'}`,
       garantiSaat: sayi(a.garantiSaat),
       yedekParcaYil: sayi(a.yedekParcaYil),
       kullanimOmruYil: sayi(a.kullanimOmruYil)
@@ -110,7 +110,7 @@ Müşteri, aşağıdaki durumlarda ürünün tamamen değiştirilmesi, iadesi ve
   const EN_SARTLAR = `
 # WARRANTY TERMS AND CONDITIONS
 
-> **The warranty period starts on the invoice date and is {{garantiYilMetin}} or {{garantiSaat}} (operating) hours, whichever comes first.**
+> **The warranty period starts on the invoice date and is {{garantiSureMetin}} or {{garantiSaat}} (operating) hours, whichever comes first.**
 
 The product is covered by our company's warranty and protected by law against all nonconformities with its declared specifications, provided that it has been used only as described in this user manual, has not been tampered with in any way, has not been repaired by unauthorized personnel and, where necessary, only original spare parts have been used.
 
@@ -148,7 +148,7 @@ The customer is entitled to a full replacement of the product, a refund or a pri
     kicker: 'INDUSTRIAL PARTS WASHING MACHINES',
     sayfa: (n, t) => `Page ${n} / ${t}`,
     yer: (a) => ({
-      garantiYilMetin: years(a.garanti.sartYil),
+      garantiSureMetin: a.garanti.birim === 'ay' ? `${sayi(a.garanti.sayi)} months` : years(a.garanti.sayi),
       garantiSaat: sayi(a.garantiSaat),
       yedekParcaYil: sayi(a.yedekParcaYil),
       kullanimOmruYilMetin: years(a.kullanimOmruYil)
@@ -204,7 +204,7 @@ The customer is entitled to a full replacement of the product, a refund or a pri
   const DE_SARTLAR = `
 # GARANTIEBEDINGUNGEN UND -BESTIMMUNGEN
 
-> **Die Garantiezeit beginnt mit dem Rechnungsdatum und beträgt {{garantiYilMetin}} oder {{garantiSaat}} (Betriebs-)Stunden. (Je nachdem, was zuerst eintritt)**
+> **Die Garantiezeit beginnt mit dem Rechnungsdatum und beträgt {{garantiSureMetin}} oder {{garantiSaat}} (Betriebs-)Stunden. (Je nachdem, was zuerst eintritt)**
 
 Das Produkt fällt unter die Garantie unseres Unternehmens und ist gesetzlich gegen alle Mängel in Bezug auf die erklärten Eigenschaften geschützt, solange es ausschließlich in der in dieser Bedienungsanleitung beschriebenen Weise verwendet wurde, in keiner Weise manipuliert wurde, nicht von unbefugtem Personal repariert wurde und, falls erforderlich, nur Original-Ersatzteile verwendet wurden.
 
@@ -243,7 +243,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     kicker: 'INDUSTRIELLE TEILEREINIGUNGSMASCHINEN',
     sayfa: (n, t) => `Seite ${n} / ${t}`,
     yer: (a) => ({
-      garantiYilMetin: jahre(a.garanti.sartYil),
+      garantiSureMetin: a.garanti.birim === 'ay' ? `${sayi(a.garanti.sayi)} Monate` : jahre(a.garanti.sayi),
       garantiSaat: sayi(a.garantiSaat),
       yedekParcaYil: sayi(a.yedekParcaYil),
       kullanimOmruYilMetin: jahre(a.kullanimOmruYil)
@@ -317,7 +317,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     baslik: 'AT Uygunluk Beyanı',
     imalatciEtiket: 'İMALATÇININ ADI',
     firma: 'C.N.K ELEKTRONİK MAKİNE SANAYİ A.Ş.',
-    adres: '1. ORGANİZE SANAYİ BÖLGESİ ORHAN IŞIK BULVARI NO:1 ANKARA / TÜRKİYE',
+    adres: '1. ORGANİZE SANAYİ BÖLGESİ ORHAN IŞIK BULVARI NO:8 SİNCAN - ANKARA / TÜRKİYE',
     web: 'www.dolfintr.com  - dolfin@dolfintr.com',
     urunAdi: 'Ürün adı',
     urun: 'Endüstriyel Parça Yıkama Makinesi',
@@ -409,7 +409,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     baslik: 'EC Declaration of Conformity',
     imalatciEtiket: 'NAME OF MANUFACTURER',
     firma: 'C.N.K ELEKTRONİK MAKİNE SANAYİ A.Ş.',
-    adres: '1. ORGANİZE SANAYİ BÖLGESİ ORHAN IŞIK BULVARI NO:1 ANKARA / TÜRKİYE',
+    adres: '1. ORGANİZE SANAYİ BÖLGESİ ORHAN IŞIK BULVARI NO:8 SİNCAN - ANKARA / TÜRKİYE',
     web: 'www.dolfintr.com  - dolfin@dolfintr.com',
     urunAdi: 'Product name',
     // Ürün adı her CE belgesinde aynı: tüm makineler endüstriyel parça yıkama makinesidir (sol menüde alanı yok)
@@ -420,7 +420,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     marka: 'Brand',
     raporlar: 'Test Reports',
     lvd: 'LVD-',
-    risk: 'RISK ASSESMENT REPORT',
+    risk: 'RISK ASSESSMENT REPORT',
     kriterBaslik: 'Criteria',
     kriterler: [
       ['2006/42/EC', 'Machinery Directive'],
@@ -503,7 +503,7 @@ Der Kunde hat Anspruch auf einen vollständigen Austausch des Produkts, eine Rü
     baslik: 'EG-Konformitätserklärung',
     imalatciEtiket: 'NAME DES HERSTELLERS',
     firma: 'C.N.K ELEKTRONİK MAKİNE SANAYİ A.Ş.',
-    adres: '1. ORGANİZE SANAYİ BÖLGESİ ORHAN IŞIK BULVARI NO:1 ANKARA / TÜRKİYE',
+    adres: '1. ORGANİZE SANAYİ BÖLGESİ ORHAN IŞIK BULVARI NO:8 SİNCAN - ANKARA / TÜRKİYE',
     web: 'www.dolfintr.com  - dolfin@dolfintr.com',
     urunAdi: 'Produktname',
     urun: 'Industrie-Teilereinigungsmaschine',

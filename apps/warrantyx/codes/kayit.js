@@ -19,10 +19,10 @@
   const BOLUMLER = ['kapak', 'sartlar', 'belge'];
   const FIRMA_ALANLARI = ['unvan', 'adres', 'telefon', 'faks', 'eposta', 'web'];
 
-  /** Garanti süresi belgede seçilir; ilki varsayılandır. sartYil: şart metnindeki "… yıl veya 2500 (çalışma) saat" */
+  /** Garanti süresi belgede seçilir; ilki varsayılandır. kapakta, belgede ve şart metninde aynı süre yazar */
   const GARANTI_SURELERI = Object.freeze({
-    '13ay': Object.freeze({ sayi: 13, birim: 'ay', sartYil: 1 }),
-    '2yil': Object.freeze({ sayi: 2, birim: 'yil', sartYil: 2 })
+    '13ay': Object.freeze({ sayi: 13, birim: 'ay' }),
+    '2yil': Object.freeze({ sayi: 2, birim: 'yil' })
   });
   const GARANTI_VARSAYILAN = Object.keys(GARANTI_SURELERI)[0];
 

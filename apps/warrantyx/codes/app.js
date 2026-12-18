@@ -685,7 +685,7 @@
       label: 'Garanti Süresi',
       type: 'secim',
       secenekler: [['13ay', '13 Ay'], ['2yil', '2 Yıl']],
-      help: (v) => `Şartlarda: "${K.GARANTI_SURELERI[v].sartYil} yıl veya ${state.ayarlar.garantiSaat} (çalışma) saat"`
+      help: (v) => `Şartlarda: "${K.GARANTI_SURELERI[v].sayi} ${K.GARANTI_SURELERI[v].birim === 'ay' ? 'ay' : 'yıl'} veya ${state.ayarlar.garantiSaat} (çalışma) saat"`
     },
     { section: 'Satıcı Firma' },
     { key: 'satici.ayni', label: 'Satıcı, imalatçı firma ile aynı', type: 'switch' },
