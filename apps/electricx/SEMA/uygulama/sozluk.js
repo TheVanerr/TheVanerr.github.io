@@ -37,6 +37,8 @@ window.SOZLUK = {
     "Değiştirildi": ["Revised", "Ersatz für"],
     "DRANAJ POMPASI": ["Drain pump", "Ablaufpumpe"],
     "DRANAJ POMPASI TERMİK": ["Drain pump thermal relay", "Thermorelais Ablaufpumpe"],
+    "DRENAJ": ["Drain", "Ablauf"],
+    "DRENAJ POMPASI": ["Drain pump", "Ablaufpumpe"],
     "DRYING FAN": ["Drying fan", "Trocknungsventilator"],
     "DRYING FAN LAMP": ["Drying fan lamp", "Leuchte Trocknungsventilator"],
     "DRYING HEATER": ["Drying heater", "Trocknungsheizung"],
