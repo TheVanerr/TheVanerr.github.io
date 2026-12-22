@@ -87,7 +87,7 @@ function exportProgress(text) {
 async function showExportLang(lang) {
   if (lang === currentLang) return;
   currentLang = lang;
-  await onModelChange(currentGuideId);
+  await onModelChange(currentGuideId, { forExport: true });
   await settle();
 }
 
@@ -324,7 +324,7 @@ async function runBatch(langs, formats, log) {
   } finally {
     if (exportRedraw || currentLang !== startLang) {
       currentLang = startLang;
-      await onModelChange(currentGuideId);
+      await onModelChange(currentGuideId, { forExport: true });
     }
     exportProgress(null);
     exportRedraw = false;

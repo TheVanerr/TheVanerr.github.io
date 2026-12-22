@@ -94,7 +94,8 @@
 
     const isTd = el('td', 'ms-isler');
     for (const i of s.isler) {
-      const c = el('span', `ms-is ${i.tur}`, i.metin);
+      const c = el(i.tur === 'tamam' ? 'span' : 'a', `ms-is ${i.tur}`, i.metin);
+      if (i.tur !== 'tamam') c.href = `#makine/${s.seri}${i.tur === 'celiski' ? '/denetim' : ''}`;
       c.title = i.ipucu;
       isTd.appendChild(c);
     }
@@ -133,26 +134,9 @@
     return p;
   }
 
-  let tabloImzasi = '';
-  function tabloyuCiz() {
-    const kap = $('msTablo');
-    $('msHepsi').textContent = model && model.toplam ? `Bütün makineler (${model.toplam})` : 'Bütün makineler';
-    if (!model || !model.satirlar.length) {
-      const okunuyor = !!is || !sonOkuma;
-      tabloImzasi = '';
-      const bos = el('div', 'panel mk-bos', okunuyor ? 'Belgeler okunuyor…' : '');
-      if (!okunuyor) {
-        bos.append(el('strong', '', 'Henüz seri numaralı belge yok.'),
-          el('p', '', 'Uygulamalarda seri numarasıyla başlayan bir proje açtığınızda (ör. "1234567-FİRMA-MODEL") makine burada kendiliğinden görünür.'));
-      }
-      kap.replaceChildren(bos);
-      return;
-    }
-    // Aynı tablo yeniden çizilmez: okuma sürerken tıklanan hücre elin altından gitmez
-    const imza = JSON.stringify([model.satirlar, new Date().toDateString()]);
-    if (imza === tabloImzasi) return;
-    tabloImzasi = imza;
-    const odak = kap.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+  /** Makine × belge tablosu ve işaretlerin açıklaması (ana ekran, makine listesi). gruplar: [{ ad, satirlar }]
+      (ad: grubun başlık satırı; '' ise yazılmaz) */
+  function tabloOgeleri(gruplar) {
     const tablo = el('table', 'ms-tablo');
     const thead = el('thead');
     const bas = el('tr');
@@ -167,9 +151,45 @@
     baslik('ms-b-son', 'Son değişiklik');
     thead.appendChild(bas);
     const tbody = el('tbody');
-    for (const s of model.satirlar) tbody.appendChild(satirOgesi(s));
+    for (const g of gruplar) {
+      if (g.ad) {
+        const tr = el('tr', 'ms-grup');
+        const th = el('th', '', g.ad);
+        th.scope = 'colgroup';
+        th.colSpan = C.TURLER.length + 3;
+        th.appendChild(el('span', '', `${g.satirlar.length} makine`));
+        tr.appendChild(th);
+        tbody.appendChild(tr);
+      }
+      for (const s of g.satirlar) tbody.appendChild(satirOgesi(s));
+    }
     tablo.append(thead, tbody);
-    kap.replaceChildren(tablo, lejant());
+    return [tablo, lejant()];
+  }
+
+  let tabloImzasi = '';
+  function tabloyuCiz() {
+    const kap = $('msTablo');
+    $('msHepsi').textContent = model && model.toplam ? `Bütün makineler (${model.toplam})` : 'Bütün makineler';
+    if (!model || !model.satirlar.length) {
+      const okunuyor = !!is || !sonOkuma;
+      tabloImzasi = '';
+      const bos = el('div', 'panel mk-bos', okunuyor ? 'Belgeler okunuyor…' : '');
+      if (!okunuyor) {
+        bos.append(...(anahtar().var
+          ? [el('strong', '', 'Henüz seri numaralı belge yok.'),
+            el('p', '', 'Uygulamalarda seri numarasıyla başlayan bir proje açtığınızda (ör. "1234567-FİRMA-MODEL") makine burada kendiliğinden görünür.')]
+          : [el('strong', '', 'Makineler veri bağlantısından okunur.'), el('p', '', 'Bağlantı kurulunca burada kendiliğinden görünürler.')]));
+      }
+      kap.replaceChildren(bos);
+      return;
+    }
+    // Aynı tablo yeniden çizilmez: okuma sürerken tıklanan hücre elin altından gitmez
+    const imza = JSON.stringify([model.satirlar, new Date().toDateString()]);
+    if (imza === tabloImzasi) return;
+    tabloImzasi = imza;
+    const odak = kap.contains(document.activeElement) ? document.activeElement.dataset.k : '';
+    kap.replaceChildren(...tabloOgeleri([{ ad: '', satirlar: model.satirlar }]));
     if (odak) {
       const o = [...kap.querySelectorAll('[data-k]')].find((x) => x.dataset.k === odak);
       if (o) o.focus();
@@ -177,7 +197,7 @@
   }
 
   function durumYaz() {
-    $('msDurum').textContent = is ? (model ? 'yenileniyor…' : '') : sonOkuma ? `${new Date(sonOkuma).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} itibarıyla` : '';
+    $('msDurum').textContent = is ? (model ? 'yenileniyor…' : '') : sonOkuma && model && model.satirlar.length ? `${new Date(sonOkuma).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} itibarıyla` : '';
   }
 
   /* ─── Uyarılar ─────────────────────────────────────────── */
@@ -187,21 +207,30 @@
     return { var: !!v.token, bitis: Number(v.bitis) || null };
   };
 
-  function uyarilariCiz() {
-    const kap = $('msUyarilar');
+  const uyariImzalari = new WeakMap(); // kap → çizilen uyarılar: aynı uyarı yeniden çizilmez (düğmesi elin altından gitmez)
+  /** Uyarılar, yalnız iş varken: ana ekranda ve makine sayfasında. yenile(depoda): o sayfanın yeniden okuması */
+  function uyarilariCiz(kap = $('msUyarilar'), yenile = guncelle) {
+    const g = window.DocxGoogle ? window.DocxGoogle.durum() : null;
+    const liste = M.uyarilar({ anahtar: anahtar(), kaynaklar: window.DocxMakine.kaynaklar(),
+      google: !g || !g.kullanilabilir ? '' : g.mesgul ? 'bekle' : g.acik ? '' : 'giris' });
+    const imza = JSON.stringify(liste);
+    if (uyariImzalari.get(kap) === imza) return;
+    uyariImzalari.set(kap, imza);
     kap.replaceChildren();
-    for (const u of M.uyarilar({ anahtar: anahtar(), kaynaklar: window.DocxMakine.kaynaklar() })) {
+    for (const u of liste) {
       const d = el('div', `ms-uyari ${u.sinif}`);
       d.appendChild(el('span', '', u.metin));
+      kap.appendChild(d);
+      if (!u.dugme) continue;
       const b = el('button', 'btn btn-sm', u.dugme);
       b.type = 'button';
       b.addEventListener('click', () => {
         if (u.eylem === 'anahtar') veriAc();
-        else if (u.eylem === 'izin') window.DocxMakine.izinIste(u.uygulama).then(() => { uyarilariCiz(); guncelle(false); });
-        else guncelle(true);
+        else if (u.eylem === 'google') window.DocxGoogle.giris();
+        else if (u.eylem === 'izin') window.DocxMakine.izinIste(u.uygulama).then(() => { uyarilariCiz(kap, yenile); yenile(false); });
+        else yenile(true);
       });
       d.appendChild(b);
-      kap.appendChild(d);
     }
   }
 
@@ -212,7 +241,10 @@
     d.open = true;
     requestAnimationFrame(() => {
       d.scrollIntoView({ block: 'start' });
-      $('anGiris').focus({ preventScroll: true });
+      // Anahtar yoksa ve hesaptan alınabiliyorsa giriş düğmesi, yoksa elle giriş kutusu
+      const google = !anahtar().var && !$('gGiris').hidden && !$('gGiris').disabled;
+      if (!google) $('anElle').open = true;
+      $(google ? 'gGiris' : 'anGiris').focus({ preventScroll: true });
     });
   }
 
@@ -249,7 +281,7 @@
     // Özeti geçersiz makineler birer birer arkada denetlenir (belgeleri okunur, yalnız sayılar saklanır)
     for (const s of model.satirlar) {
       const m = D.durum().makineler.find((x) => x.seri === s.seri);
-      if (!m || m.belgeler.length < 2 || D.denetimOzeti(m) || document.hidden) continue;
+      if (!m || C.denetlenenler(m).length < 2 || D.denetimOzeti(m) || document.hidden) continue;
       const o = await D.ozetDenetle(m).catch(() => null);
       if (o) yenile_(hesapla(onay));
     }
@@ -343,8 +375,9 @@
         d.close();
       }
     });
-    // Pencerenin dışına tıklayınca kapanır
+    // Pencerenin dışına tıklayınca kapanır; sayfa değişince de (farenin geri tuşu) yeni sayfanın üstünde kalmaz
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    window.addEventListener('hashchange', () => { if (d.open) d.close(); });
   }
 
   function paletSec(i, kaydir) {
@@ -357,8 +390,10 @@
     });
   }
 
+  const yeniMakine = (seri) => window.DocxKayit.ac(seri);
   const sayfalar = () => [
-    { ad: 'Makineler', kisa: 'Makine listesi', aciklama: 'Bütün makineler, kartlarla', simge: 'makine', git: () => { location.hash = '#makine'; } },
+    { ad: 'Yeni makine', kisa: 'makine kaydı ekle', aciklama: 'Seri no, müşteri ve model bir kez yazılır', simge: 'makine', git: () => yeniMakine() },
+    { ad: 'Makineler', kisa: 'Makine listesi', aciklama: 'Bütün makineler', simge: 'makine', git: () => { location.hash = '#makine'; } },
     { ad: 'Veri bağlantısı', kisa: 'anahtar', aciklama: 'GitHub anahtarı ve Drive bağlantısı', simge: 'ev', git: veriAc }
   ];
 
@@ -397,6 +432,11 @@
     const gruplar = [];
     if (metin.trim()) {
       const bulunan = M.bul(makineler, metin, { uygulamalar: kabuk.uygulamalar, sayfalar: sayfalar(), son: (b) => b.degisim || { zaman: b.zaman } });
+      // Bilinmeyen bir seri numarası yazıldıysa kaydı buradan açılır
+      const seri = (/^\s*(\d{7})\s*$/.exec(metin) || [])[1];
+      if (seri && taranmis && !makineler.some((m) => m.seri === seri)) {
+        bulunan.unshift({ tur: 'sayfa', ad: `Yeni makine: ${seri}`, aciklama: 'Bu seri numarasıyla belge yok; makine kaydını aç', simge: 'makine', git: () => yeniMakine(seri) });
+      }
       gruplar.push(['', bulunan]);
     } else {
       gruplar.push(['Son açtıklarınız', sonlar().slice(0, SON_GORUNEN).map((x) => ({ tur: 'belge', b: x, seri: x.seri, model: x.model }))]);
@@ -460,6 +500,7 @@
     } catch (e) { return; } // başka köken (dosyadan açılış)
     w.addEventListener('keydown', kisayol);
     w.addEventListener('blur', icerideBagla);
+    if (window.DocxKayit) window.DocxKayit.bagla(w); // "Yeni…" pencereleri makinenin bilgisiyle dolar
   }
   function icerideBagla() {
     setTimeout(() => {
@@ -485,6 +526,8 @@
     if (v && v.surum === M.SURUM && Array.isArray(v.satirlar)) model = { toplam: v.toplam || v.satirlar.length, satirlar: v.satirlar };
     $('msAra').addEventListener('click', ara);
     $('araDugme').addEventListener('click', ara);
+    $('msYeni').addEventListener('click', () => yeniMakine());
+    $('mkYeni').addEventListener('click', () => yeniMakine());
     window.addEventListener('keydown', kisayol);
     window.addEventListener('blur', icerideBagla);
     document.addEventListener('visibilitychange', () => {
@@ -500,8 +543,16 @@
     acildi,
     tusBagla,
     veriAc,
-    /** Anahtar kaydedildi ya da silindi (kabuk/anahtar.js): uyarılar yenilenir, depolar yeni anahtarla okunur */
+    // Makine sayfası (kabuk/makine.js) aynı tabloyu ve uyarıları gösterir
+    tabloOgeleri,
+    uyarilariCiz,
+    /** Anahtar kaydedildi, silindi ya da hesaptan indi (kabuk/anahtar.js): uyarılar yenilenir, depolar yeni anahtarla okunur */
     anahtarDegisti: () => { uyarilariCiz(); guncelle(true); },
+    /** Google girişinin durumu değişti (kabuk/anahtar.js): yalnız uyarılar */
+    hesapDegisti: () => {
+      if (gorunur()) uyarilariCiz();
+      else if (!$('makine').hidden) uyarilariCiz($('mkUyarilar'), window.DocxMakine.tara);
+    },
     // Testler için
     durum: () => ({ model, okunuyor: !!is, sonOkuma }),
     bekle: () => is || Promise.resolve()

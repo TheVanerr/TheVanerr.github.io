@@ -1,7 +1,8 @@
-/* (WarrantyX test sahtesinin kopyası; yanıtlar JSON içerik türüyle döner.)
-   GitHub Git Data API'sinin kullandığımız kısmının sahtesi. Kimlikler gerçek Git algoritmasıyla hesaplanır.
-   GitHub'ın belirleyici davranışları korunur: boş depoda 409, ileri olmayan dal güncellemesinde 422,
-   ağaçta olmayan yolu silmede 422, erişim anahtarı yoksa 401. */
+/* GitHub Git Data API'sinin kullandığımız kısmının sahtesi: bütün uygulamaların eşitleme testleri bunu kullanır
+   (yalnız test; hiçbir uygulamaya yazılmaz). Kimlikler gerçek Git algoritmasıyla hesaplanır.
+   GitHub'ın belirleyici davranışları korunur: boş depoda 409, ileri olmayan dal güncellemesinde 422, ağaçta olmayan yolu
+   silmede 422, erişim anahtarı yoksa 401, olmayan dal ya da klasörde 404; dosya içeriği istenirse (Accept: …raw…) ham
+   bayt, yoksa base64 JSON. publish() bir dala doğrudan commit atar (program deposunda main'e push gibi). */
 
 const crypto = require('node:crypto');
 
@@ -14,6 +15,8 @@ function createFakeGitHub(options) {
   const trees = new Map();
   const commits = new Map();
   let head = null;
+  // Varsayılan dal dışındaki dallar: ad → commit
+  const branches = new Map();
   const clock = opts.clock || { now: 1800000000000 };
   const stats = { get: 0, post: 0, patch: 0, put: 0, blobGets: 0, commits: 0, uncachedViolations: 0 };
   const hooks = { fail: null, beforeRefUpdate: null, staleRef: null };
@@ -41,10 +44,16 @@ function createFakeGitHub(options) {
     return sha;
   }
 
+  /** @returns { status, json | raw (Buffer), headers }; yanıt gövdesi için bkz. wire */
   function handle(method, target, body, headers) {
     const prefix = `/repos/${opts.owner}/${opts.name}`;
+    const header = (name) => (headers && (headers[name] || headers[name.toLowerCase()])) || '';
+    const auth = header('Authorization');
+    if (method === 'GET' && target === '/user') {
+      if (auth !== `Bearer ${opts.token}`) return json(401, { message: 'Bad credentials' });
+      return json(200, { login: opts.owner, name: 'Deneme Kullanıcı' });
+    }
     if (!target.startsWith(prefix)) return json(404, { message: 'Not Found' });
-    const auth = headers && (headers.Authorization || headers.authorization);
     if (auth !== `Bearer ${opts.token}`) return json(401, { message: 'Bad credentials' });
     const [path, query] = target.slice(prefix.length).split('?');
     stats[method.toLowerCase()] += 1;
@@ -54,52 +63,46 @@ function createFakeGitHub(options) {
     }
     let m;
 
-    if (method === 'GET' && path === '') return json(200, { private: opts.isPrivate, default_branch: opts.branch });
-
-    if (method === 'GET' && path === `/git/ref/heads/${opts.branch}`) {
-      if (hooks.staleRef) {
-        const stale = hooks.staleRef;
-        hooks.staleRef = null;
-        return json(200, { object: { sha: stale } });
-      }
-      return head ? json(200, { object: { sha: head } }) : empty();
+    if (method === 'GET' && path === '') {
+      const extra = opts.tokenExpires ? { 'github-authentication-token-expiration': opts.tokenExpires } : {};
+      return json(200, { full_name: `${opts.owner}/${opts.name}`, private: opts.isPrivate, default_branch: opts.branch, html_url: `https://github.com/${opts.owner}/${opts.name}` }, extra);
     }
-    // Dal: baş commit'in kimliği, ağacı ve tarihi tek yanıtta (GitHub'daki gibi; dal yoksa 404)
-    if (method === 'GET' && (m = path.match(/^\/branches\/([^/]+)$/))) {
-      stats.branchGets = (stats.branchGets || 0) + 1;
-      if (decodeURIComponent(m[1]) !== opts.branch) return json(404, { message: 'Branch not found' });
-      let sha = head;
-      if (hooks.staleRef) {
+
+    // Dal ve son commit'i (ağaç, tarih, ileti) tek yanıtta; boş depoda ya da olmayan dalda 404. staleRef: önbellekten gelen eski baş.
+    if (method === 'GET' && (m = path.match(/^\/branches\/(.+)$/))) {
+      const wanted = decodeURIComponent(m[1]);
+      let sha = wanted === opts.branch ? head : branches.get(wanted) || null;
+      if (wanted === opts.branch && hooks.staleRef) {
         sha = hooks.staleRef;
         hooks.staleRef = null;
       }
-      if (!sha) return json(404, { message: 'Branch not found' });
-      const c = commits.get(sha);
-      return json(200, { name: opts.branch, commit: { sha, commit: { tree: { sha: c.treeSha }, committer: { date: c.date } } } });
+      const c = sha && commits.get(sha);
+      if (!c) return json(404, { message: 'Branch not found' });
+      return json(200, { name: wanted, commit: { sha, commit: { message: c.message, tree: { sha: c.treeSha }, committer: { date: c.date } } } });
     }
     if (method === 'GET' && (m = path.match(/^\/git\/commits\/(\w+)$/))) {
       const c = commits.get(m[1]);
-      return c ? json(200, { sha: m[1], tree: { sha: c.treeSha }, committer: { date: c.date } }) : json(404, { message: 'Not Found' });
+      return c ? json(200, { sha: m[1], message: c.message, tree: { sha: c.treeSha }, committer: { date: c.date } }) : json(404, { message: 'Not Found' });
     }
-    // Ağaç + yol ("<ağaç>:<klasör>"): klasörün ağacı doğrudan (GitHub'daki gibi; klasör yoksa 404)
-    if (method === 'GET' && (m = path.match(/^\/git\/trees\/(\w+):(.+)$/))) {
-      const t = trees.get(m[1]);
-      const pre = `${decodeURIComponent(m[2])}/`;
-      const sub = new Map(t ? [...t].filter(([p]) => p.startsWith(pre)).map(([p, sha]) => [p.slice(pre.length), sha]) : []);
-      if (!sub.size) return json(404, { message: 'Not Found' });
-      const subSha = addTree(sub);
-      return json(200, { sha: subSha, truncated: false, tree: [...sub.entries()].map(([p, sha]) => ({ path: p, mode: '100644', type: 'blob', sha })) });
-    }
-    if (method === 'GET' && (m = path.match(/^\/git\/trees\/(\w+)$/))) {
-      const t = trees.get(m[1]);
+    if (method === 'GET' && (m = path.match(/^\/git\/trees\/(\w+)(?::(.+))?$/))) {
+      let id = m[1];
+      let t = trees.get(id);
+      // Ağaç ve yol (<ağaç>:<klasör>): klasörün kendi ağacı; klasör yoksa 404
+      if (t && m[2]) {
+        const dir = `${decodeURIComponent(m[2])}/`;
+        const sub = new Map([...t].filter(([p]) => p.startsWith(dir)).map(([p, sha]) => [p.slice(dir.length), sha]));
+        t = sub.size ? sub : null;
+        if (t) id = addTree(t);
+      }
       if (!t) return json(404, { message: 'Not Found' });
+      const file = (p, sha) => ({ path: p, mode: '100644', type: 'blob', sha, size: blobs.get(sha).length });
       if (query !== 'recursive=1') {
         // Tek düzey: dosyalar blob, klasörler kendi ağacı (alt ağaç da recursive okunabilir)
         const files = [];
         const dirs = new Map();
         for (const [p, sha] of t) {
           const cut = p.indexOf('/');
-          if (cut < 0) files.push({ path: p, mode: '100644', type: 'blob', sha });
+          if (cut < 0) files.push(file(p, sha));
           else {
             const dir = p.slice(0, cut);
             if (!dirs.has(dir)) dirs.set(dir, new Map());
@@ -107,14 +110,15 @@ function createFakeGitHub(options) {
           }
         }
         const sub = [...dirs].map(([p, map]) => ({ path: p, mode: '040000', type: 'tree', sha: addTree(map) }));
-        return json(200, { sha: m[1], truncated: false, tree: files.concat(sub) });
+        return json(200, { sha: id, truncated: false, tree: files.concat(sub) });
       }
-      return json(200, { sha: m[1], truncated: false, tree: [...t.entries()].map(([p, sha]) => ({ path: p, mode: '100644', type: 'blob', sha })) });
+      return json(200, { sha: id, truncated: false, tree: [...t].map(([p, sha]) => file(p, sha)) });
     }
     if (method === 'GET' && (m = path.match(/^\/git\/blobs\/(\w+)$/))) {
       stats.blobGets += 1;
       const b = blobs.get(m[1]);
       if (!b) return json(404, { message: 'Not Found' });
+      if (/\.raw\b/.test(header('Accept'))) return { status: 200, raw: b, headers: { 'content-type': 'application/octet-stream' } };
       // GitHub base64 çıktısını 60 karakterde satırlara böler
       return json(200, { sha: m[1], encoding: 'base64', content: b.toString('base64').replace(/(.{60})/g, '$1\n') });
     }
@@ -175,17 +179,41 @@ function createFakeGitHub(options) {
     return json(200, { object: { sha: head } });
   }
 
+  /** Dosyaları bir dala tek commit olarak yazar (git push gibi): yol → Buffer */
+  function publish(branch, files, message) {
+    const map = new Map([...files].map(([p, buf]) => [p, addBlob(Buffer.from(buf))]));
+    const isDefault = branch === opts.branch;
+    const parent = isDefault ? head : branches.get(branch);
+    const sha = addCommit(addTree(map), parent ? [parent] : [], message || 'Push');
+    if (isDefault) head = sha;
+    else branches.set(branch, sha);
+    return sha;
+  }
+
+  /** handle'ın yanıtı ağdaki hâliyle: { status, headers, body (Buffer) } */
+  function wire(res) {
+    return {
+      status: res.status,
+      headers: Object.assign({ 'content-type': 'application/json; charset=utf-8' }, res.headers),
+      body: res.raw || Buffer.from(JSON.stringify(res.json))
+    };
+  }
+
   async function fetchFn(url, init) {
     const target = url.replace('https://api.github.com', '');
-    if (init.method === 'GET' && init.cache !== 'no-store') stats.uncachedViolations += 1;
+    // Dosya içeriği kimliğine göre istenir, eskimez; öbür okumalar önbellekten gelirse eşitleme yanılır
+    if (init.method === 'GET' && init.cache !== 'no-store' && !/\/git\/blobs\//.test(target)) stats.uncachedViolations += 1;
     if (hooks.network) throw new TypeError('Failed to fetch');
-    const res = await handle(init.method, target, init.body ? JSON.parse(init.body) : null, init.headers);
-    return new Response(JSON.stringify(res.json), { status: res.status, headers: Object.assign({ 'content-type': 'application/json' }, res.headers) });
+    const res = wire(await handle(init.method, target, init.body ? JSON.parse(init.body) : null, init.headers));
+    return new Response(res.body, { status: res.status, headers: res.headers });
   }
 
   return {
     fetchFn,
     handle,
+    wire,
+    publish,
+    branchSha: (name) => branches.get(name) || null,
     stats,
     hooks,
     clock,

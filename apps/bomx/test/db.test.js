@@ -8,7 +8,7 @@ const BomxDb = require('../ortak/bomx-db.js');
 const BomxGitHub = require('../ortak/bomx-github.js');
 const M = require('../codes/model.js');
 const BomxStore = require('../codes/store.js');
-const { createFakeGitHub, blobSha } = require('./fake-github.js');
+const { createFakeGitHub, blobSha } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const text = (s) => new TextEncoder().encode(s);
 const str = (b) => new TextDecoder().decode(b);

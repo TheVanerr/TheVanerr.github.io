@@ -80,7 +80,7 @@ test('fotoğraf kimliğe göre parçaya yazılır, boş veri siler ve silinme za
 
 test('iki cihazın aynı parçaya eklediği fotoğraflar GitHub üzerinden birleşir; silme de taşınır', async () => {
   const BomxGitHub = require('../ortak/bomx-github.js');
-  const { createFakeGitHub } = require('./fake-github.js');
+  const { createFakeGitHub } = require('../../../ortak-kod/depo/sahte-github.js');
   const hub = createFakeGitHub();
   const device = () => {
     const db = BomxDb.createDb({

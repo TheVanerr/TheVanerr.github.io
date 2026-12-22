@@ -722,6 +722,7 @@
       .sort((a, b) => Number(b.turler.includes('kilavuz')) - Number(a.turler.includes('kilavuz')) || String(b.seri).localeCompare(String(a.seri)));
   }
 
+  const MAKINEYE_OZGU = ['seri', 'test-tarihi', 'lvd-no', 'ra-no', 'musteri', 'firma-kodu', 'teslim'];
   /** Künye farkı: iki makinede değeri olup farklı olanlar ve yalnız birinde olanlar [{ konu, ad, a, b }] */
   function kunyeFarki(kunyeA, kunyeB) {
     const satirlar = (k) => new Map(k.flatMap((g) => g.satirlar).map((s) => [s.konu, s]));
@@ -729,7 +730,7 @@
     const B = satirlar(kunyeB);
     const out = [];
     for (const [konu, a] of A) {
-      if (konu === 'seri' || konu === 'test-tarihi' || konu === 'lvd-no' || konu === 'ra-no' || konu === 'musteri') continue; // makineye özgü
+      if (MAKINEYE_OZGU.includes(konu)) continue;
       const b = B.get(konu);
       const da = bosluk(a.deger);
       const db = b ? bosluk(b.deger) : '';

@@ -39,7 +39,7 @@
       const guide = adlar.map(a => guides.find(g => g.id === 'proje:' + a)).find(Boolean);
       if (!guide) throw new Error(`DocumentX klasöründe "${adlar[0]}" kılavuzu bulunamadı (projects/${adlar[0]}/)`);
 
-      await onModelChange(guide.id);
+      await onModelChange(guide.id, { forExport: true });
       if (currentGuideId !== guide.id || !document.querySelector('#pagesContainer > .a4-page')) {
         throw new Error(`"${adlar[0]}" kılavuzu çizilemedi (içerik bulunamadı)`);
       }

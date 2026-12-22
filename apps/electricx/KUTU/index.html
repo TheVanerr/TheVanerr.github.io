@@ -2,6 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
+  <script>/* DOCX ya da ELECTRICX çerçevesinde: logo dış çubukta (CSS: html.docx-gomulu) */ if (window.top !== window.self) document.documentElement.classList.add('docx-gomulu');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Malzeme Listesi</title>
 <script>
@@ -12,7 +13,7 @@
   function kapat() { clearTimeout(sure); h.removeAttribute('data-belge-bekle'); }
   function ac(metin) { h.setAttribute('data-belge-bekle', metin || 'Belge açılıyor…'); clearTimeout(sure); sure = setTimeout(kapat, 90000); }
   var s = document.createElement('style');
-  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#14161b;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif}";
+  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#0e1014;color:#c6ccd7;font:15px 'Segoe UI',system-ui,sans-serif}";
   document.head.appendChild(s);
   window.BelgeBekle = { ac: function (m) { sahip = true; ac(m); }, kapat: function () { sahip = true; kapat(); } };
   var belge = /[?&](?:proje|makine|p|ac|lvd)=[^&]/.test(location.search) || /^#(?:ac=|\/?(?:(?:kutu|etiket|sema)\/)?(?:p|belge|ce)(?:\/|%2F).)/i.test(location.hash);

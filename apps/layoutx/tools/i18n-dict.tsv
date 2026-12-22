@@ -564,10 +564,12 @@ Erişim anahtarının bu depoya yazma izni yok (Contents: Read and write gerekli
 GitHub erişim anahtarı geçersiz ya da süresi dolmuş. Veritabanı sekmesinden yenileyin.	The GitHub token is invalid or expired. Renew it in the Database tab.	Der GitHub-Token ist ungültig oder abgelaufen. Im Reiter Datenbank erneuern.
 GitHub hız sınırına ulaşıldı. Değişiklikler bekliyor, kendiliğinden gönderilecek.	GitHub rate limit reached. Changes are waiting and will be sent automatically.	GitHub-Ratenlimit erreicht. Änderungen warten und werden automatisch gesendet.
 GitHub şu an yanıt vermiyor. Değişiklikler bekliyor.	GitHub is not responding right now. Changes are waiting.	GitHub antwortet gerade nicht. Änderungen warten.
+GitHub zamanında yanıt vermedi. Değişiklikler bekliyor, yeniden denenecek.	GitHub did not respond in time. Changes are waiting and will be retried.	GitHub hat nicht rechtzeitig geantwortet. Änderungen warten, es wird erneut versucht.
 Kopyalanacak proje bulunamadı	Project to copy not found	Zu kopierendes Projekt nicht gefunden
 PDF dosyası seçin	Choose a PDF file	PDF-Datei wählen
 STEP okuma ve görünüm üretme masaüstü uygulamasında yapılır (Python, OpenCASCADE). Görünümler masaüstünde üretilince veritabanından buraya gelir.	STEP reading and view generation run in the desktop app (Python, OpenCASCADE). Once generated on the desktop, the views arrive here from the database.	STEP-Import und Ansichtserzeugung erfolgen in der Desktop-App (Python, OpenCASCADE). Nach der Erzeugung am Desktop kommen die Ansichten über die Datenbank hierher.
 Seri no, müşteri ve model gerekli	Serial no., customer and model are required	Seriennr., Kunde und Modell sind erforderlich
+Proje açılıyor…	Opening project…	Projekt wird geöffnet…
 proje yok	no project	kein Projekt
 veri eksik	data missing	Daten fehlen
 İnternet bağlantısı yok ya da GitHub'a ulaşılamıyor. Değişiklikler bu tarayıcıda bekliyor.	No internet connection or GitHub is unreachable. Changes are waiting in this browser.	Keine Internetverbindung oder GitHub nicht erreichbar. Änderungen warten in diesem Browser.

@@ -77,15 +77,8 @@ function load({ shared, meta, respond } = {}) {
   return { W, ls, calls, idb };
 }
 
-/** fetch yanıtı: { status, body, headers } → Response benzeri */
-function reply({ status = 200, body = {}, headers = {} }) {
-  return {
-    ok: status >= 200 && status < 300, status,
-    headers: { get: (k) => (k.toLowerCase() in headers ? headers[k.toLowerCase()] : null) },
-    json: async () => body,
-    text: async () => JSON.stringify(body)
-  };
-}
+/** fetch yanıtı */
+const reply = ({ status = 200, body = {}, headers = {} }) => new Response(JSON.stringify(body), { status, headers });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('ortak anahtar: docx_github.token okunur, yoksa ya da bozuksa boş', () => {
@@ -176,6 +169,23 @@ test('yeni proje (web): klasör adında müşterinin firma kodu, veri dosyası k
   assert.equal(mk.proje, '1234567-ORNEKF-MAKINE 1');
   assert.equal(mk.dosya_adi, '1234567-ORNEKF-MAKINE-1-Layout');
   await assert.rejects(W._ic.create({ makine: { seri_no: '1234568', musteri: '&&', model: 'M' } }), /firma kodu/);
+});
+
+test('listede son değişiklik: depodan inen dosyanın indirme anı yazılmaz; depodaki kayıt, gönderim ya da bekleyen değişiklik', async () => {
+  const gun = (g) => Date.UTC(2026, 0, g);
+  const yol = (ad) => `projects/${ad}/veri-layout-veri.json`;
+  const adlar = ['1234561-ORNEKF-MAKINE 1', '1234562-ORNEKF-MAKINE 1', '1234563-ORNEKF-MAKINE 1', '1234564-ORNEKF-MAKINE 1'];
+  const { W, ls, idb } = load({ meta: { repo: 'TheVanerr/docx-veri', klasor: 'layoutx', sent: { [adlar[2]]: gun(12) },
+    base: Object.fromEntries(adlar.map((ad) => [yol(ad), `sha-${ad}`])) } });
+  const bytes = new TextEncoder().encode('{"makine":{}}').buffer;
+  // Hepsi az önce indirilmiş; ikincisi sonra bu tarayıcıda değiştirilmiş (depodaki kimlikten farklı, gönderilmedi)
+  adlar.forEach((ad, i) => idb.stores.files.set(yol(ad), { path: yol(ad), bytes, size: 13, sha: i === 1 ? 'yeni' : `sha-${ad}`, mtime: i === 1 ? gun(15) : gun(20) }));
+  ls.set('docx_zamanlar', JSON.stringify({ [`layoutx|layout|${adlar[0]}`]: ['imza', gun(10), ''], [`layoutx|layout|${adlar[2]}`]: ['imza', gun(5), ''] }));
+  const list = await W.handle('GET', 'http://127.0.0.1/api/projects');
+  assert.deepEqual(JSON.parse(JSON.stringify(list.map((p) => [p.name, p.updated * 1000]))),
+    [[adlar[1], gun(15)], [adlar[2], gun(12)], [adlar[0], gun(10)], [adlar[3], 0]]);
+  ls.set('docx_zamanlar', '{bozuk');
+  assert.equal((await W.handle('GET', 'http://127.0.0.1/api/projects')).find((p) => p.name === adlar[0]).updated, 0);
 });
 
 test('firma kodu (belge/kaynak.js): büyük harf, Türkçe harfsiz, yalnız harf-rakam, en çok 6; PDF adında da kod', () => {

@@ -140,6 +140,26 @@ test('kılavuzun onayı: klasördeki PDF\'e girmeyen dosyalar sayılmaz', () => 
   assert.deepStrictEqual([e.durum, e.eklenen], ['degisti', [`${K}assets/yeni.png`]], 'kılavuzun kendi dosyası yine sayılır');
 });
 
+test('eski onayda anteti (proje.json) yazmayan P&ID: karar depodaki son kaydın zamanına kalır', () => {
+  const PID = 'P&ID/projects/1234567-ORNEKF-MAKINE 1';
+  const cizim = { yol: `${PID}/pid/cizim.json`, sha: SHA('1') };
+  const antet = { yol: `${PID}/proje.json`, sha: SHA('2') };
+  const b = { uygulama: 'ppx' };
+  const giris = { zaman: '2026-12-01T08:00:00.000Z', tur: 'pid', kaynak: [cizim] };
+  const onay = Date.parse(giris.zaman);
+  const d = O.onayDurumu(giris, [cizim, antet]);
+  assert.ok(O.yanEksik(b, d));
+  assert.deepStrictEqual(O.yanKarari(giris, d, onay - 1), { durum: 'onayli', degisen: [], eklenen: [], silinen: [] });
+  assert.deepStrictEqual(O.yanKarari(giris, d, onay + 1), { durum: 'degisti', degisen: [antet.yol], eklenen: [], silinen: [] });
+  assert.strictEqual(O.yanKarari(giris, d, 0).durum, 'bilinmiyor', 'zaman okunamadı');
+  // Başka fark varsa ya da kayıt anteti taşıyorsa zaman sorulmaz
+  assert.ok(!O.yanEksik(b, O.onayDurumu(giris, [{ ...cizim, sha: SHA('9') }, antet])), 'çizim değişti');
+  assert.ok(!O.yanEksik(b, O.onayDurumu({ ...giris, kaynak: [cizim, antet] }, [cizim, antet])), 'yeni kayıt, aynı');
+  const yeni = O.onayDurumu({ ...giris, kaynak: [cizim, antet] }, [cizim, { ...antet, sha: SHA('3') }]);
+  assert.deepStrictEqual([yeni.durum, yeni.degisen, O.yanEksik(b, yeni)], ['degisti', [antet.yol], false]);
+  assert.ok(!O.yanEksik({ uygulama: 'rax' }, O.onayDurumu({ ...giris, tur: 'risk', kaynak: [] }, [{ yol: 'projects/x/yeni.md', sha: SHA('4') }])), 'yeni bölüm değişikliktir');
+});
+
 test('satır sonu farkı değişiklik değildir: CRLF kopya, LF depo, eski kayıt', () => {
   const blob = (b) => crypto.createHash('sha1').update(Buffer.concat([Buffer.from(O.gitBlobBasligi(b.length)), Buffer.from(b)])).digest('hex');
   const lf = Buffer.from('# Başlık\nsatır\tiki\n');
@@ -150,6 +170,8 @@ test('satır sonu farkı değişiklik değildir: CRLF kopya, LF depo, eski kayı
   assert.strictEqual(O.lfHali(Buffer.from('a\rb\r\n')), null, 'tek başına CR: git de dönüştürmez');
   assert.strictEqual(O.lfHali(Buffer.concat([Buffer.alloc(40, 1), Buffer.from('a\r\n')])), null, 'basılamayan karakter çok');
   assert.strictEqual(O.lfHali(Buffer.alloc(0)), null);
+  assert.deepStrictEqual(Buffer.from(O.crlfHali(lf)), crlf, 'tersi: Windows\'taki kopya');
+  for (const x of [crlf, Buffer.from('tek satır'), Buffer.from([0, 10]), Buffer.alloc(0)]) assert.strictEqual(O.crlfHali(x), null, 'dönüşecek satır sonu yok ya da ikili');
   const simdi = [{ yol: 'a.md', sha: blob(lf), ham: blob(crlf) }];
   const giris = (sha) => ({ zaman: '2026-12-01T08:00:00.000Z', kaynak: [{ yol: 'a.md', sha }] });
   assert.strictEqual(O.onayDurumu(giris(blob(lf)), simdi).durum, 'onayli', 'yeni kayıt (depodaki kimlik)');

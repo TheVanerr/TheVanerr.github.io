@@ -64,7 +64,7 @@ Katalogları programın klasöründe düzenleyin; depoda elle yapılan değişik
 |---|---|
 | `index.html` | Ana ekran: programlar, veri bağlantısının durumu (anahtar DOCX'te), aktarma, program verilerini güncelleme, yedek |
 | `P-IDX/`, `PNOMATIKX/` | İki program |
-| `ortak/` | Veritabanı (`ppx-db.js`), GitHub bağlantısı (`ppx-github.js`), klasör görünümü (`ppx-fs.js`), açılış (`ppx-boot.js`), IEC 81346 tanıtım kuralları (`iec81346.js`; `tools/iec-tablo.mjs` üretir, bkz. `P-IDX/README.md`) |
+| `ortak/` | Veritabanı (`ppx-db.js`) ve GitHub bağlantısı (`ppx-github.js`), ikisi de deponun kökündeki `ortak-kod/depo/`'dan üretilir; klasör görünümü (`ppx-fs.js`), açılış (`ppx-boot.js`), IEC 81346 tanıtım kuralları (`iec81346.js`; `tools/iec-tablo.mjs` üretir, bkz. `P-IDX/README.md`) |
 | `pwa/` | Web uygulamasının giriş ekranı (kabuk): sitede yalnız bu durur |
 | `.github/workflows/pages.yml` | `pwa/` klasörünü GitHub Pages'e yayınlar |
 | `test/` | Ortak katman ve web uygulaması testleri |
@@ -89,7 +89,7 @@ Veriler küçük olduğu için bu sınırlara yaklaşılmaz: istek hızı en ço
 
 - **Girdi dosyaları:** Elektrik, Layout, PLC ve Katalog klasörlerindeki dosyalar aktarılır, ancak veritabanı modunda yeni dosya ekleme düğmesi henüz yok. STEP dosyaları ve 5 MB üstü dosyalar aktarılmaz, bilgisayarda kalır.
 - **Çıktılar:** PDF, SVG ve Excel proje klasörüne değil, İndirilenler'e ya da seçilen yere kaydedilir.
-- **Erişim anahtarı:** DOCX'in ortak anahtarıdır, yalnız bu tarayıcıda saklanır, ancak bilgisayarda açtığınız başka bir yerel HTML dosyası da onu okuyabilir. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır; bilinmeyen HTML dosyalarını bu tarayıcıda açmayın. Süresi dolunca DOCX ana ekranındaki **Veri bağlantısı**ndan yenilenir.
+- **Erişim anahtarı:** DOCX'in ortak anahtarıdır, bu tarayıcıda (DOCX'te Google ile giriş yapıldıysa hesapta da) saklanır, ancak bilgisayarda açtığınız başka bir yerel HTML dosyası da onu okuyabilir. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır; bilinmeyen HTML dosyalarını bu tarayıcıda açmayın. Süresi dolunca DOCX ana ekranındaki **Veri bağlantısı**ndan yenilenir.
 - **Web uygulamasında anahtar:** Aynı GitHub hesabının bütün Pages siteleri (`kullanici.github.io/...`) tarayıcıda tek site sayılır ve saklanan ortak anahtarı okuyabilir (P&PX de onu bu yüzden DOCX'ten okur). Bu hesapta başkasının kodunu ya da dış betik çalıştıran başka bir Pages sitesi açmayın.
 - **Özel depo zorunlu:** Herkese açık depoya bağlanılmaz, çünkü müşteri verisi içerir.
 

@@ -5,7 +5,8 @@
    git'in yoksaydığı dosyalar, .git, kök dışı, başka Host ve başka site reddedilir; dosya değişince olay gelir
    (aynı içerikle kaydedince ve yoksayılan dosyada gelmez); sitenin ayrı adresleri (araclar/siteler.mjs: /KaliteX/ …)
    yayındaki gibi karşılanır, yayına girmeyen dosya sunulmaz; korumanın yardımcıları; sahte Drive köprüsü (/__test/drive:
-   Onayla → Drive'ın yüklemesi Google'a gitmez, PDF atılır, aynı yol aynı sahte dosya kimliğini alır). */
+   Onayla → Drive'ın yüklemesi Google'a gitmez, PDF atılır, aynı yol aynı sahte dosya kimliğini alır); KaliteX'in girişsiz
+   okunamayan formları bilgisayardaki arşivden (/__test/arsiv/). */
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,12 +17,14 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { baslat, korumaEkle, sahteKopru } from './test-sunucu.mjs';
+
+const GECICI = fs.mkdtempSync(path.join(os.tmpdir(), 'docx-test-modu-'));
+process.env.KX_TEST_ARSIV = path.join(GECICI, 'arsiv'); // sunucu yüklenmeden önce: gerçek arşiv okunmaz
+const { baslat, korumaEkle, sahteKopru } = await import('./test-sunucu.mjs');
 
 const require = createRequire(import.meta.url);
 const koruma = require('./test-koruma.js');
 
-const GECICI = fs.mkdtempSync(path.join(os.tmpdir(), 'docx-test-modu-'));
 const UZAK = path.join(GECICI, 'uzak.git');
 const YAZAN = path.join(GECICI, 'yazan');
 const VERI = path.join(GECICI, 'veri');
@@ -403,6 +406,23 @@ test('koruma: Drive köprüsü (Apps Script) sahte köprüye; Drive şifresi sak
   assert.equal(koruma.driveTemizle('{bozuk'), '{bozuk');
   const onay = createRequire(import.meta.url)('../kabuk/onay-cekirdek.js');
   assert.equal(onay.ayarCoz(JSON.stringify(koruma.SAHTE_DRIVE)).tamam, true, 'sahte bağlantı onayın ayar kuralına uyar');
+});
+
+test('KaliteX formları: Supabase girişsiz okumayı reddedince arşivden, aynı sorguyla', async () => {
+  const SB = 'https://abcdefghij.supabase.co';
+  assert.equal(koruma.arsivYolu(new URL(`${SB}/rest/v1/kf_forms?select=id&order=id.asc`)), '/__test/arsiv/kf_forms?select=id&order=id.asc');
+  for (const x of [`${SB}/rest/v1/rpc/ekip_liste`, `${SB}/auth/v1/user`, 'https://ornek.com/rest/v1/kf_forms', 'https://abc.supabase.co.ornek.com/rest/v1/kf_forms']) {
+    assert.equal(koruma.arsivYolu(new URL(x)), null, x);
+  }
+  for (const [id, zaman] of [['0000001-ORNEK-A', '2026-12-01T10:00:00Z'], ['0000002-ORNEK-B', '2026-12-02T10:00:00Z']]) {
+    yaz(process.env.KX_TEST_ARSIV, `${id}.json`, JSON.stringify({ id, name: id, updated_at: zaman, data: { _v: 2, rows: [] } }));
+  }
+  const al = (yol, baslik) => fetch(`${B}/__test/arsiv/${yol}`, { headers: baslik || {} });
+  assert.deepEqual(await (await al('kf_forms?select=id&order=updated_at.desc,id.asc')).json(), [{ id: '0000002-ORNEK-B' }, { id: '0000001-ORNEK-A' }]);
+  assert.deepEqual(await (await al('kf_forms?select=id&order=id.asc', { Range: '1-1' })).json(), [{ id: '0000002-ORNEK-B' }]);
+  assert.deepEqual(await (await al('projeler?select=*')).json(), []);
+  assert.equal((await al('bilinmeyen')).status, 404);
+  assert.equal((await al('kf_forms', { 'Sec-Fetch-Site': 'cross-site' })).status, 403, 'başka site okuyamaz');
 });
 
 test('sahte Drive köprüsü: Kod.gs gibi denetler, PDF\'i atar, aynı yol aynı kimlik', async () => {

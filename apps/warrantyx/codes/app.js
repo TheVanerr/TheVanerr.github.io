@@ -618,8 +618,9 @@
       <div class="field"><label for="nwMusteri">Alıcı Firma <small>belgede yazmaz; PDF adında firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)</small></label><input id="nwMusteri" class="field-input" name="musteri" placeholder="Firma adı" value="${esc(d.musteri || base.musteri)}"></div>
       <div class="field-row">
         <div class="field"><label for="nwTarih">Düzenleme Tarihi</label><input id="nwTarih" class="field-input" type="date" name="tarih" value="${esc(K.bugun())}"></div>
-        <div class="field"><span class="field-label">Belge dili</span><div class="lang-seg" id="nwLang">${langSeg(dil, 'data-lang', WxMetin.CE_DIL_SIRASI)}</div></div>
+        <div class="field"><label for="nwYil">İmal Yılı</label><input id="nwYil" class="field-input" name="imalYili" inputmode="numeric" maxlength="4" value="${new Date().getFullYear()}" autocomplete="off"></div>
       </div>
+      <div class="field"><span class="field-label">Belge dili</span><div class="lang-seg" id="nwLang">${langSeg(dil, 'data-lang', WxMetin.CE_DIL_SIRASI)}</div></div>
       ${imzaNotu}
       <div class="modal-error" id="nwError"></div>
       <div class="modal-actions">
@@ -640,9 +641,10 @@
         let err = K.seriHatasi(seri);
         if (!err && belgeVar(K.ceYolu(seri))) err = `"${seri}" seri numaralı CE belgesi zaten var.`;
         if (!err && !v('model')) err = 'Makine modeli gerekli.';
+        if (!err && !/^\d{4}$/.test(v('imalYili'))) err = 'İmal yılı 4 rakamdır.';
         if (err) {
           form.querySelector('#nwError').textContent = err;
-          form.elements[err.startsWith('Makine') ? 'model' : 'seriNo'].focus();
+          form.elements[err.startsWith('Makine') ? 'model' : err.startsWith('İmal') ? 'imalYili' : 'seriNo'].focus();
           return false;
         }
         const now = nowIso();
@@ -651,7 +653,7 @@
           model: v('model'),
           musteri: v('musteri'),
           tarih: v('tarih'),
-          imalYili: String(new Date().getFullYear()),
+          imalYili: v('imalYili'),
           dil,
           imza: K.yeniCeImzasi(state.ceBelgeler, imzaAdlari()),
           olusturma: now,

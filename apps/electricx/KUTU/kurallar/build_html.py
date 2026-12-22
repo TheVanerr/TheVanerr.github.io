@@ -160,9 +160,9 @@ def parse(md):
 
 
 CSS = r"""
-:root{color-scheme:dark;--bg:#14161b;--panel:#1b1e25;--ink:#e8eaef;--mute:#aab0bc;--line:#2f343e;--accent:#ff5a5a;--accent-solid:#d40000;--accent-soft:rgba(255,0,0,.14);
---blue:#8ab4ff;--blue-soft:rgba(91,157,255,.16);--ask:#b79cff;--ask-soft:rgba(183,156,255,.14);--warn:#f5a524;--warn-soft:rgba(245,165,36,.14);--ok:#3fb56f;--ok-soft:rgba(63,181,111,.16);
---chip:#2b3039;--chip-ink:#d5dae0;--shadow:none}
+:root{color-scheme:dark;--bg:#0e1014;--panel:#15181e;--ink:#eceff4;--mute:#9ba4b4;--line:#232934;--accent:#ff8a90;--accent-solid:#cc1f28;--accent-soft:rgba(240,50,58,.13);
+--blue:#9cc2ff;--blue-soft:rgba(91,157,255,.16);--ask:#b79cff;--ask-soft:rgba(183,156,255,.14);--warn:#f0b24a;--warn-soft:rgba(245,165,36,.14);--ok:#4cc38a;--ok-soft:rgba(63,181,111,.16);
+--chip:#252a34;--chip-ink:#d5dae0;--shadow:none}
 :root[data-theme="light"]{color-scheme:light;--bg:#f6f5f2;--panel:#fff;--ink:#1d2228;--mute:#68707a;--line:#e3e1dc;--accent:#d40000;--accent-solid:#d40000;--accent-soft:#fdecec;
 --blue:#1d4ed8;--blue-soft:#e8efff;--ask:#7c3aed;--ask-soft:#f3edff;--warn:#b45309;--warn-soft:#fff6e0;--ok:#047857;--ok-soft:#e6f6ef;
 --chip:#eef0f3;--chip-ink:#2b3440;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.05)}
@@ -224,8 +224,8 @@ td.codecell{width:150px}.cc{display:flex;align-items:center;gap:10px}
 #pop img{width:112px;height:112px;object-fit:contain;display:block}
 .hide{display:none!important}
 footer{color:var(--mute);font-size:12px;text-align:center;padding:10px 0 30px}
-@media (max-width:860px){.wrap{grid-template-columns:1fr;padding:16px}nav{display:none}.stats{grid-template-columns:repeat(2,1fr)}
-.hbar{flex-wrap:wrap;padding:10px 16px}.search{margin-left:0;width:100%}.search input{flex:1;max-width:none}section{padding:16px}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr);padding:16px}nav{display:none}.stats{grid-template-columns:repeat(2,1fr)}
+.hbar{flex-wrap:wrap;padding:10px 16px}.search{margin-left:0;width:100%}.search input{flex:1;min-width:0;max-width:none}section{padding:16px}
 li.rule{grid-template-columns:54px 1fr}}
 """
 

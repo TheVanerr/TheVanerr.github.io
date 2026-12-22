@@ -13,7 +13,7 @@
   function kapat() { clearTimeout(sure); h.removeAttribute('data-belge-bekle'); }
   function ac(metin) { h.setAttribute('data-belge-bekle', metin || 'Belge açılıyor…'); clearTimeout(sure); sure = setTimeout(kapat, 90000); }
   var s = document.createElement('style');
-  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#14161b;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif}";
+  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#0e1014;color:#c6ccd7;font:15px 'Segoe UI',system-ui,sans-serif}";
   document.head.appendChild(s);
   window.BelgeBekle = { ac: function (m) { sahip = true; ac(m); }, kapat: function () { sahip = true; kapat(); } };
   var belge = /[?&](?:proje|makine|p|ac|lvd)=[^&]/.test(location.search) || /^#(?:ac=|\/?(?:(?:kutu|etiket|sema)\/)?(?:p|belge|ce)(?:\/|%2F).)/i.test(location.hash);
@@ -25,33 +25,73 @@
 </script>
   <link rel="icon" href="data:,">
   <style>
-    :root { color-scheme: dark; --bg: #14161b; --card: #1b1e25; --line: #2f343e; --text: #e8eaef; --muted: #aab0bc; --red: #d40000; }
+    :root {
+  /* ORTAK-RENK ▼ üretilir: ortak-kod/tema (node araclar/ortak-yaz.mjs) */
+      --bg-2: #0a0c10;
+      --panel: #15181e;
+      --panel-2: #1b1f27;
+      --panel-3: #252a34;
+      --panel-4: #313845;
+      --line-2: #343c4a;
+      --line-3: #4c5668;
+      --text-2: #c6ccd7;
+      --faint: #838c9d;
+      --dolfin: #f0323a;
+      --dolfin-deep: #cc1f28;
+      --dolfin-text: #ff8a90;
+      --dolfin-soft: rgba(240, 50, 58, 0.13);
+      --dolfin-line: #64292f;
+      --canvas: #262a33;
+      --select: #3b82f6;
+      --warn: #f0b24a;
+      --warn-text: #f7cf83;
+      --warn-soft: rgba(240, 178, 74, 0.13);
+      --warn-line: #5f4a1e;
+      --info: #6ea8ff;
+      --info-soft: rgba(110, 168, 255, 0.14);
+      --info-line: #2a4672;
+      --ok: #4cc38a;
+      --ok-text: #8adfb3;
+      --ok-soft: rgba(76, 195, 138, 0.14);
+      --ok-line: #28573f;
+      --link: #9cc2ff;
+      --radius: 8px;
+      --golge: 0 10px 30px rgba(0, 0, 0, 0.42);
+      --bg: #0e1014;
+      --card: #15181e;
+      --line: #232934;
+      --text: #eceff4;
+      --muted: #9ba4b4;
+      --red: #cc1f28;
+  /* ORTAK-RENK ▲ */
+ color-scheme: dark;
+    }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 'Segoe UI', system-ui, sans-serif; }
     main { max-width: 860px; margin: 0 auto; padding: 32px 16px 80px; }
     h1 { font-size: 22px; font-weight: 600; margin: 0 0 22px; }
     h2 { font-size: 15px; font-weight: 600; margin: 32px 0 10px; }
     p { margin: 0 0 10px; color: var(--muted); }
-    a { color: #8ab4ff; }
+    a { color: var(--link); }
     [hidden] { display: none !important; }
     .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
     .app { display: block; padding: 18px; background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--red);
       border-radius: 8px; color: inherit; text-decoration: none; }
-    .app:hover, .app:focus-visible { border-color: #5a606d; border-top-color: #ff0000; }
+    .app:hover, .app:focus-visible { border-color: var(--line-3); border-top-color: #ff0000; }
     .app strong { display: block; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
     .app span { color: var(--muted); font-size: 13px; }
     .panel { padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    button { font: inherit; color: var(--text); background: #2b3039; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
-    button:hover { background: #363c47; }
+    button { font: inherit; color: var(--text); background: var(--panel-3); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+    button:hover { background: var(--panel-4); }
     button.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
     button.primary:hover { background: #ff0000; }
     .result { margin-top: 12px; white-space: pre-wrap; color: var(--text); font-size: 13px; }
-    .result.err { color: #ff8585; }
-    #empty, #veriBaglantisi { border-color: #6b5620; margin-bottom: 18px; }
-    #veriBaglantisi.err { border-color: #6b2b2b; }
-    #veriBaglantisi.err strong { color: #ff8585; }
-    #veriBaglantisi strong { display: block; color: #ffd479; font-weight: 600; margin-bottom: 6px; }
+    .result.err { color: var(--dolfin-text); }
+    #empty, #veriBaglantisi { border-color: var(--warn-line); margin-bottom: 18px; }
+    #veriBaglantisi.err { border-color: var(--dolfin-line); }
+    #veriBaglantisi.err strong { color: var(--dolfin-text); }
+    #veriBaglantisi strong { display: block; color: var(--warn-text); font-weight: 600; margin-bottom: 6px; }
     #veriBaglantisi p { margin: 0; }
   </style>
 </head>

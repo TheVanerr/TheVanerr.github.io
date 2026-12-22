@@ -234,11 +234,11 @@
         td[${CE}]:empty::after, dd[${CE}]:empty::after, p[${CE}]:empty::after { content: '\\00a0'; }
         [${HEDEF}] { outline: 2px solid rgba(47, 111, 223, .55) !important; outline-offset: -1px; }
         [${EK}].kutu-arac { position: absolute; z-index: 2147483000; display: none; gap: 2px; padding: 2px;
-          background: #1b1e25; border: 1px solid #2f343e; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.35);
+          background: #15181e; border: 1px solid #232934; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.35);
           font: 12px/1 'Segoe UI', system-ui, sans-serif; white-space: nowrap; }
         [${EK}].kutu-arac.acik { display: flex; }
-        [${EK}].kutu-arac button, [${EK}].kutu-alt button { border: 0; border-radius: 4px; padding: 5px 8px; background: #2b3039;
-          color: #e8eaef; font: inherit; cursor: pointer; }
+        [${EK}].kutu-arac button, [${EK}].kutu-alt button { border: 0; border-radius: 4px; padding: 5px 8px; background: #252a34;
+          color: #eceff4; font: inherit; cursor: pointer; }
         [${EK}].kutu-arac button:hover, [${EK}].kutu-alt button:hover { background: #3a414d; }
         [${EK}].kutu-arac button.sil:hover { background: #7a1f1f; }
         [${EK}].kutu-alt { display: flex; gap: 6px; margin: 6px 0 2px; font: 12px/1 'Segoe UI', system-ui, sans-serif; }

@@ -196,7 +196,7 @@ test('bütün belgeler (LayoutX dahil) sırayla üretilip Drive\'a ve onay kayd�
   assert.equal(toplu.disabled, false);
   await bekle(() => satirlar.every((x) => dugmesi(x)), 'satır düğmeleri');
   const yeniden = satirlar.filter((x) => uretilen.some((b) => b.id === x.dataset.belge)).map(dugmesi);
-  assert.ok(yeniden.every((d) => d.textContent === 'Yeniden onayla → Drive' && !d.disabled), yeniden.map((d) => d.textContent).join(', '));
+  assert.ok(yeniden.every((d) => d.textContent === 'Yeniden onayla' && !d.disabled), yeniden.map((d) => d.textContent).join(', '));
 });
 
 test('çalışırken: düğme "Onaylanıyor i/n…", tek belge düğmeleri beklemede, ikinci tıklama yeni iş başlatmaz', async () => {
@@ -216,7 +216,7 @@ test('çalışırken: düğme "Onaylanıyor i/n…", tek belge düğmeleri bekle
   assert.equal(new Set(adlar).size, adlar.length, 'hiçbir belge iki kez yüklenmez');
 });
 
-test('bir belge hata verirse öbürleri devam eder; hata kartın altında, özette adı', async () => {
+test('bir belge hata verirse öbürleri devam eder; hata belgenin satırında, özette adı', async () => {
   const s = sayfa({ pdfHata: 'BILL OF MATERIALS' });
   const m = makine();
   const { toplu, satirlar } = ciz(s, m);
@@ -244,6 +244,44 @@ test('tek belge düğmesi toplu onaydan sonra yalnız o belgeyi günceller', asy
   await bekle(() => s.bildirimler.some((b) => / onaylandı: .*BILL OF MATERIALS/.test(b)), 'tek onay');
   assert.equal(s.kopruIstekleri.length, once + 1);
   assert.match(s.kopruIstekleri[once].ad, /BILL OF MATERIALS\.pdf$/);
+});
+
+test('açık çelişkisi olan belge onaylanmadan önce sorulur; vazgeçilirse yüklenmez, çelişkisiz belge sorulmaz', async () => {
+  const m = makine();
+  const [bom, risk] = ['bom', 'risk'].map((t) => m.belgeler.find((b) => b.tur === t));
+  const celiskiler = (mk, b) => (!b || b.id === risk.id ? ['Hava basıncı uyuşmuyor', 'Akım uyuşmuyor'] : []);
+  const dene = async (onay, b) => {
+    const s = sayfa({ onay, baglam: { celiskiler } });
+    const { satirlar } = ciz(s, m);
+    dugmesi(satirlar.find((x) => x.dataset.belge === b.id)).tikla();
+    if (onay || b === bom) await bekle(() => s.bildirimler.some((x) => / onaylandı: /.test(x)), 'onay');
+    else await new Promise((r) => setTimeout(r, 20));
+    return s;
+  };
+  const vazgec = await dene(false, risk);
+  assert.equal(vazgec.sorular.length, 1);
+  assert.match(vazgec.sorular[0], /2 yerde çelişiyor:\n• Hava basıncı uyuşmuyor\n• Akım uyuşmuyor/);
+  assert.equal(vazgec.kopruIstekleri.length, 0);
+  assert.equal((await dene(true, risk)).kopruIstekleri.length, 1, 'kullanıcı isterse yine de onaylanır');
+  assert.equal((await dene(false, bom)).sorular.length, 0, 'çelişkisi olmayan belge sorulmaz');
+  // Toplu onayda aynı soru, çelişkiler başta
+  const s = sayfa({ onay: false, baglam: { celiskiler } });
+  ciz(s, m).toplu.tikla();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(s.sorular.length, 1);
+  assert.match(s.sorular[0], /^DİKKAT: belgeler arasında 2 açık çelişki var:/);
+});
+
+test('onay durumu değişince makine sayfasına haber verilir (kalan işler yenilensin)', async () => {
+  const haber = [];
+  const s = sayfa({ baglam: { degisti: (seri) => haber.push(seri) } });
+  const m = makine();
+  const { satirlar } = ciz(s, m);
+  await bekle(() => haber.length > 0, 'kayıt okununca');
+  haber.length = 0;
+  dugmesi(satirlar[0]).tikla();
+  await bekle(() => s.bildirimler.some((x) => / onaylandı: /.test(x)), 'onay');
+  assert.ok(haber.length > 0 && haber.every((x) => x === m.seri), 'onaydan sonra');
 });
 
 test('onaydan önce kaynak yeniden okunur: az önce kaydedilen belgenin yeni kimliği yazılır', async () => {
@@ -357,6 +395,32 @@ test('ana ekran: az önce verilen onay, GitHub listesi eski kaydı gösterse de 
   assert.equal((await asil.durumlarAl([m], true)).get(bom.id).durum, 'onayli', 'listede eski kayıt');
 });
 
+test('P&ID: antet eski onayın kaydında yoksa zamana bakılır; yeni onay ikisini de yazar, antet değişince onay düşer', async () => {
+  const PID = 'P&ID/projects/1234567-ORNEKF-MAKINE 1';
+  const pid = (antet, bekliyor) => C.topla([kayit('ppx', `${PID}/pid/cizim.json`, SHA('a')),
+    Object.assign(kayit('ppx', `${PID}/proje.json`, SHA(antet)), { bekliyor: !!bekliyor, yerel: true })])[0];
+  const m = pid('b');
+  const id = m.belgeler[0].id;
+  const eski = { seri: '1234567', belgeler: { [id]: giris('pid', [{ yol: `${PID}/pid/cizim.json`, sha: SHA('a') }]) } };
+  const durum = async (makine_, son, yerel) => {
+    const s = sayfa({ baglam: Object.assign({}, onayDeposu({ 1234567: eski }).baglam, { sonKayit: async () => son, yerelBekliyor: (b, yol) => !!yerel && /proje\.json$/.test(yol), yerelBayt: async () => yerel || null }) });
+    return (await s.D.durumlarAl([makine_])).get(id);
+  };
+  const onay = Date.parse(eski.belgeler[id].zaman);
+  assert.equal((await durum(m, onay - 60000)).durum, 'onayli', 'antet onaydan önceki hâlinde');
+  assert.equal((await durum(m, onay + 60000)).durum, 'degisti', 'depoda onaydan sonra kayıt var');
+  assert.equal((await durum(m, 0)).durum, 'bilinmiyor', 'depodaki zaman okunamadı');
+  assert.equal((await durum(pid('b', true), onay - 60000, new Uint8Array([1]))).durum, 'degisti', 'antet bu cihazda değişti, gönderilmedi');
+
+  const s = sayfa();
+  const { satirlar } = ciz(s, m);
+  dugmesi(satirlar[0]).tikla();
+  await bekle(() => s.bildirimler.some((b) => / onaylandı: /.test(b)), 'onay');
+  assert.deepEqual(s.kayit().belgeler[id].kaynak, [{ yol: `${PID}/pid/cizim.json`, sha: SHA('a') }, { yol: `${PID}/proje.json`, sha: SHA('b') }]);
+  assert.equal(O.onayDurumu(s.kayit().belgeler[id], pid('b').belgeler[0].dosyalar).durum, 'onayli');
+  assert.deepEqual(O.onayDurumu(s.kayit().belgeler[id], pid('c').belgeler[0].dosyalar).degisen, [`${PID}/proje.json`]);
+});
+
 test('kılavuz: değişmeyen dosya yeni oturumda yeniden okunmaz, değişen okunur', async () => {
   const saklanan = new Map();
   const caches = { open: async () => ({ match: async (a) => (saklanan.has(a) ? new Response(saklanan.get(a)) : undefined), put: async (a, r) => { saklanan.set(a, await r.text()); } }) };
@@ -379,6 +443,59 @@ test('kılavuz: değişmeyen dosya yeni oturumda yeniden okunmaz, değişen okun
   assert.deepEqual(await oturum([dosya('01-a/a.md', 'bir', 1), dosya('01-a/b.md', 'iki', 1)]), ['onayli', []], 'yeni oturum: hiçbir dosya okunmaz');
   assert.deepEqual(await oturum([dosya('01-a/a.md', 'bir', 1), dosya('01-a/b.md', 'uc!', 2)]), ['degisti', ['01-a/b.md']], 'yalnız değişen okunur');
   assert.equal(JSON.parse([...saklanan.values()][0]).length, 2, 'dosyanın eski kimliği saklanmaz');
+});
+
+test('kılavuz klasörü olmayan cihaz (telefon): durum depodan; Windows satır sonlu eski kayıt değişiklik sayılmaz', async () => {
+  const K = 'projects/1234567-ORNEKF-MAKINE 1/';
+  const m = C.topla([{ uygulama: 'documentx', yol: K, uzak: true, sha: SHA('9') }])[0];
+  const id = m.belgeler[0].id;
+  const sha = (metin) => require('node:crypto').createHash('sha1').update(`blob ${metin.length}\0${metin}`).digest('hex');
+  const A = `${K}01-a/a.md`;
+  const B = `${K}01-a/b.md`;
+  const onayda = giris('kilavuz', [{ yol: A, sha: sha('bir\r\niki\r\n') }, { yol: B, sha: sha('uc\n') }]);
+  onayda.drive.url = 'https://drive.google.com/file/d/1/view';
+  const onayZamani = Date.parse(onayda.zaman);
+  const oturum = async (depoda, son) => {
+    const d = onayDeposu({ 1234567: { seri: '1234567', belgeler: { [id]: onayda } } });
+    const icerik = new Map(Object.values(depoda).map((x) => [sha(x), x]));
+    const okunan = [];
+    const s = sayfa({ baglam: Object.assign({}, d.baglam, {
+      klasorDosyalari: async (b, klasor, girer) => Object.entries(depoda).map(([yol, x]) => ({ yol, sha: sha(x) })).filter((f) => girer(f.yol)),
+      sonKayit: async () => son,
+      depoBayt: async (dep, x) => { if (!icerik.has(x)) return d.baglam.depoBayt(dep, x); okunan.push(icerik.get(x)); return new TextEncoder().encode(icerik.get(x)); }
+    }) });
+    assert.equal(s.D.driveAdresi(id), '', 'kayıt okunmadan bilinmez');
+    const r = (await s.D.durumlarAl([m])).get(id).durum;
+    assert.equal(s.D.driveAdresi(id), 'https://drive.google.com/file/d/1/view');
+    return [r, okunan];
+  };
+  const ayni = { [A]: 'bir\niki\n', [B]: 'uc\n' };
+  assert.deepEqual(await oturum(ayni, onayZamani - 1), ['onayli', []], 'depoda onaydan sonra kayıt yok: içeriğe bakılmaz');
+  assert.deepEqual(await oturum(ayni, onayZamani + 1), ['onayli', ['bir\niki\n']], 'yalnız farklı görünen dosyaya bakılır');
+  assert.deepEqual(await oturum({ [A]: 'bir\nUC\n', [B]: 'uc\n' }, onayZamani + 1), ['degisti', ['bir\nUC\n']], 'gerçek değişiklik');
+  const cok = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`${K}01-a/${i}.md`, `${i}\n`]));
+  onayda.kaynak = Object.keys(cok).map((yol) => ({ yol, sha: SHA('0') }));
+  assert.deepEqual(await oturum(cok, onayZamani + 1), ['degisti', []], 'çok dosya farklı: tek tek indirilmez');
+  assert.deepEqual(await oturum(cok, 0), ['bilinmiyor', []], 'son kayıt okunamadı: uydurulmaz');
+});
+
+test('bu tarayıcıda üretilemeyen belge: düğmesi pasif, nedeni yazar; toplu onay atlar', async () => {
+  const NEDEN = 'Kılavuzun klasörü bu tarayıcıda seçilmemiş';
+  const m = makine();
+  const bom = m.belgeler.find((b) => b.tur === 'bom');
+  const s = sayfa({ baglam: { uretilemez: (b) => (b.id === bom.id ? NEDEN : '') } });
+  const { toplu, satirlar } = ciz(s, m);
+  const satir = satirlar.find((x) => x.dataset.belge === bom.id);
+  await bekle(() => dugmesi(satir).textContent === 'Onayla → Drive', 'kayıt okundu');
+  assert.ok(dugmesi(satir).classList.contains('pasif'));
+  assert.equal(dugmesi(satir).title, NEDEN);
+  dugmesi(satir).tikla();
+  assert.deepEqual([s.bildirimler, s.pdfIstekleri], [[NEDEN], []]);
+  toplu.tikla();
+  await bekle(() => s.bildirimler.length > 1 && !toplu.disabled, 'toplu onay');
+  assert.equal(s.pdfIstekleri.some((x) => /BILL OF MATERIALS/.test(x)), false);
+  assert.ok(s.pdfIstekleri.length >= 2, 'öbürleri onaylandı');
+  assert.ok(satir.cocuklar.some((c) => c.textContent === `Toplu onayda atlandı: ${NEDEN}`));
 });
 
 (async () => {

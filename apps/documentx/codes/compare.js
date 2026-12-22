@@ -52,7 +52,7 @@ function compareCell(node, lang) {
   return cell;
 }
 
-async function renderCompareGuide(modelName, tree, container) {
+async function renderCompareGuide(modelName, tree, container, stale) {
   container.innerHTML = '';
   container.className = 'pages-container compare-container';
   lastRender = { entries: [], figures: [], tables: [], xrefs: [], tree };
@@ -63,6 +63,7 @@ async function renderCompareGuide(modelName, tree, container) {
   }
 
   const res = await window.dxApi.getGuide(currentGuideId, compareLang);
+  if (stale && stale()) return;
   const left = flattenTree(tree, '', new Map());
   const right = res && res.ok && res.lang === compareLang ? flattenTree(res.tree, '', new Map()) : new Map();
 

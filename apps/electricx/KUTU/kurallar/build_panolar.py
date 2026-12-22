@@ -341,9 +341,9 @@ TEMPLATE = r"""<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pano Modelleri</title>
 <style>
-:root{color-scheme:dark;--bg:#14161b;--panel:#1b1e25;--ink:#e8eaef;--mute:#aab0bc;--line:#2f343e;--accent:#ff5a5a;--accent-solid:#d40000;--accent-soft:rgba(255,0,0,.14);
---blue:#8ab4ff;--blue-soft:rgba(91,157,255,.16);--ok:#3fb56f;--ok-soft:rgba(63,181,111,.16);--warn:#f5a524;--warn-soft:rgba(245,165,36,.14);
---chip:#2b3039;--label:#e9ebee;--label-line:#9aa3ad;--shadow:none}
+:root{color-scheme:dark;--bg:#0e1014;--panel:#15181e;--ink:#eceff4;--mute:#9ba4b4;--line:#232934;--accent:#ff8a90;--accent-solid:#cc1f28;--accent-soft:rgba(240,50,58,.13);
+--blue:#9cc2ff;--blue-soft:rgba(91,157,255,.16);--ok:#4cc38a;--ok-soft:rgba(63,181,111,.16);--warn:#f0b24a;--warn-soft:rgba(245,165,36,.14);
+--chip:#252a34;--label:#e9ebee;--label-line:#9aa3ad;--shadow:none}
 :root[data-theme="light"]{color-scheme:light;--bg:#f4f3ef;--panel:#fff;--ink:#1c2127;--mute:#69717b;--line:#e2e0da;--accent:#d40000;--accent-solid:#d40000;--accent-soft:#fdecec;
 --blue:#1d4ed8;--blue-soft:#e8efff;--ok:#047857;--ok-soft:#e5f5ee;--warn:#b45309;--warn-soft:#fff6e0;--chip:#eef0f3;
 --label:#fbfbf9;--label-line:#cfd3d8;--shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.06)}

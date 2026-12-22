@@ -9,7 +9,7 @@
      son dosya adıyla exports/.pdf-spool/ altına basar ve bunu indirme listesine ekler; kopyası
      exports/<proje>/ altına. Ayrıca indirme yapılmaz; belge içi bağlantılar tarayıcının PDF'inde korunur.
    - PDF, başka yolla açılınca (DOCX kabuğu, tarayıcı): sayfalar uygulamanın PDF motoruyla (web/pdf,
-     R&AX'teki motorun kopyası) doğrudan PDF'e çizilir; dosya exports/<proje>/ altına yazılır ve indirilir.
+     kaynak ortak-kod/pdf) doğrudan PDF'e çizilir; dosya exports/<proje>/ altına yazılır ve indirilir.
      Belge içi ve dış bağlantılar pdf-lib ile eklenir.
    - İki yolda da yer imleri (bölüm başlıkları ve sayfaları), sayfa etiketleri, meta veri ve isteğe bağlı
      PDF/A-2b eklentileri pdf-lib ile eklenir; seçilen diller tek dosyada birleşir.

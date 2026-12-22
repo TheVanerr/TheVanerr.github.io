@@ -1,12 +1,19 @@
-/* LayoutX kopyası: apps/ppx/P-IDX/P&ID/codes/engine/pdf.js (farklar: README.md). PDF yazıcı: yazdırma penceresi olmadan doğrudan PDF dosyası üretir. Bağımlılığı yoktur.
+/* ÜRETİLİR, elle değiştirmeyin: kaynak ortak-kod/pdf/pdf.js, yazmak için node araclar/ortak-yaz.mjs */
+/* PDF yazıcı: yazdırma penceresi olmadan doğrudan PDF dosyası üretir. Bağımlılığı yoktur.
    Sayfa koordinatı milimetredir, y aşağı doğru artar. Yazı tipleri kullanılan harflere indirilip gömülür,
-   metin seçilebilir ve aranabilir kalır. Ekran düzeninden çizime çeviri pdf-dom.js içindedir. */
+   metin seçilebilir ve aranabilir kalır. Fotoğraf JPEG (DCTDecode) olarak, saydam görsel sıkıştırılmış RGB + maske
+   olarak gömülür. Ekran düzeninden çizime çeviri pdf-dom.js içindedir.
+   AYAR: uretici (create'e producer verilmezse PDF'in üretici adı), etiket (gömülen yazı tipi alt kümesinin üç harflik öneki). */
 
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
   else root.LayoutPdf = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+
+  /* AYAR ▼ (uygulamanın değerleri: ortak-kod/pdf/uretim.mjs) */
+  const AYAR = { uretici: 'LayoutX', etiket: 'PID' };
+  /* AYAR ▲ */
 
   const PT_PER_MM = 72 / 25.4;
 
@@ -528,8 +535,9 @@
      * Taban çizgisinde yazı. Harf yerleri ölçüldüğü gibi korunur (aralık, kerning).
      * @param glyphs [{ gid, x, ch }] x: bu koordinatta harfin başlangıcı
      * @param thicken harfi bu kalınlıkta dıştan da çizer (daha kalın kesimi olmayan yazı tipi için)
+     * @param skew harfi sağa eğer (tan açı; italik kesimi olmayan yazı tipi için, 0: dik)
      */
-    text(font, size, y, glyphs, thicken) {
+    text(font, size, y, glyphs, thicken, skew) {
       if (!glyphs.length || !(size > 0)) return;
       const slot = this.doc.fontSlot(font);
       const items = [];
@@ -549,7 +557,7 @@
       items.push(`<${run}>`);
       const mode = thicken > 0 ? `${num6(thicken)} w 2 Tr ` : '';
       const reset = thicken > 0 ? ' 0 Tr' : '';
-      this.ops.push(`${mode}BT /${slot.name} 1 Tf ${num6(size)} 0 0 ${num6(-size)} ${num(glyphs[0].x)} ${num(y)} Tm [${items.join(' ')}] TJ ET${reset}`);
+      this.ops.push(`${mode}BT /${slot.name} 1 Tf ${num6(size)} 0 ${num6((skew || 0) * size)} ${num6(-size)} ${num(glyphs[0].x)} ${num(y)} Tm [${items.join(' ')}] TJ ET${reset}`);
     }
   }
 
@@ -587,7 +595,7 @@
       return this.alphas.get(key).name;
     }
 
-    /** @param image { width, height, rgb, alpha } alpha yoksa saydamlık yoktur */
+    /** @param image { width, height, rgb, alpha } veya { width, height, jpeg } — alpha yoksa saydamlık yoktur */
     addImage(image) {
       const entry = Object.assign({ name: `I${this.images.length}` }, image);
       this.images.push(entry);
@@ -616,6 +624,12 @@
 
       const imageRefs = [];
       for (const image of this.images) {
+        if (image.jpeg) {
+          const id = alloc();
+          put(id, `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.jpeg.length} >>`, image.jpeg);
+          imageRefs.push(`/${image.name} ${id} 0 R`);
+          continue;
+        }
         let mask = '';
         if (image.alpha) {
           const maskId = alloc();
@@ -647,7 +661,7 @@
       const now = new Date();
       const pad = (v) => String(v).padStart(2, '0');
       const stamp = `D:${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-      const infoParts = [`/Producer ${textString(this.info.producer || 'LayoutX')}`, `/CreationDate (${this.info.date || stamp})`];
+      const infoParts = [`/Producer ${textString(this.info.producer || AYAR.uretici)}`, `/CreationDate (${this.info.date || stamp})`];
       if (this.info.title) infoParts.unshift(`/Title ${textString(this.info.title)}`);
       put(INFO, `<< ${infoParts.join(' ')} >>`);
 
@@ -662,7 +676,7 @@
       put(fileId, `<< /Filter /FlateDecode /Length ${file.length} /Length1 ${bytes.length} >>`, file);
 
       const scale = 1000 / font.unitsPerEm;
-      const tag = `PID${String.fromCharCode(65 + Math.floor(index / 26) % 26)}${String.fromCharCode(65 + index % 26)}A`;
+      const tag = `${AYAR.etiket}${String.fromCharCode(65 + Math.floor(index / 26) % 26)}${String.fromCharCode(65 + index % 26)}A`;
       const base = `${tag}+${font.name}`;
       const descId = alloc();
       put(descId, `<< /Type /FontDescriptor /FontName /${base} /Flags 4 /FontBBox [${font.bbox.map((v) => Math.round(v * scale)).join(' ')}] /ItalicAngle 0 /Ascent ${Math.round(font.ascent * scale)} /Descent ${Math.round(font.descent * scale)} /CapHeight ${Math.round(font.capHeight * scale)} /StemV ${font.weight >= 600 ? 120 : 80} /FontWeight ${font.weight} /FontFile2 ${fileId} 0 R >>`);

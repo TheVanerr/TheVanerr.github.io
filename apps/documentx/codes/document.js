@@ -398,9 +398,11 @@ function retargetLinksToPages(container) {
   });
 }
 
-async function renderPdfGuide(modelName, tree, container) {
+/* stale (isteğe bağlı): bu arada başka çizim başladıysa true; resimler beklenirken eskiyen çizim yarıda bırakılır */
+async function renderPdfGuide(modelName, tree, container, stale) {
   const doc = buildContentBlocks(tree, { withPageRefs: true });
   await preloadImages(collectImageSrcs(doc.blocks));
+  if (stale && stale()) return;
   const layoutBlocks = prepareFigureBlocks(doc.blocks);
   const contentPages = computePages(layoutBlocks, { cache: true });
 
@@ -459,9 +461,10 @@ async function renderPdfGuide(modelName, tree, container) {
   lastRender = { entries: doc.entries, figures: doc.figures, tables: doc.tables, xrefs: doc.xrefs, tree };
 }
 
-async function renderHtmlGuide(modelName, tree, container) {
+async function renderHtmlGuide(modelName, tree, container, stale) {
   const doc = buildContentBlocks(tree, { withPageRefs: false });
   await measureImages(collectImageSrcs(doc.blocks));
+  if (stale && stale()) return;
 
   container.innerHTML = '';
   container.className = 'pages-container';

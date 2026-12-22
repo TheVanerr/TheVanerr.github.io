@@ -1,24 +1,45 @@
 /* DOCX ortak tema: bütün uygulamaların arayüz dili (ELECTRICX, P&PX, BOMX, WARRANTYX, R&AX, LAYOUTX ile aynı).
    Koyu grafit zemin, Dolfin kırmızısı vurgu, Segoe UI. Üst çubuğun altındaki kırmızı çizgi antetteki çizgiyi tekrarlar.
-   Değerler apps/electricx/ortak/tema.css ile aynıdır; renk değişirse ikisi birlikte değişir. */
+   Renkler ve ortak görünüm ortak-kod/tema'dan üretilir (node araclar/ortak-yaz.mjs); burada elle değiştirilmez. */
 
 :root {
+  /* ORTAK-RENK ▼ üretilir: ortak-kod/tema (node araclar/ortak-yaz.mjs) */
+  --bg-2: #0a0c10;
+  --bg: #0e1014;
+  --panel: #15181e;
+  --panel-2: #1b1f27;
+  --panel-3: #252a34;
+  --panel-4: #313845;
+  --line: #232934;
+  --line-2: #343c4a;
+  --line-3: #4c5668;
+  --text: #eceff4;
+  --text-2: #c6ccd7;
+  --muted: #9ba4b4;
+  --faint: #838c9d;
+  --dolfin: #f0323a;
+  --dolfin-deep: #cc1f28;
+  --dolfin-text: #ff8a90;
+  --dolfin-soft: rgba(240, 50, 58, 0.13);
+  --dolfin-line: #64292f;
+  --canvas: #262a33;
+  --select: #3b82f6;
+  --warn: #f0b24a;
+  --warn-text: #f7cf83;
+  --warn-soft: rgba(240, 178, 74, 0.13);
+  --warn-line: #5f4a1e;
+  --info: #6ea8ff;
+  --info-soft: rgba(110, 168, 255, 0.14);
+  --info-line: #2a4672;
+  --ok: #4cc38a;
+  --ok-text: #8adfb3;
+  --ok-soft: rgba(76, 195, 138, 0.14);
+  --ok-line: #28573f;
+  --link: #9cc2ff;
+  --radius: 8px;
+  --golge: 0 10px 30px rgba(0, 0, 0, 0.42);
+  /* ORTAK-RENK ▲ */
   color-scheme: dark;
-  --bg: #14161b;
-  --panel: #1b1e25;
-  --panel-2: #23272f;
-  --panel-3: #2b3039;
-  --line: #2f343e;
-  --text: #e8eaef;
-  --muted: #aab0bc;
-  --faint: #8e96a6;
-  --dolfin: #ff0000;
-  --dolfin-deep: #d40000;
-  --dolfin-soft: rgba(255, 0, 0, 0.14);
-  --warn: #f5a524;
-  --info: #5b9dff;
-  --ok: #3fb56f;
-  --radius: 6px;
   --font: 'Segoe UI', system-ui, sans-serif;
 }
 
@@ -36,12 +57,12 @@ html, body {
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
-a { color: #8ab4ff; }
+a { color: var(--link); }
 :focus-visible { outline: 2px solid var(--dolfin); outline-offset: -1px; }
 ::-webkit-scrollbar { width: 11px; height: 11px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--panel-3); border-radius: 6px; border: 2px solid var(--bg); }
-::-webkit-scrollbar-thumb:hover { background: #3a404c; }
+::-webkit-scrollbar-thumb:hover { background: var(--line-2); }
 
 /* ── Düğmeler ── */
 .btn {
@@ -59,7 +80,7 @@ a { color: #8ab4ff; }
   text-decoration: none;
   transition: background 0.12s, border-color 0.12s;
 }
-.btn:hover { background: #363c47; }
+.btn:hover { background: var(--panel-4); }
 .btn-sm { padding: 5px 11px; font-size: 12px; }
 .btn-primary { background: var(--dolfin-deep); border-color: var(--dolfin-deep); color: #fff; font-weight: 600; }
 .btn-primary:hover { background: var(--dolfin); border-color: var(--dolfin); }
@@ -87,15 +108,69 @@ a { color: #8ab4ff; }
 .sekmeler { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .sekme { padding: 6px 13px; background: transparent; border: none; border-radius: var(--radius); color: var(--muted); cursor: pointer; white-space: nowrap; }
 .sekme:hover:not(:disabled) { color: var(--text); background: var(--panel-3); }
-.sekme[aria-selected="true"] { background: var(--dolfin-deep); color: #fff; font-weight: 600; }
 .sekme:disabled { opacity: 0.4; cursor: default; }
 
 /* ── Paneller ── */
 .panel { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .muted { color: var(--muted); }
 .cip {
-  flex: 0 1 auto; min-width: 0; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: #c6cbd5;
+  flex: 0 1 auto; min-width: 0; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--text-2);
   background: var(--panel-2); border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.cip.uyari { color: #ffd479; border-color: #6b5620; }
-.cip.hata { color: #ff8585; border-color: #6b2b2b; }
+.cip.uyari { color: var(--warn-text); border-color: var(--warn-line); }
+.cip.hata { color: var(--dolfin-text); border-color: var(--dolfin-line); }
+
+/* ORTAK-GORUNUM ▼ üretilir: ortak-kod/tema (node araclar/ortak-yaz.mjs) */
+/* Koyu temanın ortak görünümü. Yalnız renk, kenarlık, gölge ve köşe: ölçüler uygulamanın kendi stilindedir, düzen değişmez.
+   Ekler :where ile düşük özgüllükte yazılır; uygulamanın kendi kuralı her zaman kazanır.
+   Kırmızı dört yerde: asıl iş düğmesi (dolu), seçili olanın altındaki (listede solundaki) ince çizgi, klavye odağı, hata.
+   Seçili dil, sekme, süzgeç ya da satır nötr zeminle öne çıkar; kırmızımsı zemin yalnız hatadır. */
+:where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--dolfin-deep); }
+::selection { background: rgba(240, 50, 58, 0.34); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--panel-4) content-box; border: 3px solid transparent; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--line-3) content-box; }
+/* Çerçeve (iframe) odaklanınca kenarına kırmızı çizgi çizilmez */
+iframe:focus, iframe:focus-visible { outline: none; }
+
+/* Düğme: üst kenarda ince ışık */
+:where(.btn) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045); }
+:where(.btn:hover:not(:disabled)) { border-color: var(--line-3); }
+.btn-primary { background: linear-gradient(180deg, #dd2c35, var(--dolfin-deep)); border-color: #d8343d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 3px rgba(0, 0, 0, 0.35); }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #ee3d46, #d9262f); border-color: #ee4d55; }
+
+/* Seçili dil, görünüm, sekme, araç */
+.lang-seg button.active, .seg button.active, .sekme[aria-selected="true"] { background: var(--panel-4); color: #fff; font-weight: 600; box-shadow: inset 0 -2px 0 var(--dolfin); }
+.chip-filter.active, .ml-chip.active { background: var(--panel-4); border-color: var(--line-3); color: #fff; }
+.tool.active { background: var(--panel-4); color: #fff; box-shadow: inset 0 -2px 0 var(--dolfin); }
+
+/* Giriş alanı: odakta yumuşak halka */
+:where(.field-input:hover:not(:disabled), .search:hover:not(:disabled)) { border-color: var(--line-2); }
+.field-input:focus, .search:focus { border-color: var(--dolfin); box-shadow: 0 0 0 3px var(--dolfin-soft); }
+
+/* Üst çubuk: antetteki kırmızı çizgi sağa doğru söner */
+.home-bar, .topbar { border-image: linear-gradient(90deg, var(--dolfin), rgba(240, 50, 58, 0.3) 34%, var(--line) 76%) 1; }
+.home-bar { border-bottom-width: 2px; background: linear-gradient(180deg, var(--panel), #111419); }
+
+/* Proje kartı: koyu, solunda ince kırmızı çizgi; seri numarası öne çıkar */
+.project-card { padding-left: 22px; background: linear-gradient(180deg, #181c23, var(--panel)); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: border-color 0.14s, box-shadow 0.14s, background 0.14s; }
+.project-card::before, .project-card .pc-bar { left: -1px; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; }
+.project-card:hover { transform: none; background: linear-gradient(180deg, #1d222a, #191d24); border-color: var(--line-3); box-shadow: var(--golge); }
+.project-card:focus-visible { outline: 2px solid var(--dolfin); outline-offset: 2px; }
+.project-card .pc-no { color: var(--text); }
+.project-card .pc-model { color: var(--text); }
+.project-card .pc-customer { color: var(--muted); }
+.project-card .pc-title { color: var(--text-2); }
+.project-card .pc-meta { color: var(--faint); }
+.project-card .pc-chip { background: var(--panel-3); color: var(--text-2); }
+.project-card .pc-chip.has { background: var(--panel-4); color: var(--text); }
+.project-card .pc-chip.ok { background: var(--ok-soft); color: var(--ok-text); }
+.project-card .pc-chip.warn { background: var(--warn-soft); color: var(--warn-text); }
+.project-card .pc-chip.dark, .project-card .pc-chip.machine { background: var(--panel-4); color: #fff; }
+
+/* Pencere ve bildirim */
+.modal-overlay { background: rgba(5, 7, 10, 0.68); }
+.modal { border: 1px solid var(--line-2); border-top: 2px solid var(--dolfin); border-radius: 12px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+.toast { background: var(--panel-2); border-top: 1px solid var(--line-2); border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); border-radius: 9px; box-shadow: var(--golge); }
+/* ORTAK-GORUNUM ▲ */

@@ -2260,6 +2260,10 @@ const LAYOUT_DICT = {
 "GitHub is not responding right now. Changes are waiting.",
 "GitHub antwortet gerade nicht. Änderungen warten."
 ],
+"GitHub zamanında yanıt vermedi. Değişiklikler bekliyor, yeniden denenecek.": [
+"GitHub did not respond in time. Changes are waiting and will be retried.",
+"GitHub hat nicht rechtzeitig geantwortet. Änderungen warten, es wird erneut versucht."
+],
 "Kopyalanacak proje bulunamadı": [
 "Project to copy not found",
 "Zu kopierendes Projekt nicht gefunden"

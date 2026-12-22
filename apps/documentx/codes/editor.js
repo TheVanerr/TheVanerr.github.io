@@ -322,6 +322,13 @@ function isEditorOpen() {
   return !!edState;
 }
 
+/* Başka kılavuz açılırken (renderer.js) */
+function closeEditorIfClean() {
+  if (!edState || edDirty()) return;
+  edEls().overlay.classList.remove('open');
+  edState = null;
+}
+
 async function saveEditor() {
   if (!edState) return;
   const e = edEls();

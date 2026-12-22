@@ -35,7 +35,7 @@
   const genislik = () => Math.round(temelGenislik() * on.yakinlik);
 
   // Yakınlaştırma ve kontrol düğmesi: masanın sağ üstünde, sayfaların üstünde yüzer
-  const arac = el("div", { style: { position: "sticky", top: "0", zIndex: 5, height: "0", display: "flex", justifyContent: "flex-end", pointerEvents: "none" } });
+  const arac = el("div", { style: { position: "sticky", top: "0", zIndex: 5, height: "0", display: "flex", alignItems: "flex-start", justifyContent: "flex-end", pointerEvents: "none" } });
   const grup = el("div", { class: "satir", style: { gap: "4px", padding: "4px", background: "var(--masa-yuzey)", borderRadius: "6px", boxShadow: "0 2px 10px rgba(0,0,0,.35)", pointerEvents: "auto", marginTop: "-12px" } });
   const yakinlikYaz = el("span", { style: { color: "var(--masa-metin)", fontSize: "12.5px", minWidth: "44px", textAlign: "center", fontVariantNumeric: "tabular-nums" } });
   const kontrolDugme = el("button", { class: "dugme kucuk", type: "button", onclick: () => panelAc(true) });

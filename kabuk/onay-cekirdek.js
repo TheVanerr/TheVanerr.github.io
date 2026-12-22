@@ -16,7 +16,7 @@
 
   const KOK_KLASOR = 'Machine Documents'; // Drive'da köprünün yazdığı tek kök (Kod.gs > BELGE_KOK_AD)
   const KAYIT_KLASORU = 'docx/onaylar'; // docx-veri içinde
-  const AYAR_ANAHTARI = 'docx_drive'; // localStorage: { url, sifre, kayit } (yalnız bu tarayıcıda; depoya girmez)
+  const AYAR_ANAHTARI = 'docx_drive'; // localStorage: { url, sifre, kayit } (bu tarayıcıda; Google ile giriş yapıldıysa hesapta da durur; depoya girmez)
   const AD_EN = 150; // klasör ve dosya adı en çok (Kod.gs > AD_EN ile aynı)
   const PDF_EN = 20 * 1024 * 1024; // yüklenecek PDF en çok (base64'le ~27 MB; Apps Script isteği 50 MB'a kadar)
   const KAYIT_SURUM = 1;
@@ -140,6 +140,16 @@
     return out;
   }
 
+  /* Yan dosya (P&ID ve pnömatiğin anteti, proje.json; makine-cekirdek.js > KURALLAR > yan) 22.12.2026'dan beri izlenir:
+     önceki onayların kaydında yoktur. Başka fark yoksa belge değişmiş sayılmaz, karar depodaki son kaydın zamanınadır. */
+  const yanEksik = (b, d) => d.durum === 'degisti' && !d.degisen.length && !d.silinen.length && d.eklenen.every((y) => C.yanMi(b.uygulama, y));
+  /** d: onayDurumu'nun sonucu (yanEksik) · son: belgenin depodaki son kaydı (ms; bilinmiyorsa 0). Onaydan önceyse yan dosya da
+      onaylanan hâlindedir */
+  function yanKarari(giris, d, son) {
+    const durum = !son ? 'bilinmiyor' : son <= Date.parse(giris.zaman) ? 'onayli' : 'degisti';
+    return { durum, degisen: durum === 'degisti' ? d.eklenen : [], eklenen: [], silinen: [] };
+  }
+
   /** git'in dosya kimliği için başlık: "blob <boyut>\0" (SHA-1(başlık + içerik) = blob SHA) */
   function gitBlobBasligi(n) {
     const s = `blob ${Number(n) || 0}\u0000`;
@@ -170,6 +180,24 @@
     const out = new Uint8Array(n - crlf);
     let j = 0;
     for (let i = 0; i < n; i += 1) if (bayt[i] !== 13) { out[j] = bayt[i]; j += 1; }
+    return out;
+  }
+
+  /** Tersi: satır sonları CRLF olan hâli (Windows'taki kopya); içinde LF yoksa, CR ya da NUL varsa null */
+  function crlfHali(bayt) {
+    let lf = 0;
+    for (let i = 0; i < bayt.length; i += 1) {
+      if (bayt[i] === 0 || bayt[i] === 13) return null;
+      if (bayt[i] === 10) lf += 1;
+    }
+    if (!lf) return null;
+    const out = new Uint8Array(bayt.length + lf);
+    let j = 0;
+    for (let i = 0; i < bayt.length; i += 1) {
+      if (bayt[i] === 10) { out[j] = 13; j += 1; }
+      out[j] = bayt[i];
+      j += 1;
+    }
     return out;
   }
 
@@ -214,7 +242,7 @@
 
   return {
     KOK_KLASOR, KAYIT_KLASORU, AYAR_ANAHTARI, AD_EN, PDF_EN,
-    adGecerli, plan, kayitYolu, kaynakGirer, kaynakNormal, kayitCoz, kayitBirlestir, kayitMetni, onayDurumu, gitBlobBasligi, lfHali,
+    adGecerli, plan, kayitYolu, kaynakGirer, kaynakNormal, kayitCoz, kayitBirlestir, kayitMetni, onayDurumu, yanEksik, yanKarari, gitBlobBasligi, lfHali, crlfHali,
     urlNormal, sifreNormal, ayarCoz, yanitCoz
   };
 });

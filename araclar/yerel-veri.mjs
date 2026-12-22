@@ -57,6 +57,11 @@ export function makineleriBul(VERI) {
       if (yaml && M.eslestir('documentx', yol)) kayitlar.push({ uygulama: 'documentx', yol, yerel: true });
     }
   }
+  // Makine kayıtları: docx/makineler/<seri>.json (kimliğin sahibi; belge sayılmaz)
+  const { uygulama } = M.KAYIT;
+  for (const yol of dosyalar(path.join(VERI, uygulama))) {
+    if (M.kayitSerisi(uygulama, yol)) kayitlar.push({ uygulama, yol, yerel: true, icerik: jsonDosyasi(path.join(VERI, uygulama, yol)) });
+  }
   return M.topla(kayitlar).sort((a, b) => a.seri.localeCompare(b.seri));
 }
 

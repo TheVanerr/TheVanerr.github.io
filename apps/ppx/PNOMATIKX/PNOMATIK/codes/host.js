@@ -952,19 +952,19 @@
 
   const GATE_CSS = `
     #${GATE_ID} { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
-      background: #14161b; color: #e8eaef; font: 14px/1.45 'Segoe UI', system-ui, sans-serif; }
-    #${GATE_ID} .gate-box { width: 500px; max-width: calc(100vw - 32px); background: #1b1e25; border-top: 3px solid #ff0000;
+      background: #0e1014; color: #eceff4; font: 14px/1.45 'Segoe UI', system-ui, sans-serif; }
+    #${GATE_ID} .gate-box { width: 500px; max-width: calc(100vw - 32px); background: #15181e; border-top: 3px solid #f0323a;
       border-radius: 8px; padding: 26px 28px; box-shadow: 0 20px 50px rgba(0,0,0,.6); }
     #${GATE_ID} h1 { margin: 0 0 10px; font-size: 18px; font-weight: 600; }
-    #${GATE_ID} p { margin: 0 0 12px; color: #c6cbd5; }
+    #${GATE_ID} p { margin: 0 0 12px; color: #c6ccd7; }
     #${GATE_ID} .gate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-    #${GATE_ID} button { font: inherit; color: #e8eaef; background: #2b3039; border: 1px solid #2f343e; border-radius: 6px;
+    #${GATE_ID} button { font: inherit; color: #eceff4; background: #252a34; border: 1px solid #232934; border-radius: 6px;
       padding: 9px 16px; cursor: pointer; }
-    #${GATE_ID} button:hover { background: #363c47; }
-    #${GATE_ID} button.primary { background: #d40000; border-color: #d40000; color: #fff; font-weight: 600; }
-    #${GATE_ID} button.primary:hover { background: #ff0000; border-color: #ff0000; }
-    #${GATE_ID} .gate-error { color: #ff8585; margin: 14px 0 0; }
-    #${GATE_ID} code { background: #23272f; padding: 1px 6px; border-radius: 4px; }
+    #${GATE_ID} button:hover { background: #313845; }
+    #${GATE_ID} button.primary { background: #cc1f28; border-color: #cc1f28; color: #fff; font-weight: 600; }
+    #${GATE_ID} button.primary:hover { background: #f0323a; border-color: #f0323a; }
+    #${GATE_ID} .gate-error { color: #ff8a90; margin: 14px 0 0; }
+    #${GATE_ID} code { background: #1b1f27; padding: 1px 6px; border-radius: 4px; }
     @media print { #${GATE_ID} { display: none !important; } }
   `;
 

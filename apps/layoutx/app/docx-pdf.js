@@ -5,7 +5,7 @@
      Eşitlenemezse bu tarayıcıdaki kopya kullanılır, uyarı döner.
    - Belge: LayoutKaynak.build; uygulamanın önizlemesi ve HTML çıktısıyla aynı. Kapak tasarımı ayarlardan (tools/ayarlar.json).
    - Sayfalar: pafta HTML'i kendi gizli çerçevesinde baskı kipinde (#pdf-print=tr,en,de: belge.js > printRoot; her dil
-     kapağıyla, TR → EN → DE, masaüstünün teslim PDF'iyle aynı sıra) dizilir; belge/pdf motoru (P&ID motorunun kopyası)
+     kapağıyla, TR → EN → DE, masaüstünün teslim PDF'iyle aynı sıra) dizilir; belge/pdf motoru (kaynak ortak-kod/pdf)
      sayfaları ölçüp vektör PDF'e çizer (A3 yatay, metin seçilebilir).
    - Motorun çizmediği SVG / CSS özellikleri çizimden önce, atılacak baskı kopyasında eşdeğerine çevrilir (hazirla):
      ok başları (marker) gerçek şekle, ekran pikselli çizgi kalınlığı (vector-effect: non-scaling-stroke) çizim birimine,
@@ -466,9 +466,9 @@
     try {
       d = await LayoutWeb.handle('GET', `api/project?name=${encodeURIComponent(ad)}`);
     } catch (e) {
-      throw new Error(st && st.connected
-        ? `LayoutX'te "${ad}" projesi bulunamadı (layoutx/projects/${ad}/)`
-        : `LayoutX verisi bu tarayıcıda yok ("${ad}"): DOCX ana ekranında Veri bağlantısı (ortak anahtar) gerekli`);
+      if (!st || !st.connected) throw new Error(`LayoutX verisi bu tarayıcıda yok ("${ad}"): DOCX ana ekranında Veri bağlantısı (ortak anahtar) gerekli`);
+      throw new Error(st.error ? `"${ad}" bu tarayıcıda yok ve LayoutX deposundan alınamadı: ${st.error}`
+        : `LayoutX'te "${ad}" projesi bulunamadı (layoutx/projects/${ad}/)`);
     }
     if (!d.views_meta || !Object.keys(d.views_meta).length) {
       throw new Error(`"${ad}" projesinin görünümleri üretilmemiş: STEP'ten görünümler LayoutX masaüstünde bir kez üretilip eşitlenir`);

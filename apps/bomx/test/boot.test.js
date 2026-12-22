@@ -13,7 +13,7 @@ const BomxBoot = require('../ortak/bomx-boot.js');
 const BomxDb = require('../ortak/bomx-db.js');
 const BomxGitHub = require('../ortak/bomx-github.js');
 const M = require('../codes/model.js');
-const { createFakeGitHub } = require('./fake-github.js');
+const { createFakeGitHub } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const SAHTE = 'sahte-test-anahtari';
 const ESKI_AYAR = JSON.stringify({ mode: 'yerel', lastRepo: 'TheVanerr/bomx-veri', repo: 'TheVanerr/bomx-veri', token: 'eski-kendi-anahtari' });
@@ -114,7 +114,7 @@ test('ortak anahtar yoksa kurulum ekranı ve hata yok: yerel veritabanında aç�
 
 test('ortak anahtar geçersizse (401/403/404) durum DOCX ana ekranını gösterir, anahtar sorulmaz', async () => {
   for (const status of [401, 403, 404]) {
-    const fetchFn = async () => ({ status, ok: false, headers: { get: () => null }, text: async () => '{"message":"x"}', json: async () => ({ message: 'x' }) });
+    const fetchFn = async () => new Response('{"message":"x"}', { status });
     const b = browser({ docx_github: ortak() }, { fetchFn });
     const db = await b.boot.ready();
     const st = db.status();

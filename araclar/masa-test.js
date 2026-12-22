@@ -313,6 +313,63 @@ test('uyarılar: aynı nedenle okunamayan uygulamalar tek satır; anahtarsızken
   assert.deepStrictEqual(izin.map((x) => [x.eylem, x.uygulama]), [['izin', 'documentx']]);
 });
 
+/* ─── Makine listesi ve sayfası ── */
+
+test('makine listesinin süzgeçleri: makinede o iş varsa girer, sayılar makine sayısıdır', () => {
+  const ms = makineler();
+  const satirlar = ms.map((m) => M.satir(m, bilgi({ onaylar: { [BOM1]: 'degisti', [PID1]: 'onayli' }, celiskiler: { 1234567: 2, 2234567: 0 } })));
+  const seriler = (id) => satirlar.filter((s) => M.suz(s, id)).map((s) => s.seri).sort();
+  assert.deepStrictEqual(seriler(''), ['1234567', '2234567', '3234567']);
+  assert.deepStrictEqual(seriler('degisti'), ['1234567']);
+  assert.deepStrictEqual(seriler('celiski'), ['1234567'], 'çelişkisi 0 olan girmez');
+  assert.deepStrictEqual(seriler('onaysiz'), ['1234567', '2234567', '3234567']);
+  assert.deepStrictEqual(seriler('gonderilmedi'), []);
+  const n = M.suzgecSayilari(satirlar);
+  assert.deepStrictEqual([n.degisti, n.celiski, n.onaysiz, n.gonderilmedi, n.tamam], [1, 1, 3, 0, 0]);
+  assert.ok(!('' in n), 'Hepsi süzgeci sayılmaz');
+  // Süzgeçlerin hepsi kalan işlerin türüdür (yeni iş türü eklenince süzgeci de düşünülsün)
+  const turler = M.isler({ gonderilmedi: 1, degisti: 1, onaysiz: 1, var: 0, belirsiz: 0, onayli: 1 }, { celiski: 1 }).map((i) => i.tur);
+  assert.deepStrictEqual(M.SUZGECLER.map((x) => x.id).filter((x) => x && x !== 'tamam'), turler);
+});
+
+test('belgenin geçmişi: commit listesinden tarih, temiz mesaj, bağlantı; aynı günün kendiliğinden kayıtları tek satır', () => {
+  const c = (gun, saat, message, html_url) => ({ html_url: html_url === undefined ? 'https://github.com/ornek/veri/commit/1' : html_url,
+    commit: { message, author: { date: new Date(2026, 2, gun, saat).toISOString() } } });
+  const r = M.gecmis([
+    c(20, 11, 'Kayıt: proje.json'), c(20, 10, 'Kayıt: proje.json ve 1 dosya'), c(19, 9, 'Kayıt: proje.json'),
+    c(18, 9, 'bomx: 1234567 pompa değişti\n\nayrıntı'), c(17, 9, 'x', 'javascript:alert(1)'), { commit: null }, null
+  ], '1234567');
+  assert.deepStrictEqual(r.map((x) => [new Date(x.zaman).getDate(), x.mesaj]), [[20, ''], [19, ''], [18, 'Pompa değişti'], [17, 'X']]);
+  assert.strictEqual(r[0].adres, 'https://github.com/ornek/veri/commit/1');
+  assert.strictEqual(r[3].adres, '', 'yalnız github.com bağlantısı');
+  assert.deepStrictEqual(M.gecmis({ message: 'Not Found' }, '1234567'), []);
+});
+
+test('görev metni: çelişkiler yeriyle, belgelerin durumu, olmayan belgeler; yalnız denetim istenince yalnız çelişkiler', () => {
+  const g = {
+    seri: '1234567', model: 'MAKINE 1', firma: 'ORNEKF', kapsam: 'hepsi',
+    belgeler: [{ ad: 'Risk analizi', durum: 'degisti' }, { ad: 'BOM', durum: 'onayli' }, { ad: 'LVD', durum: 'onaysiz' }],
+    bulgular: [{ seviye: 'celiski', baslik: 'Hava basıncı uyuşmuyor.', aciklama: 'Belgelerde iki değer var.', kayitlar: [
+      { belge: 'Pnömatik', yer: 'kapak', deger: '6 bar', ayrik: false, dosya: '', satir: 0 },
+      { belge: 'Risk analizi', yer: 'Makine\n bilgileri', deger: '4 bar', ayrik: true, dosya: 'docx-veri/rax/projects/x/00-proje.md', satir: 12 }] }],
+    eksikTurler: ['Garanti belgesi'], kilavuz: { doldur: 2, farkli: 0, belirsiz: 1 }
+  };
+  const t = M.gorevMetni(g);
+  assert.match(t, /^Makine 1234567 · MAKINE 1 · ORNEKF: kalan işler\./);
+  assert.match(t, /1\. Çelişki: Hava basıncı uyuşmuyor\. Belgelerde iki değer var\./);
+  assert.match(t, /- Risk analizi › Makine bilgileri: 4 bar \[docx-veri\/rax\/projects\/x\/00-proje\.md:12\] ← uyuşmayan/);
+  assert.match(t, /- Onaydan sonra değişti \([^)]*\): Risk analizi/);
+  assert.match(t, /- Hiç onaylanmadı: LVD/);
+  assert.match(t, /- Bu makinede olmayan belge türleri: Garanti belgesi/);
+  assert.match(t, /- Kılavuzun DATA dosyası: 2 boş değer [^,]*, 1 değerde kaynaklar tutmuyor/);
+  assert.ok(!/undefined|null|NaN/.test(t), t);
+  const d = M.gorevMetni(Object.assign({}, g, { kapsam: 'denetim' }));
+  assert.match(d, /belgeler arasındaki çelişkiler/);
+  assert.ok(!/Belgelerin durumu/.test(d));
+  assert.match(M.gorevMetni(Object.assign({}, g, { bulgular: [] })), /çelişki yok/);
+  assert.match(M.gorevMetni(Object.assign({}, g, { bulgular: null })), /henüz yapılmadı/);
+});
+
 /* ─── Sayfa ── */
 
 test('ana ekranın betiklerinin kullandığı her kimlik index.html\'de var, betikler doğru sırada', () => {

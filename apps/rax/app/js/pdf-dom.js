@@ -1,70 +1,131 @@
-/* Ekrandaki düzeni PDF'e çevirir (P&PX motorundan): sayfalar tarayıcıda dizilir, her kutu, çizgi ve harfin yeri
-   ölçülür, PDF'e aynı yerde çizilir. Sayfalar vektör kalır; metin seçilip aranabilir.
-   Yazı tipleri uygulamayla gelir (assets/fonts/fonts.js, base64): Calibri yerine Carlito, Segoe UI yerine Selawik.
-   Rapor ekranda da bu yazı tipleriyle dizildiği için PDF önizlemeyle aynıdır ve bilgisayardaki yazı tiplerine bağlı kalmaz.
-   Fotoğraflar JPEG olarak (≤ 220 dpi), saydam logolar kayıpsız gömülür. */
+/* ÜRETİLİR, elle değiştirmeyin: kaynak ortak-kod/pdf/pdf-dom.js, yazmak için node araclar/ortak-yaz.mjs */
+/* Ekrandaki düzeni PDF'e çevirir: sayfalar tarayıcıda dizilir, her kutu, çizgi ve harfin yeri ölçülür, PDF'e aynı yerde
+   çizilir. Sayfalar vektör kalır; metin seçilip aranabilir. Yazı tipleri uygulamayla gelir: Calibri yerine Carlito,
+   Segoe UI yerine Selawik (ölçüleri aynıdır, dizgi ekrandakiyle aynı olur ve bilgisayarda yüklü yazı tiplerine bağlı kalmaz).
+   ::before kutuları ve liste işaretleri çizilmez: gerekiyorsa uygulama çıktıdan önce gerçek öğeye çevirir.
+   AYAR (uygulamanın farkı):
+     uretici   render'a producer verilmezse PDF'in üretici adı
+     sayfa     sayfa öğesinin sınıfı;  icIce: sayfalar kökün içinde herhangi bir yerde (değilse kökün doğrudan çocukları)
+     yazilar   gömülen kesimler { family, weight, file, name };  yedek: belgenin yazı tipinde olmayan harfin arandığı aileler
+     takma     CSS'teki ad (küçük harf) → gömülen aile
+     gomulu    yazı tiplerinin geldiği genel nesne (dosya adı → base64); belgede kalıcıdır, önizleme de bunlarla dizilir.
+               null: loadFonts(readBytes) dosyayı okur, yazı tipi yalnız begin–end arasında belgededir
+     foto      null: her görsel kayıpsız;  { enAz, kalite }: saydam olmayan ve en az bu kadar pikselli görsel JPEG;
+               { dpi, kalite }: fotoğraf bu çözünürlüğe indirilip JPEG, çözünürlük her kullanım boyu için ayrı
+     egim      italik kesim gömülü değil: italik yazı bu eğimle (tan) çizilir;  0: dik
+     kesikli   noktalı / kesikli kenarlık parçalı çizilir;  halka: köşesi yuvarlak, dört kenarı aynı kenarlık halka çizilir
+     kagitlar  sayfa boyu 1 mm yakınsa oturtulan kağıtlar [en, boy] (ekran piksel yuvarlaması: A4 210,08 × 297,13 mm) */
 
 (function (root) {
   'use strict';
 
   const PX = 25.4 / 96;
   const MAX_IMAGE_DPI = 600;
-  const MAX_PHOTO_DPI = 220;
-  const JPEG_QUALITY = 0.86;
   const EXTRA_BOLD = 0.028;
 
-  const FACES = [
-    { family: 'Carlito', weight: 400, file: 'Carlito-Regular.ttf', name: 'Carlito-Regular' },
-    { family: 'Carlito', weight: 700, file: 'Carlito-Bold.ttf', name: 'Carlito-Bold' },
-    { family: 'Selawik', weight: 400, file: 'selawk.ttf', name: 'Selawik-Regular' },
-    { family: 'Selawik', weight: 600, file: 'selawksb.ttf', name: 'Selawik-Semibold' },
-    { family: 'Selawik', weight: 700, file: 'selawkb.ttf', name: 'Selawik-Bold' },
-    { family: 'RaSym', weight: 400, file: 'RaSym-Regular.ttf', name: 'RaSym-Regular' },
-    { family: 'RaSym', weight: 700, file: 'RaSym-Bold.ttf', name: 'RaSym-Bold' }
-  ];
-  const ALIAS = { calibri: 'Carlito', 'segoe ui': 'Selawik' };
+  /* AYAR ▼ (uygulamanın değerleri: ortak-kod/pdf/uretim.mjs) */
+  const AYAR = {
+    uretici: 'Risk Analizi',
+    sayfa: 'print-sheet',
+    icIce: true,
+    yazilar: [
+      { family: 'Carlito', weight: 400, file: 'Carlito-Regular.ttf', name: 'Carlito-Regular' },
+      { family: 'Carlito', weight: 700, file: 'Carlito-Bold.ttf', name: 'Carlito-Bold' },
+      { family: 'Selawik', weight: 400, file: 'selawk.ttf', name: 'Selawik-Regular' },
+      { family: 'Selawik', weight: 600, file: 'selawksb.ttf', name: 'Selawik-Semibold' },
+      { family: 'Selawik', weight: 700, file: 'selawkb.ttf', name: 'Selawik-Bold' },
+      { family: 'RaSym', weight: 400, file: 'RaSym-Regular.ttf', name: 'RaSym-Regular' },
+      { family: 'RaSym', weight: 700, file: 'RaSym-Bold.ttf', name: 'RaSym-Bold' }
+    ],
+    yedek: ['Carlito', 'Selawik', 'RaSym'],
+    takma: { calibri: 'Carlito', 'segoe ui': 'Selawik' },
+    gomulu: 'RA_FONTS',
+    foto: { dpi: 220, kalite: 0.86 },
+    egim: 0,
+    kesikli: false,
+    halka: false,
+    kagitlar: []
+  };
+  /* AYAR ▲ */
+  const FACES = AYAR.yazilar;
   // Hiçbir yazı tipinde olmayan görünmez karakterler çizilmez
   const INVISIBLE = new Set([0xad, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff]);
 
   let faces = null;
+  let loading = null;
+  /** Ekranda da kullanılan yazı tipleri: PDF bitince belgeden kaldırılmaz */
+  const onScreen = new Set();
 
-  const b64bytes = (b64) => {
-    const bin = atob(b64);
+  function embeddedBytes(file) {
+    const src = root[AYAR.gomulu] && root[AYAR.gomulu][file];
+    if (!src) throw new Error(`Yazı tipi bulunamadı: ${file}`);
+    const bin = atob(src);
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
     return out;
-  };
+  }
 
-  /** Yazı tiplerini (RA_FONTS) belgeye kalıcı olarak ekler: önizleme ve PDF aynı yazı tipiyle dizilir */
-  let loading = null;
-  function loadFonts() {
+  /** @param readBytes dosya adı → { ok, bytes } (yazı tipleri gömülüyse verilmez) */
+  function loadFonts(readBytes) {
     if (faces) return Promise.resolve();
-    if (loading) return loading;
-    loading = Promise.all(FACES.map(async (f) => {
-      const src = root.RA_FONTS && root.RA_FONTS[f.file];
-      if (!src) throw new Error(`Yazı tipi bulunamadı: ${f.file}`);
-      const bytes = b64bytes(src);
-      const fontFace = new FontFace(f.family, bytes, { weight: String(f.weight) });
-      await fontFace.load();
-      document.fonts.add(fontFace);
-      return Object.assign({}, f, { fontFace, ttf: new RaPdf.TrueType(bytes, f.name) });
-    })).then((list) => { faces = list; });
+    if (!loading) {
+      loading = Promise.all(FACES.map(async (f) => {
+        let bytes;
+        if (AYAR.gomulu) bytes = embeddedBytes(f.file);
+        else {
+          const res = await readBytes(f.file);
+          if (!res.ok) throw new Error(`Yazı tipi okunamadı: ${f.file}`);
+          bytes = res.bytes;
+        }
+        const fontFace = new FontFace(f.family, bytes, { weight: String(f.weight) });
+        await fontFace.load();
+        return Object.assign({}, f, { fontFace, ttf: new RaPdf.TrueType(bytes, f.name) });
+      })).then((list) => {
+        faces = list;
+        if (AYAR.gomulu) for (const f of new Set(faces.map((x) => x.family))) useOnScreen(f);
+      }).finally(() => { loading = null; });
+    }
     return loading;
   }
 
-  function begin() { document.documentElement.classList.add('pdf-exporting'); }
-  function end() { document.documentElement.classList.remove('pdf-exporting'); }
+  /** Dizgiyi gömülecek yazı tipleriyle yapar; bitince end çağrılır */
+  function begin() {
+    for (const f of faces) document.fonts.add(f.fontFace);
+    document.documentElement.classList.add('pdf-exporting');
+  }
+
+  function end() {
+    document.documentElement.classList.remove('pdf-exporting');
+    if (faces) for (const f of faces) if (!onScreen.has(f)) document.fonts.delete(f.fontFace);
+  }
+
+  /** Bilgisayarda olmayan yazı tipi önizlemede de görünsün: PDF'tekiyle aynı dosya, aynı dizgi */
+  function useOnScreen(family) {
+    if (!faces) throw new Error('Önce loadFonts çağrılmalı');
+    for (const f of faces) {
+      if (f.family !== family || onScreen.has(f)) continue;
+      document.fonts.add(f.fontFace);
+      onScreen.add(f);
+    }
+  }
 
   /* ─── Yazı tipi seçimi ────────────────────────────────── */
 
   const chainCache = new Map();
 
-  function pickFace(family, weight) {
-    const fam = ALIAS[String(family).toLowerCase()] || family;
-    const own = faces.filter((f) => f.family === fam);
+  /** Tarayıcının seçtiği kesim (CSS ağırlık eşleştirmesi): tam ağırlık yoksa 400-500 arası önce 500'e kadar
+      kalına, sonra inceye; 400 altı inceye; 500 üstü kalına bakar. Calibri 600 → 700, Barlow 300 → 300. */
+  function pickFace(name, weight) {
+    const family = AYAR.takma[name.toLowerCase()] || name;
+    const own = faces.filter((f) => f.family === family);
     if (!own.length) return null;
-    const wanted = weight >= 700 ? 700 : weight >= 550 ? 600 : 400;
-    return own.find((f) => f.weight === wanted) || own.find((f) => f.weight === 700 && wanted === 600) || own[0];
+    const exact = own.find((f) => f.weight === weight);
+    if (exact) return exact;
+    const lighter = own.filter((f) => f.weight < weight).sort((a, b) => b.weight - a.weight);
+    const heavier = own.filter((f) => f.weight > weight).sort((a, b) => a.weight - b.weight);
+    if (weight >= 400 && weight <= 500) return heavier.find((f) => f.weight <= 500) || lighter[0] || heavier[0];
+    if (weight < 400) return lighter[0] || heavier[0];
+    return heavier[0] || lighter[0];
   }
 
   /** CSS sırasıyla yazı tipleri; bulunmayan harf sıradakinden alınır */
@@ -74,7 +135,7 @@
     const weight = parseInt(cs.fontWeight, 10) || 400;
     const names = cs.fontFamily.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, ''));
     const chain = [];
-    for (const name of [...names, 'Carlito', 'Selawik', 'RaSym']) {
+    for (const name of [...names, ...AYAR.yedek]) {
       const face = pickFace(name, weight);
       if (face && !chain.includes(face.ttf)) chain.push(face.ttf);
     }
@@ -187,31 +248,54 @@
     return { rgb, alpha };
   }
 
-  const toBlob = (canvas, type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
-  /** JPEG baytları. toBlob boş zamanda kodlar: arka plandaki sekmede (DOCX Toplu PDF çerçevesi dahil) görsel başına
-      ≈1 sn bekler; sayfa gizliyken eşzamanlı toDataURL kullanılır. */
-  async function jpegBytes(canvas, q) {
-    if (!document.hidden) return new Uint8Array(await (await toBlob(canvas, 'image/jpeg', q)).arrayBuffer());
-    const b64 = canvas.toDataURL('image/jpeg', q).split(',')[1];
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-    return out;
+  function loadImage(href) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('Görsel yüklenemedi'));
+      img.src = href;
+    });
   }
 
-  /** Görseli PDF'e hazırlar: fotoğraf (saydamlığı yok) → JPEG, saydam görsel → kayıpsız RGB + maske */
+  /** Sıradaki işe geçmeden önce tarayıcıya sıra verir (MessageChannel arka planda kısılmaz) */
+  function yieldTask() {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  }
+
+  /** JPEG baytları; kodlanamazsa null. toBlob boş zamanda kodlar: arka plandaki sekmede (DOCX Toplu PDF çerçevesi dahil)
+      görsel başına ≈1 sn bekler; sayfa gizliyken eşzamanlı toDataURL kullanılır. */
+  async function jpegBytes(canvas, quality) {
+    if (!document.hidden) {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+      return blob && new Uint8Array(await blob.arrayBuffer());
+    }
+    const bin = atob(canvas.toDataURL('image/jpeg', quality).split(',')[1] || '');
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out.length ? out : null;
+  }
+
+  /** Görseli PDF'e hazırlar: AYAR.foto kuralına uyan görsel JPEG, öbürleri kayıpsız RGB + maske */
   async function rasterize(href, widthMm, heightMm, state) {
-    const key = `${href}|${Math.ceil(widthMm / 20)}|${Math.ceil(heightMm / 20)}`;
+    const { foto } = AYAR;
+    const key = foto && foto.dpi ? `${href}|${Math.ceil(widthMm / 20)}|${Math.ceil(heightMm / 20)}` : href;
     if (state.images.has(key)) return state.images.get(key);
     const job = (async () => {
-      // load olayı: img.decode() gizli / ekran dışı çerçevede (DOCX Toplu PDF) dönmeyebilir
-      const img = new Image();
-      await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = href; });
+      // decode() yerine load olayı: arka plandaki sekmede ve gizli çerçevede (DOCX Toplu PDF) decode dönmeyebilir
+      const img = await loadImage(href);
       const isVector = /^data:image\/svg|\.svg(\?|$)/i.test(href);
       const maybeAlpha = isVector || /^data:image\/(png|gif|webp)|\.(png|gif|webp)(\?|$)/i.test(href) || state.pngHint(href);
-      const dpi = maybeAlpha ? MAX_IMAGE_DPI : MAX_PHOTO_DPI;
+      const dpi = foto && foto.dpi && !maybeAlpha ? foto.dpi : MAX_IMAGE_DPI;
       const limitW = Math.ceil((widthMm / 25.4) * dpi);
       const limitH = Math.ceil((heightMm / 25.4) * dpi);
+      // Vektör logoların doğal boyutu küçük olabilir: basım çözünürlüğünde çizilir
       const natW = img.naturalWidth || limitW;
       const natH = img.naturalHeight || limitH;
       const k = isVector ? Math.max(limitW / natW, limitH / natH) / 2 : Math.min(1, Math.max(limitW / natW, limitH / natH));
@@ -221,19 +305,14 @@
       canvas.width = w;
       canvas.height = h;
       const g = canvas.getContext('2d');
-      g.imageSmoothingQuality = 'high';
+      if (foto && foto.dpi) g.imageSmoothingQuality = 'high';
       g.drawImage(img, 0, 0, w, h);
-      if (maybeAlpha) {
-        const { data } = g.getImageData(0, 0, w, h);
-        let opaque = true;
-        for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) { opaque = false; break; }
-        if (!opaque) {
-          const { rgb, alpha } = splitPixels(data, w, h);
-          return { image: state.doc.addImage({ width: w, height: h, rgb, alpha }), naturalW: natW, naturalH: natH };
-        }
-      }
-      const jpeg = await jpegBytes(canvas, JPEG_QUALITY);
-      return { image: state.doc.addImage({ width: w, height: h, jpeg }), naturalW: natW, naturalH: natH };
+      const wantJpeg = !!foto && w * h >= (foto.enAz || 0);
+      // Türünden saydam olmadığı belli olan fotoğrafın pikselleri okunmaz (uzun fotoğraf eklerinde süreyi belirler)
+      const pixels = wantJpeg && foto.dpi && !maybeAlpha ? null : splitPixels(g.getImageData(0, 0, w, h).data, w, h);
+      const jpeg = wantJpeg && !(pixels && pixels.alpha) ? await jpegBytes(canvas, foto.kalite) : null;
+      const data = jpeg ? { jpeg } : pixels || splitPixels(g.getImageData(0, 0, w, h).data, w, h);
+      return { image: state.doc.addImage(Object.assign({ width: w, height: h }, data)), naturalW: natW, naturalH: natH };
     })().catch(() => {
       state.failedImages += 1;
       return null;
@@ -242,14 +321,20 @@
     return job;
   }
 
+  /** Öğedeki bütün <img>'ler yüklenene (ya da hata verene) kadar bekler; img.decode() gizli çerçevede dönmeyebilir */
+  const imagesReady = (el) => Promise.all([...el.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((resolve) => {
+    i.addEventListener('load', resolve, { once: true });
+    i.addEventListener('error', resolve, { once: true });
+  }))));
+
   /* ─── Yazı çizimi ─────────────────────────────────────── */
 
   /** Aynı yazı tipindeki ardışık harfleri tek parçada yazar */
-  function drawGlyphs(page, glyphs, size, y, thicken) {
+  function drawGlyphs(page, glyphs, size, y, thicken, skew) {
     let from = 0;
     for (let i = 1; i <= glyphs.length; i += 1) {
       if (i === glyphs.length || glyphs[i].ttf !== glyphs[from].ttf) {
-        page.text(glyphs[from].ttf, size, y, glyphs.slice(from, i), thicken);
+        page.text(glyphs[from].ttf, size, y, glyphs.slice(from, i), thicken, skew);
         from = i;
       }
     }
@@ -312,7 +397,7 @@
         const m = /matrix\(([^,]+),\s*([^,]+)/.exec(t);
         if (m) angle += (Math.atan2(parseFloat(m[2]), parseFloat(m[1])) * 180) / Math.PI;
       }
-      if (n.classList.contains('print-sheet')) break;
+      if (n.classList.contains(AYAR.sayfa)) break;
     }
     return ((Math.round(angle / 90) * 90) % 360 + 360) % 360;
   }
@@ -325,9 +410,11 @@
     if (!chars.length) return;
     const { page } = state;
     const chain = fontChain(cs);
-    const fontPx = parseFloat(cs.fontSize);
-    const size = fontPx * PX;
-    const ascent = ascentOf(cs);
+    // CSS zoom: ölçülen kutular yakınlaştırılmış, hesaplanan yazı boyu değil (ör. küçük kağıda sığdırılan kapak)
+    const zoom = el.currentCSSZoom || 1;
+    const size = parseFloat(cs.fontSize) * zoom * PX;
+    const ascent = ascentOf(cs) * zoom;
+    const skew = cs.fontStyle === 'italic' || cs.fontStyle.startsWith('oblique') ? AYAR.egim : 0;
     const map = casing(cs, el);
     const toX = (v) => (v - ctx.ox) * PX;
     const toY = (v) => (v - ctx.oy) * PX;
@@ -356,7 +443,7 @@
       page.save();
       if (up) page.transform(0, -1, 1, 0, originX, originY);
       else page.transform(0, 1, -1, 0, originX, originY);
-      drawGlyphs(page, glyphs, size, 0, thicken);
+      drawGlyphs(page, glyphs, size, 0, thicken, skew);
       page.restore();
       page.restore();
       return;
@@ -369,7 +456,7 @@
       if (!line.length) return;
       // Satır sonundaki boşluk çizilmez, satır başındaki taşma olmaz
       while (line.length && line[line.length - 1].ch.trim() === '') line.pop();
-      if (line.length) drawGlyphs(page, line, size, toY(lineTop + ascent), thicken);
+      if (line.length) drawGlyphs(page, line, size, toY(lineTop + ascent), thicken, skew);
       line = [];
     };
     for (const c of chars) {
@@ -393,8 +480,42 @@
 
   /* ─── HTML kutuları ───────────────────────────────────── */
 
+  /** Köşeleri yuvarlak dikdörtgen yolu (dört köşe aynı yarıçap) */
+  function roundRect(page, x, y, w, h, radius) {
+    if (!(w > 0 && h > 0)) return;
+    const r = Math.min(radius, w / 2, h / 2);
+    if (!(r > 0)) {
+      page.rect(x, y, w, h);
+      return;
+    }
+    const k = r * 0.4477153;
+    page.moveTo(x + r, y);
+    page.lineTo(x + w - r, y);
+    page.curveTo(x + w - k, y, x + w, y + k, x + w, y + r);
+    page.lineTo(x + w, y + h - r);
+    page.curveTo(x + w, y + h - k, x + w - k, y + h, x + w - r, y + h);
+    page.lineTo(x + r, y + h);
+    page.curveTo(x + k, y + h, x, y + h - k, x, y + h - r);
+    page.lineTo(x, y + r);
+    page.curveTo(x, y + k, x + k, y, x + r, y);
+    page.closePath();
+  }
+
+  /** Kenarlığın parçaları [başlangıç, uzunluk]: noktalı kare noktalarla (aralık = kalınlık), kesikli 3 × kalınlıkla */
+  function borderPieces(style, b, len) {
+    if (!AYAR.kesikli || (style !== 'dotted' && style !== 'dashed')) return [[0, len]];
+    const dash = style === 'dotted' ? b : 3 * b;
+    const step = 2 * dash;
+    const n = Math.max(1, Math.floor((len + dash) / step));
+    const lead = (len - (n * step - dash)) / 2;
+    const out = [];
+    for (let i = 0; i < n; i += 1) out.push([Math.max(0, lead + i * step), Math.min(dash, len - lead - i * step)]);
+    return out;
+  }
+
   function paintBox(el, cs, rect, ctx, state) {
     const { page } = state;
+    const zoom = el.currentCSSZoom || 1;
     const x = (rect.left - ctx.ox) * PX;
     const y = (rect.top - ctx.oy) * PX;
     const w = rect.width * PX;
@@ -403,42 +524,47 @@
     if (bg && w > 0 && h > 0) {
       page.save();
       setFill(page, bg, ctx.alpha);
-      const radius = Math.min(parseFloat(cs.borderTopLeftRadius) * PX || 0, w / 2, h / 2);
-      if (radius > 0) {
-        const k = radius * 0.4477153;
-        page.moveTo(x + radius, y);
-        page.lineTo(x + w - radius, y);
-        page.curveTo(x + w - k, y, x + w, y + k, x + w, y + radius);
-        page.lineTo(x + w, y + h - radius);
-        page.curveTo(x + w, y + h - k, x + w - k, y + h, x + w - radius, y + h);
-        page.lineTo(x + radius, y + h);
-        page.curveTo(x + k, y + h, x, y + h - k, x, y + h - radius);
-        page.lineTo(x, y + radius);
-        page.curveTo(x, y + k, x + k, y, x + radius, y);
-        page.closePath();
-      } else {
-        page.rect(x, y, w, h);
-      }
+      roundRect(page, x, y, w, h, parseFloat(cs.borderTopLeftRadius) * zoom * PX || 0);
       page.paint({ fill: true });
       page.restore();
+    }
+    if (AYAR.halka) {
+      const radius = Math.min(parseFloat(cs.borderTopLeftRadius) * zoom * PX || 0, w / 2, h / 2);
+      const b = parseFloat(cs.borderTopWidth) * zoom * PX;
+      if (radius > 0 && b > 0 && cs.borderTopStyle === 'solid' && ['Right', 'Bottom', 'Left'].every((n) =>
+        cs[`border${n}Width`] === cs.borderTopWidth && cs[`border${n}Style`] === 'solid' && cs[`border${n}Color`] === cs.borderTopColor)) {
+        const color = parseColor(cs.borderTopColor);
+        if (color) {
+          page.save();
+          setFill(page, color, ctx.alpha);
+          roundRect(page, x, y, w, h, radius);
+          roundRect(page, x + b, y + b, w - 2 * b, h - 2 * b, Math.max(0, radius - b));
+          page.paint({ fill: true, evenOdd: true });
+          page.restore();
+        }
+        return;
+      }
     }
     // Birleşik tablo kenarlığı hücre sınırının ortasına biner
     const collapsed = cs.display === 'table-cell' && cs.borderCollapse === 'collapse';
     const side = (name, draw) => {
-      const width = parseFloat(cs[`border${name}Width`]) * PX;
-      if (!(width > 0) || cs[`border${name}Style`] === 'none' || cs[`border${name}Style`] === 'hidden') return;
+      const width = parseFloat(cs[`border${name}Width`]) * zoom * PX;
+      const style = cs[`border${name}Style`];
+      if (!(width > 0) || style === 'none' || style === 'hidden') return;
       const color = parseColor(cs[`border${name}Color`]);
       if (!color) return;
       page.save();
       setFill(page, color, ctx.alpha);
-      draw(width);
+      draw(width, style);
       page.paint({ fill: true });
       page.restore();
     };
-    side('Top', (b) => page.rect(x, collapsed ? y - b / 2 : y, w, b));
-    side('Bottom', (b) => page.rect(x, collapsed ? y + h - b / 2 : y + h - b, w, b));
-    side('Left', (b) => page.rect(collapsed ? x - b / 2 : x, y, b, h));
-    side('Right', (b) => page.rect(collapsed ? x + w - b / 2 : x + w - b, y, b, h));
+    const across = (s, b, top) => borderPieces(s, b, w).forEach(([o, len]) => page.rect(x + o, top, len, b));
+    const down = (s, b, left) => borderPieces(s, b, h).forEach(([o, len]) => page.rect(left, y + o, b, len));
+    side('Top', (b, s) => across(s, b, collapsed ? y - b / 2 : y));
+    side('Bottom', (b, s) => across(s, b, collapsed ? y + h - b / 2 : y + h - b));
+    side('Left', (b, s) => down(s, b, collapsed ? x - b / 2 : x));
+    side('Right', (b, s) => down(s, b, collapsed ? x + w - b / 2 : x + w - b));
   }
 
   async function paintImg(el, cs, rect, ctx, state) {
@@ -447,29 +573,30 @@
     const boxW = rect.width * PX;
     const boxH = rect.height * PX;
     if (!(boxW > 0) || !(boxH > 0)) return;
-    const fit = cs.objectFit;
-    const res0 = await rasterize(href, boxW, boxH, state);
-    if (!res0) return;
+    const first = await rasterize(href, boxW, boxH, state);
+    if (!first) return;
+    const cover = cs.objectFit === 'cover';
     let w = boxW;
     let h = boxH;
-    if (fit === 'contain' || fit === 'scale-down' || fit === 'cover') {
-      const k = fit === 'cover' ? Math.max(boxW / res0.naturalW, boxH / res0.naturalH) : Math.min(boxW / res0.naturalW, boxH / res0.naturalH);
-      w = res0.naturalW * k;
-      h = res0.naturalH * k;
+    if (cover || cs.objectFit === 'contain' || cs.objectFit === 'scale-down') {
+      const k = (cover ? Math.max : Math.min)(boxW / first.naturalW, boxH / first.naturalH);
+      w = first.naturalW * k;
+      h = first.naturalH * k;
     }
     // Kırpılan görselde görünen alan büyüdükçe çözünürlük de artar
-    const res = fit === 'cover' && (w > boxW * 1.05 || h > boxH * 1.05) ? (await rasterize(href, w, h, state)) || res0 : res0;
+    const res = cover && (w > boxW * 1.05 || h > boxH * 1.05) ? (await rasterize(href, w, h, state)) || first : first;
     const pos = cs.objectPosition.split(/\s+/).map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : 0.5));
-    const x = (rect.left - ctx.ox) * PX + (boxW - w) * (pos[0] === undefined ? 0.5 : pos[0]);
-    const y = (rect.top - ctx.oy) * PX + (boxH - h) * (pos[1] === undefined ? 0.5 : pos[1]);
+    const left = (rect.left - ctx.ox) * PX;
+    const top = (rect.top - ctx.oy) * PX;
     const { page } = state;
     page.save();
-    if (fit === 'cover') {
-      page.rect((rect.left - ctx.ox) * PX, (rect.top - ctx.oy) * PX, boxW, boxH);
+    // cover: kutudan taşan kısım kesilir
+    if (cover) {
+      page.rect(left, top, boxW, boxH);
       page.clip();
     }
     page.alpha(ctx.alpha, 1);
-    page.image(res.image, x, y, w, h);
+    page.image(res.image, left + (boxW - w) * (pos[0] === undefined ? 0.5 : pos[0]), top + (boxH - h) * (pos[1] === undefined ? 0.5 : pos[1]), w, h);
     page.restore();
   }
 
@@ -741,42 +868,36 @@
 
   /* ─── Belge ───────────────────────────────────────────── */
 
-  /** Arayüze sıra verir. setTimeout arka plandaki sekmede ve gizli çerçevede saniyede bire kısılır;
-      MessageChannel iletisi kısılmaz (DocumentX motorundaki çözüm). */
-  const yieldTask = () => new Promise((resolve) => {
-    const ch = new MessageChannel();
-    ch.port1.onmessage = () => { ch.port1.close(); resolve(); };
-    ch.port2.postMessage(null);
-  });
-  /** Öğedeki bütün <img>'ler yüklenene (ya da hata verene) kadar bekler; img.decode() gizli çerçevede dönmeyebilir */
-  const imagesReady = (el) => Promise.all([...el.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((resolve) => {
-    i.addEventListener('load', resolve, { once: true });
-    i.addEventListener('error', resolve, { once: true });
-  }))));
+  /** Ekrandan ölçülen sayfa boyu (mm): AYAR.kagitlar'dakilere 1 mm yakınsa standart kağıda oturur */
+  function paperOf(w, h) {
+    const p = AYAR.kagitlar.find(([pw, ph]) => Math.abs(w - pw) < 1 && Math.abs(h - ph) < 1);
+    return p || [Math.round(w * 100) / 100, Math.round(h * 100) / 100];
+  }
 
   /**
-   * @param root içinde .print-sheet sayfaları olan, dizilmiş öğe
-   * @param options.onProgress (bitti, toplam)
+   * @param root içinde AYAR.sayfa sınıflı sayfalar olan, dizilmiş öğe
+   * @param options.title belge başlığı; options.producer üretici adı; options.onProgress (bitti, toplam)
+   * @param options.pngHint (href) → adresinden anlaşılmayan saydam görsel (ör. blob: adresindeki PNG)
    * @returns {{ bytes: Uint8Array, pages: number, missing: string[], failedImages: number }}
    */
   async function render(root, options) {
     const opts = options || {};
-    const doc = RaPdf.create({ title: opts.title, producer: 'Risk Analizi' });
-    const sheets = [...root.querySelectorAll('.print-sheet')];
+    const doc = RaPdf.create({ title: opts.title, producer: opts.producer || AYAR.uretici });
+    const sheets = AYAR.icIce ? [...root.querySelectorAll(`.${AYAR.sayfa}`)] : [...root.children].filter((el) => el.classList.contains(AYAR.sayfa));
     const state = { doc, page: null, images: new Map(), missing: new Set(), failedImages: 0, pngHint: opts.pngHint || (() => false) };
     baselineCache.clear();
     chainCache.clear();
     for (let i = 0; i < sheets.length; i += 1) {
       const rect = sheets[i].getBoundingClientRect();
-      state.page = doc.addPage(Math.round(rect.width * PX * 100) / 100, Math.round(rect.height * PX * 100) / 100);
+      state.page = doc.addPage(...paperOf(rect.width * PX, rect.height * PX));
       await paintElement(sheets[i], { ox: rect.left, oy: rect.top, alpha: 1 }, state);
       if (opts.onProgress) opts.onProgress(i + 1, sheets.length);
-      // Uzun belgede arayüz donmasın
+      // Uzun belgede arayüz donmasın. setTimeout değil: arka plandaki sekmede saniyede bire kısılır
       await yieldTask();
     }
     const bytes = await doc.save();
     return { bytes, pages: sheets.length, missing: [...state.missing], failedImages: state.failedImages };
   }
 
-  root.RaPdfDom = { loadFonts, begin, end, render, yieldTask, imagesReady, FACES };
+  root.RaPdfDom = { loadFonts, begin, end, render, useOnScreen, yieldTask, imagesReady, FACES };
 })(typeof self !== 'undefined' ? self : this);

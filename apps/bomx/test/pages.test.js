@@ -62,8 +62,9 @@ test('program kendi anahtarını sormaz: kurulum ekranı, anahtar girişi, bağl
 });
 
 test('PDF motoru yalnız gömülü Selawik yazı tiplerini yükler; yazı tipi ve logo dosyaları üretilmiş', () => {
+  // Motor ortak-kod/pdf'ten üretilir; BOMX'e özgü olan yüklediği yazı tipleridir (AYAR > yazilar)
   const dom = read('codes/pdf/pdf-dom.js');
-  const faces = dom.slice(dom.indexOf('const FACES'), dom.indexOf('];', dom.indexOf('const FACES')));
+  const faces = dom.slice(dom.indexOf('yazilar: ['), dom.indexOf(']', dom.indexOf('yazilar: [')));
   assert.doesNotMatch(faces, /Carlito/);
   for (const f of ['selawk.ttf', 'selawksb.ttf', 'selawkb.ttf']) assert.match(faces, new RegExp(f.replace('.', '\\.')));
   const fonts = read('codes/pdf/fonts.js');
@@ -77,12 +78,6 @@ test('PDF motoru yalnız gömülü Selawik yazı tiplerini yükler; yazı tipi v
   assert.ok(fs.existsSync(path.join(ROOT, 'assets/fonts/OFL-Selawik.txt')), 'yazı tipi lisansı');
 });
 
-test('PDF ve Excel P&PX motorlarıyla uyumlu: ortak zip yazıcı ve PDF dosyası', () => {
-  // P&PX ayrı projedir: BOMX'in yanındaki (../P&PX) ya da içindeki klasör; ikisi de yoksa karşılaştırma atlanır
-  const pidPdf = ['../P&PX', 'P&PX'].map((d) => path.join(ROOT, d, 'P-IDX/P&ID/codes/engine/pdf.js')).find((f) => fs.existsSync(f));
-  if (pidPdf) {
-    const norm = (t) => t.replace(/\r\n/g, '\n');
-    assert.equal(norm(read('codes/pdf/pdf.js')), norm(fs.readFileSync(pidPdf, 'utf8')), 'pdf.js P&PX ile aynı kalmalı');
-  }
+test('Excel çıktısı kendi zip yazıcısıyla', () => {
   assert.match(read('codes/xlsx.js'), /function writeZip\(entries\)/);
 });

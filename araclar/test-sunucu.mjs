@@ -20,6 +20,8 @@
    - Drive köprüsü (makine sayfası > Onayla → Drive): koruma Apps Script isteklerini /__test/drive'a yönlendirir; burası
      sahte köprüdür: test / belgeYukle'yi Kod.gs gibi denetler, PDF'i okuyup atar, aynı yol için aynı sahte dosya kimliğini
      döner (yerinde değişme). Hiçbir şey Google'a gitmez, diske yazılmaz. GET /__test/drive: son yüklemelerin özeti.
+   - KaliteX'in girişsiz okunamayan tabloları (formlar): koruma, Supabase 401 verince sorguyu /__test/arsiv/<tablo>'ya sorar;
+     yanıt bilgisayardaki docx-veri/kalitex arşivindendir (kalitex/_test-ortak/arsiv.mjs; KaliteX'in kendi test modları da).
    - Yalnız bu bilgisayardan açılır (127.0.0.1'i dinler, Host denetimi; başka siteden gelen istek reddedilir).
    Test: node araclar/test-modu-test.mjs */
 
@@ -33,6 +35,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { SITELER, yayindaMi } from './siteler.mjs';
+import { arsivTablosu, sorgula } from '../kalitex/_test-ortak/arsiv.mjs';
 
 const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KORUMA = path.join(KOK, 'araclar', 'test-koruma.js');
@@ -706,6 +709,10 @@ export async function baslat(secenek = {}) {
       const v = sahteKopru(Buffer.concat(parcalar).toString('utf8'), driveYuklenenler);
       gunluk(v.ok && v.id ? `☁ sahte Drive köprüsü: ${driveYuklenenler[0].yol} (${Math.round(v.boyut / 1024)} KB) alındı, atıldı` : `☁ sahte Drive köprüsü: ${v.ok ? 'test' : `ret: ${v.hata}`}`);
       return json(res, 200, v);
+    }
+    if (yol.startsWith('/__test/arsiv/')) {
+      const satirlar = arsivTablosu(yol.slice('/__test/arsiv/'.length));
+      return satirlar ? json(res, 200, sorgula(satirlar, url.searchParams, req.headers.range)) : hata(res, 404, 'Arşivde yok.');
     }
     if (yol.startsWith('/__test/github/')) {
       const api = new URL(`${yol.slice('/__test/github'.length)}${url.search}`, 'https://api.github.com');

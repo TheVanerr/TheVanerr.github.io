@@ -28,10 +28,11 @@ async function fetchChangedLines(ref) {
   }
 }
 
-async function loadChanges() {
+async function loadChanges(stale) {
   currentChanges = null;
   if (!outputOption('degisiklik_cubugu') || !currentGuideId) return;
-  currentChanges = await fetchChangedLines(changeBaseRef());
+  const changes = await fetchChangedLines(changeBaseRef());
+  if (!stale || !stale()) currentChanges = changes; // geç dönen eski okuma yeni kılavuzun çubuklarını bozmaz
 }
 
 function lineRangeChanged(set, from, to) {

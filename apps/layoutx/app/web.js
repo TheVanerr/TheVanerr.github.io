@@ -122,8 +122,24 @@ const LayoutWeb = (() => {
     if (rel.startsWith('views/')) return 'view';
     return ext === 'pdf' ? 'pdf' : ext === 'html' ? 'html' : ext === 'json' ? 'data' : (ext === 'step' || ext === 'stp') ? 'step' : 'other';
   }
+  /** Projenin depodaki son kayıt zamanı (ms): DOCX kabuğu okur ve saklar (kabuk/makine.js > docx_zamanlar); bilinmiyorsa 0 */
+  function docxZamani(name) {
+    try {
+      const k = (JSON.parse(localStorage.getItem('docx_zamanlar')) || {})[`layoutx|layout|${name}`];
+      return (k && k[1]) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  /** Projenin son değişikliği (sn). Depodan inen dosyanın zamanı indirme anıdır, sayılmaz: depodaki son kayıt, bu
+      tarayıcıdan gönderilen son değişiklik ve gönderilmeyi bekleyen dosyaların zamanından en yenisi; bilinmiyorsa 0 */
+  function updatedAt(name, files, { base, sent }) {
+    const waiting = files.filter((r) => tracked(r.path) && r.sha !== base[r.path]).map((r) => r.mtime || 0);
+    return Math.max(docxZamani(name), sent[name] || 0, ...waiting) / 1000;
+  }
   async function summaries() {
     const all = await allFiles();
+    const synced = await Sync.synced();
     const names = [...new Set(all.map((r) => projOf(r.path)).filter(Boolean))];
     const out = [];
     for (const name of names) {
@@ -140,10 +156,10 @@ const LayoutWeb = (() => {
         pdfs: files.filter((r) => r.path.endsWith('.pdf')).map((r) => r.path.split('/').pop()),
         htmls: files.filter((r) => /(-Layout.*| INSTALLATION LAYOUT)\.html$/.test(r.path)).map((r) => r.path.split('/').pop()),
         doc: { exists: false },
-        updated: Math.max(...files.map((r) => r.mtime)) / 1000, job: null
+        updated: updatedAt(name, files, synced), job: null
       });
     }
-    return out.sort((a, b) => b.updated - a.updated);
+    return out.sort((a, b) => b.updated - a.updated || b.name.localeCompare(a.name));
   }
   async function detail(name) {
     const vr = await veriRec(name);
@@ -333,6 +349,59 @@ const LayoutWeb = (() => {
       return v;
     };
   }
+  /* İSTEK ▼ kaynak ortak-kod/depo/github.js (araclar/ortak-yaz.mjs yazar), elle değiştirmeyin */
+  const TIMEOUT_MS = 45000;
+  /** Gönderirken en yavaş sayılan bağlantı: 20 KB/sn */
+  const UPLOAD_BYTES_PER_MS = 20;
+
+  /**
+   * Süre sınırlı istek: takılan bağlantı eşitlemeyi (ve ilk açılışı) sonsuza dek bekletmez.
+   * Sınır toplam süreye değil sessizliğe konur: gelen her parça süreyi yeniden başlatır, yavaş bağlantıda büyük dosya
+   * da iner. Gönderirken ilerleme görünmediği için süre gövdenin boyuyla uzar.
+   * @returns { status, ok, headers, bytes }. Ağ hatası atılır; süre dolduysa hatanın timedOut'u doğrudur.
+   */
+  async function request(fetchFn, url, init, quietMs) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer = null;
+    let expire = null;
+    const deadline = new Promise((resolve, reject) => { expire = reject; });
+    deadline.catch(() => { /* bekleyen yokken dolarsa uyarı vermesin */ });
+    // Süre dolunca istek iptal edilir; iptali dinlemeyen bağlantıda da bekleme kesin biter
+    const arm = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        expire(Object.assign(new Error('timeout'), { timedOut: true }));
+        if (ctrl) ctrl.abort();
+      }, ms);
+    };
+    const inTime = (promise) => Promise.race([promise, deadline]);
+    try {
+      arm(quietMs + (init.body ? init.body.length / UPLOAD_BYTES_PER_MS : 0));
+      const res = await inTime(fetchFn(url, Object.assign({}, init, ctrl ? { signal: ctrl.signal } : {})));
+      arm(quietMs);
+      const parts = [];
+      if (res.body && res.body.getReader) {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await inTime(reader.read());
+          if (done) break;
+          parts.push(value);
+          arm(quietMs);
+        }
+      } else parts.push(new Uint8Array(await inTime(res.arrayBuffer())));
+      const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) {
+        bytes.set(p, at);
+        at += p.length;
+      }
+      return { status: res.status, ok: res.ok, headers: res.headers, bytes };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  /* İSTEK ▲ */
+
   /** klasor: ortak depoda (docx-veri) programın klasörü; okunan yollar klasöre göre, yazılanlara klasör eklenir */
   function remote(repo, token, klasor) {
     const [owner, name] = String(repo || '').trim().split('/');
@@ -347,19 +416,21 @@ const LayoutWeb = (() => {
     async function send(method, path, body, allow) {
       let r;
       try {
-        r = await fetch(base + path, {
+        r = await request((...a) => fetch(...a), base + path, {
           method, cache: 'no-store',
           headers: Object.assign({ Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
             token ? { Authorization: `Bearer ${token}` } : {}, body ? { 'Content-Type': 'application/json' } : {}),
           body: body ? JSON.stringify(body) : undefined
-        });
+        }, TIMEOUT_MS);
       } catch (e) {
-        throw new GHError(t('İnternet bağlantısı yok ya da GitHub\'a ulaşılamıyor. Değişiklikler bu tarayıcıda bekliyor.'), { offline: true });
+        throw new GHError(e && e.timedOut ? t('GitHub zamanında yanıt vermedi. Değişiklikler bekliyor, yeniden denenecek.')
+          : t('İnternet bağlantısı yok ya da GitHub\'a ulaşılamıyor. Değişiklikler bu tarayıcıda bekliyor.'), { offline: true });
       }
+      const txt = new TextDecoder().decode(r.bytes);
       if (allow && allow.includes(r.status)) return null;
       if (!r.ok) {
         let detail = '';
-        try { detail = (await r.json()).message || ''; } catch (e) { /* gövde yok */ }
+        try { detail = JSON.parse(txt).message || ''; } catch (e) { /* gövde yok */ }
         const retry = Number(r.headers.get('retry-after')) || 0;
         const limited = retry > 0 || r.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
         // ortak anahtar geçersiz, süresi dolmuş, yazma izni ya da docx-veri erişimi yok: düzeltilecek yer DOCX ana ekranı
@@ -369,7 +440,6 @@ const LayoutWeb = (() => {
         if (r.status >= 500) throw new GHError(t('GitHub şu an yanıt vermiyor. Değişiklikler bekliyor.'), { offline: true });
         throw new GHError(`GitHub ${r.status}: ${detail}`);
       }
-      const txt = await r.text();
       return txt ? JSON.parse(txt) : null;
     }
     async function info() {
@@ -490,6 +560,11 @@ const LayoutWeb = (() => {
     }
     const token = sharedToken;   // yalnız DOCX'in ortak anahtarı
     const connected = () => !!(state && token());
+    /** base: depodaki son bilinen dosyalar (yol → kimlik) · sent: bu tarayıcıdan son gönderim (proje → ms) */
+    async function synced() {
+      const s = await load();
+      return { base: s.base || {}, sent: s.sent || {} };
+    }
     let R0 = null;   // { key, R }: klasör ağacı önbelleği eşitlemeler arasında kalır
 
     async function localMap() {
@@ -617,6 +692,8 @@ const LayoutWeb = (() => {
         if (rows.length) {
           head = await R.commit(head, rows, `LayoutX: ${rows.length} dosya (web)`);
           rows.forEach((r) => { if (r.sha === null) delete theirs[r.path]; else theirs[r.path] = r.sha; });
+          state.sent = Object.assign({}, state.sent);
+          rows.forEach((r) => { const n = projOf(r.path); if (n) state.sent[n] = head.at * 1000; });
         }
       }
       state.base = base;
@@ -685,7 +762,7 @@ const LayoutWeb = (() => {
       setInterval(() => { if (connected() && (state.retryAt || 0) <= Date.now() / 1000) sync(); }, 60000);
       if (connected()) trigger(1500);
     }
-    return { status, sync, trigger, keyChanged, start, isBusy: () => busy };
+    return { status, sync, synced, trigger, keyChanged, start, isBusy: () => busy };
   })();
 
   /* ─────────────── /api karşılığı ─────────────── */

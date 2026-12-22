@@ -47,18 +47,24 @@
     }
   }
 
-  /** Önizlemede açık PDF'in projesi: bırakınca belirlenir, ayarı her üretimden sonra güncellenir */
+  /** Önizlemede açık PDF'in projesi: bırakınca belirlenir, ayarı her üretimden sonra güncellenir. Projesinden açılan
+      belge yalnız ayarı değişince yazılır: bakmak projeyi değiştirmez (onaylı şema "değişti" görünmesin). */
+  let acilisAyari = null;
   async function acikBelge(dosya, bayt, klasor) {
     hal.proje = klasor || null;
     projeYaz();
-    const r = await kaynakKoy(dosya, bayt, { klasor });
+    acilisAyari = klasor ? JSON.stringify(suankiAyar()) : null;
+    if (klasor) return;
+    const r = await kaynakKoy(dosya, bayt, {});
     if (r && hal.dosya === dosya) { hal.proje = r.klasor; projeYaz(); }
   }
   let ayarZaman = null;
   olay.on("uretildi", () => {
     clearTimeout(ayarZaman);
     ayarZaman = setTimeout(() => {
-      if (hal.proje && hal.dosya && acik()) kaynakKoy(hal.dosya, hal.kaynakBayt, { klasor: hal.proje });
+      if (!hal.proje || !hal.dosya || !acik() || JSON.stringify(suankiAyar()) === acilisAyari) return;
+      acilisAyari = null;
+      kaynakKoy(hal.dosya, hal.kaynakBayt, { klasor: hal.proje });
     }, 1500);
   });
 
@@ -66,6 +72,7 @@
   async function ciktiKoy(sec) {
     if (!acik()) return null;
     clearTimeout(ayarZaman);
+    acilisAyari = null;
     return ProjeKayit.ciktiKoy({
       depo: depo(), klasor: sec.klasor, kaynakAdi: sec.kaynakDosya.name, kaynakBayt: sec.kaynakBayt,
       ad: sec.ad, tarih: $("tarih").value, tasarim: Tasarim.secimOku(), cikti: sec.cikti, kim: kim(),

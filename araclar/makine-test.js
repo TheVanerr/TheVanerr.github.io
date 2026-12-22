@@ -62,7 +62,11 @@ test('yol kuralları: her uygulamanın belgesi ve açılış adresi', () => {
     { hash: '#ac=pnomatik&proje=1234567-ORNEK-KBN%202B%201650' });
   assert.strictEqual(new URLSearchParams(e('ppx', 'P&ID/projects/1234567-ORNEK & CO-KBN/pid/cizim.json').ac.hash.slice(1)).get('proje'),
     '1234567-ORNEK & CO-KBN', 'adres parçasından aynen geri okunur');
-  assert.strictEqual(e('ppx', 'P&ID/projects/1234567-ORNEK-KBN 2B 1650/proje.json'), null, 'çizimsiz proje belge değildir');
+  const yan = { uygulama: 'ppx', tur: 'pid', ad: '1234567-ORNEK-KBN 2B 1650', anahtar: '1234567-ORNEK-KBN 2B 1650', yan: true };
+  assert.deepStrictEqual(e('ppx', 'P&ID/projects/1234567-ORNEK-KBN 2B 1650/proje.json'), yan, 'antet: çizimin yan dosyası');
+  assert.deepStrictEqual(e('ppx', 'PNOMATIK/projects/1234567-ORNEK-KBN 2B 1650/proje.json'), { ...yan, tur: 'pnomatik' });
+  assert.strictEqual(e('ppx', 'P&ID/projects/1234567-ORNEK-KBN 2B 1650/pid/cikti/a.pdf'), null, 'çıktı belgenin parçası değildir');
+  assert.ok(C.yanMi('ppx', 'P&ID/projects/x/proje.json') && !C.yanMi('ppx', 'P&ID/projects/1234567-X-Y/pid/cizim.json') && !C.yanMi('bomx', 'BOM/projeler/1234567-X-Y/proje.json'));
   assert.strictEqual(e('ppx', 'ML/kayitlar/1234567.json').tur, 'kodlar');
   assert.deepStrictEqual(e('ppx', 'ML/kayitlar/1234567.json').ac, { hash: '#ac=pid&makine=1234567' }, 'makinenin kendi kaydı açılır');
   assert.strictEqual(e('ppx', 'ML/kayitlar/kodlar.json'), null);
@@ -153,6 +157,22 @@ test('toplama: belgeler seriye göre makineye, makine adı oylamayla', () => {
   assert.strictEqual(w.model, 'LYM 1150', 'klasör adı yoksa dosyanın içinden');
   assert.strictEqual(w.firma, 'FIRMAA', 'içerikteki tam ad da firma koduna döner');
   assert.deepStrictEqual(w.turler, ['sema', 'garanti']);
+});
+
+test('antet (proje.json) P&ID ve pnömatiğin parçasıdır: değişince belge değişir, tek başına belge değildir', () => {
+  const k = (yol, ek) => Object.assign({ uygulama: 'ppx', yol, uzak: true, sha: 'c', zaman: 100 }, ek || {});
+  const PID = 'P&ID/projects/1234567-ORNEK-KBN 2B 1650';
+  const PNO = 'PNOMATIK/projects/1234567-ORNEK-KBN 2B 1650';
+  const antet = k(`${PID}/proje.json`, { sha: 'a', bekliyor: true, zaman: 300, yerel: true });
+  for (const sira of [[antet, k(`${PID}/pid/cizim.json`)], [k(`${PID}/pid/cizim.json`), antet]]) {
+    const [m] = C.topla([...sira, k(`${PNO}/pnomatik/cizim.json`), k(`${PNO}/proje.json`)]);
+    const [pid, pno] = m.belgeler;
+    assert.deepStrictEqual(m.belgeler.map((b) => b.tur), ['pid', 'pnomatik']);
+    assert.deepStrictEqual(pid.dosyalar.map((f) => [f.yol, f.sha]), [[`${PID}/pid/cizim.json`, 'c'], [`${PID}/proje.json`, 'a']], 'önce belgenin kendisi');
+    assert.deepStrictEqual([pid.bekliyor, pid.zaman, pno.bekliyor, pno.zaman], [true, 300, false, 100], 'yalnız anteti değişen belge gönderilmemiştir');
+    assert.strictEqual(m.bekleyen, 1);
+  }
+  assert.deepStrictEqual(C.topla([antet]), [], 'çizimi olmayan proje listeye girmez');
 });
 
 test('sıralama ve arama', () => {

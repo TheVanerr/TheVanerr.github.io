@@ -621,6 +621,130 @@ async function docxPdfTests(browser, base) {
   await ctx.close();
 }
 
+/* ── Kılavuz değiştirme: önceki kılavuz görünmez, yalnız son istenen açılır, veri karışmaz ── */
+async function guideSwitchTests(browser, base) {
+  section('Kılavuz değiştirme (DOCX makine sayfasından peş peşe açma)');
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errors = collectErrors(page);
+  page.on('dialog', d => d.accept());
+  const src = 'codes/test/fixtures/projects/DEMO-KNV-40';
+  await page.goto(base + '/codes/index.html');
+  await page.waitForSelector('#dxConnect', { timeout: 15000 });
+  check('klasör sorulurken "Kılavuz açılıyor" yazmaz', await page.evaluate(() => !document.body.classList.contains('guide-opening')));
+  await page.evaluate(() => localStorage.setItem('dx.lastGuide', JSON.stringify('proje:DEMO-KNV-40')));
+  await H.mountWorkspace(page, H.workspaceFiles({ 'DEMO-KNV-40': src, 'DEMO-KNV-41': src }));
+  await page.waitForFunction(() => shownGuideId === 'proje:DEMO-KNV-40' && document.querySelectorAll('#pagesContainer .a4-page').length > 2, null, { timeout: 30000 });
+  await page.evaluate(() => {
+    window.__ekran = () => {
+      const p = [...document.querySelectorAll('#pagesContainer [data-src]')].map(e => (e.dataset.src.match(/^projects\/([^/]+)\//) || [])[1]).filter(Boolean);
+      return [...new Set(p)].join('+');
+    };
+    window.__yavas = (ad, ms, kimde) => { // ilgili çağrı bu kılavuzda gecikir
+      const asil = window.dxApi[ad];
+      window.dxApi[ad] = async (...a) => { const r = await asil.apply(window.dxApi, a); if (a[0] === kimde) await new Promise(res => setTimeout(res, ms)); return r; };
+      return () => { window.dxApi[ad] = asil; };
+    };
+  });
+
+  const gecis = await page.evaluate(async () => {
+    const alan = document.getElementById('contentArea');
+    alan.scrollTop = 1500;
+    const once = alan.scrollTop;
+    const p = onModelChange('proje:DEMO-KNV-41');
+    const gizli = getComputedStyle(document.getElementById('pagesContainer')).visibility;
+    const yazi = getComputedStyle(alan, '::before').content;
+    await p;
+    return { once, gizli, yazi, ekran: __ekran(), sonra: alan.scrollTop, gorunur: getComputedStyle(document.getElementById('pagesContainer')).visibility };
+  });
+  check('açılırken önceki kılavuz görünmez, "Kılavuz açılıyor…" yazar; yenisi kapaktan başlar',
+    gecis.once > 500 && gecis.gizli === 'hidden' && /açılıyor/.test(gecis.yazi) && gecis.ekran === 'DEMO-KNV-41' && gecis.sonra === 0 && gecis.gorunur === 'visible', JSON.stringify(gecis));
+
+  const yer = await page.evaluate(async () => {
+    const alan = document.getElementById('contentArea');
+    alan.scrollTop = 900;
+    const p = reloadGuideFromDisk({ preserveScroll: true });
+    const gizli = getComputedStyle(document.getElementById('pagesContainer')).visibility;
+    await p;
+    return { gizli, yer: alan.scrollTop };
+  });
+  check('aynı kılavuz yenilenirken görünür kalır ve yer korunur', yer.gizli === 'visible' && yer.yer === 900, JSON.stringify(yer));
+
+  const yaris = await page.evaluate(async () => {
+    const geri = __yavas('getGuide', 500, 'proje:DEMO-KNV-40');
+    const a = onModelChange('proje:DEMO-KNV-40');
+    const b = onModelChange('proje:DEMO-KNV-41');
+    await Promise.all([a, b]);
+    geri();
+    return { ekran: __ekran(), secili: currentGuideId, proje: currentProjectRel, acik: document.body.classList.contains('guide-opening') };
+  });
+  check('peş peşe seçilince geç okunan eski kılavuz yenisinin üzerine gelmez',
+    yaris.ekran === 'DEMO-KNV-41' && yaris.secili === 'proje:DEMO-KNV-41' && /DEMO-KNV-41$/.test(yaris.proje) && !yaris.acik, JSON.stringify(yaris));
+
+  const resim = await page.evaluate(async () => {
+    const asil = preloadImages;
+    let ilk = true;
+    // İlk çizim resimleri beklerken ikinci kılavuz istenir ve önce biter
+    preloadImages = async (s) => { const bekle = ilk; ilk = false; await asil(s); if (bekle) await new Promise(r => setTimeout(r, 900)); };
+    const a = onModelChange('proje:DEMO-KNV-40');
+    await new Promise(r => setTimeout(r, 300));
+    const b = onModelChange('proje:DEMO-KNV-41');
+    await Promise.all([a, b]);
+    preloadImages = asil;
+    return { ekran: __ekran(), bolumler: lastRender.tree === lastGuideCache.tree, ilk };
+  });
+  check('resimleri geç gelen eski çizim ekrana ve bölüm listesine konmaz', resim.ekran === 'DEMO-KNV-41' && resim.bolumler && !resim.ilk, JSON.stringify(resim));
+
+  const cikti = await page.evaluate(async () => {
+    exportRunning = true;
+    const a = onModelChange('proje:DEMO-KNV-41');
+    const b = onModelChange('proje:DEMO-KNV-40');
+    await new Promise(r => setTimeout(r, 450));
+    const sirada = currentGuideId + ' ' + __ekran();
+    await onModelChange(currentGuideId, { forExport: true });
+    const kendi = __ekran();
+    exportRunning = false;
+    await Promise.all([a, b]);
+    return { sirada, kendi, sonra: currentGuideId + ' ' + __ekran() };
+  });
+  check('çıktı alınırken kılavuz değişmez; çıktı bitince son seçilen açılır',
+    cikti.sirada === 'proje:DEMO-KNV-41 DEMO-KNV-41' && cikti.kendi === 'DEMO-KNV-41' && cikti.sonra === 'proje:DEMO-KNV-40 DEMO-KNV-40', JSON.stringify(cikti));
+
+  const pencere = await page.evaluate(async () => {
+    openDocSettings();
+    const acildi = document.getElementById('dsOverlay').style.display;
+    await openEditorForView();
+    await new Promise(r => setTimeout(r, 400));
+    const duzenleyici = isEditorOpen();
+    await onModelChange('proje:DEMO-KNV-41');
+    const temiz = { ayar: document.getElementById('dsOverlay').style.display, duzenleyici: isEditorOpen() };
+    await openEditorForView();
+    await new Promise(r => setTimeout(r, 400));
+    const metin = edEls().text;
+    metin.value += '\nkaydedilmemiş satır';
+    await onModelChange('proje:DEMO-KNV-40');
+    const kirli = isEditorOpen();
+    closeEditor(true);
+    return { acildi, duzenleyici, temiz, kirli };
+  });
+  check('önceki kılavuzun ayar penceresi ve değişmemiş düzenleyici kapanır; kaydedilmemiş metin açık kalır',
+    pencere.acildi === 'flex' && pencere.duzenleyici && pencere.temiz.ayar === 'none' && !pencere.temiz.duzenleyici && pencere.kirli, JSON.stringify(pencere));
+
+  const yok = await page.evaluate(async () => {
+    await onModelChange('proje:YOK');
+    const kart = document.getElementById('pagesContainer').innerText.trim();
+    await setViewMode('html');
+    const html = document.getElementById('pagesContainer').innerText.trim();
+    await setViewMode('pdf');
+    return { kart, html, acik: document.body.classList.contains('guide-opening') };
+  });
+  check('bulunamayan kılavuzda bilgi kartı durur; görünüm değişince önceki kılavuz geri gelmez',
+    /bulunamadı/.test(yok.kart) && yok.html === yok.kart && !yok.acik, JSON.stringify(yok));
+
+  const real = errors.filter(m => !/favicon/.test(m));
+  check('konsolda hata yok (kılavuz değiştirme)', real.length === 0, real.join(' | '));
+  await page.close();
+}
+
 /* ── 3) Web kılavuzu davranışı ── */
 async function webManualTests(browser, html) {
   section('Web kılavuzu (tek dosya)');
@@ -786,6 +910,7 @@ async function previewTests(browser) {
     await folderPickTests(browser, base);
     const webHtml = await uiTests(browser, base);
     await docxPdfTests(browser, base);
+    await guideSwitchTests(browser, base);
     await webManualTests(browser, webHtml);
     await nativeGitTests(browser);
     await previewTests(browser);

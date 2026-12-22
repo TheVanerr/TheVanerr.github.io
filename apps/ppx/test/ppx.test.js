@@ -9,7 +9,7 @@ const PpxFs = require('../ortak/ppx-fs.js');
 const PpxGitHub = require('../ortak/ppx-github.js');
 const PidHost = require('../P-IDX/P&ID/codes/host.js');
 const PnxHost = require('../PNOMATIKX/PNOMATIK/codes/host.js');
-const { createFakeGitHub, blobSha } = require('./fake-github.js');
+const { createFakeGitHub, blobSha } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const ROOT = path.join(__dirname, '..');
 const text = (s) => new TextEncoder().encode(s);
@@ -809,7 +809,8 @@ test('ana ekranda program verilerini güncelle: önce eşitler, onayda yeniden k
 
 /* ─── İki programın ortak davranışı ─────────────────────── */
 
-test('Pnömatik PDF motoru P&ID ile aynı: dosyalar, stil kuralı ve yazı tipleri yerinde', () => {
+// Motorun kendisi iki programda da ortak-kod/pdf'ten üretilir (araclar/ortak-test.mjs aynı kaldığını denetler)
+test('Pnömatik PDF motoru: yükleme sırası, stil kuralı ve yazı tipleri P&ID ile aynı', () => {
   const pid = path.join(ROOT, 'P-IDX/P&ID');
   const pnx = path.join(ROOT, 'PNOMATIKX/PNOMATIK');
   // Bu kural olmazsa sayfalar ölçülemez, PDF boş çıkar
@@ -817,8 +818,6 @@ test('Pnömatik PDF motoru P&ID ile aynı: dosyalar, stil kuralı ve yazı tiple
   const html = fs.readFileSync(path.join(pnx, 'codes/cizim.html'), 'utf8');
   assert.ok(html.indexOf('engine/pdf.js') < html.indexOf('engine/pdf-dom.js') && html.indexOf('engine/pdf-dom.js') < html.indexOf('engine/app.js'));
   assert.deepEqual(fs.readdirSync(path.join(pnx, 'assets/fonts')).sort(), fs.readdirSync(path.join(pid, 'assets/fonts')).sort());
-  const read = (root) => fs.readFileSync(path.join(root, 'codes/engine/pdf.js'), 'utf8').replace(/\r\n/g, '\n');
-  assert.equal(read(pnx), read(pid), 'pdf.js iki programda aynı kalmalı');
 });
 
 test('PDF sırası iki programda da kapak, çizim sayfaları, açıklama sayfaları; numaralar sıraya uyar', () => {

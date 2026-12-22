@@ -9,7 +9,7 @@ const PpxKabuk = require('../pwa/ppx-kabuk.js');
 const PpxDb = require('../ortak/ppx-db.js');
 const PpxFs = require('../ortak/ppx-fs.js');
 const PpxGitHub = require('../ortak/ppx-github.js');
-const { createFakeGitHub, blobSha } = require('./fake-github.js');
+const { createFakeGitHub, blobSha } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const ROOT = path.join(__dirname, '..');
 const SCOPE = 'https://ben.github.io/P-PX/';
@@ -642,7 +642,7 @@ function countingLocal() {
 
 test('hız: klasör görünümü veritabanını her soruda baştan okumaz, bu sekmedeki yazma hemen görünür', async () => {
   const { local, counts } = countingLocal();
-  const db = PpxDb.createDb({ local });
+  const db = PpxDb.createDb({ local, channel: `ppx-hiz-${Date.now()}` }); // uygulamadaki gibi kanallı
   await db.write('P&ID/projects/A/proje.json', text('{}'));
   await db.write('P&ID/assets/fonts/buyuk.ttf', new Uint8Array(500000));
   const root = PpxFs.createRoot(db);

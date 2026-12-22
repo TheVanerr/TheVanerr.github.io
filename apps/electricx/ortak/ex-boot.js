@@ -127,14 +127,14 @@
         chip.href = anaUrl;
         chip.target = '_top';
         chip.title = 'Ana ekran: veritabanı ve yedek';
-        chip.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:900;padding:5px 10px;border-radius:6px;font:12px 'Segoe UI',system-ui,sans-serif;background:#23272f;color:#c6cbd5;border:1px solid #2f343e;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:460px;text-decoration:none";
+        chip.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:900;padding:5px 10px;border-radius:6px;font:12px 'Segoe UI',system-ui,sans-serif;background:#1b1f27;color:#c6ccd7;border:1px solid #232934;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:460px;text-decoration:none";
         document.body.appendChild(chip);
       }
       const { text, cls } = chipText(status);
       // Anahtar yoksa ya da geçersizse köşe yazısı DOCX ana ekranına (Veri bağlantısı) götürür
       chip.href = !onizleme.acik && (status.mode === 'local' || status.auth) ? docxUrl : anaUrl;
       chip.textContent = text;
-      chip.style.color = cls.includes('err') ? '#ff8585' : cls.includes('warn') ? '#ffd479' : '#c6cbd5';
+      chip.style.color = cls.includes('err') ? '#ff8a90' : cls.includes('warn') ? '#f7cf83' : '#c6ccd7';
     });
   }
 

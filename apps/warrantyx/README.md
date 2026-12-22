@@ -88,7 +88,7 @@ Başka bir bilgisayarda DOCX'i açıp ana ekrandaki Veri bağlantısına anahtar
 
 **DOCX Toplu PDF:** DOCX makine sayfası programı gizli çerçevede `index.html?docx-pdf=1` ile açar ve `window.DocxPdf.uret({ tur: 'garanti' | 'ce', ad, dosyalar })` ile belgenin PDF'ini bayt olarak alır (`codes/app.js` > `docxUret`, `pdfOlustur`'u kullanır). Bütün diller (TR, EN, DE) tek PDF'te, PDF penceresinin sırasıyla; bölümler belgede seçili olanlar. İndirme, kayıt penceresi ve depoya yazma yoktur; imzasız CE belgesine imza atanmaz (PDF imzasız olur, uyarı döner).
 
-PDF yazdırma penceresi olmadan doğrudan üretilir (P&ID motorundaki `pdf.js` / `pdf-dom.js`). Ekrandaki her kutu, çizgi ve harf ölçülüp aynı yere çizilir. Sayfalar vektördür, yazı seçilip aranabilir. Yazı tipleri gömülüdür (Calibri yerine ölçüleri aynı Carlito, Segoe UI yerine Selawik), bu yüzden belge her bilgisayarda aynı görünür. 3 dilli 13 sayfalık belge yaklaşık 120 KB'dir.
+PDF yazdırma penceresi olmadan doğrudan üretilir (ortak motor `pdf.js` / `pdf-dom.js`, deponun kökündeki `ortak-kod/pdf/`'ten üretilir). Ekrandaki her kutu, çizgi ve harf ölçülüp aynı yere çizilir. Sayfalar vektördür, yazı seçilip aranabilir. Yazı tipleri gömülüdür (Calibri yerine ölçüleri aynı Carlito, Segoe UI yerine Selawik), bu yüzden belge her bilgisayarda aynı görünür. 3 dilli 13 sayfalık belge yaklaşık 120 KB'dir.
 
 ## Depodaki düzen
 
@@ -133,9 +133,9 @@ Seri No değişince dosya da yeni adla yazılır, eskisi silinir. Eski sürümle
 | `codes/ce.js`, `codes/ce.css` | CE belgesi: taranmış belgenin düzeni (ölçü tablosu), CE işareti (vektör), imza |
 | `codes/metin.js` | Garanti belgesi ve CE belgesi TR, EN, DE metinleri |
 | `codes/kayit.js` | Belge ve ayar şeması, depo yolları, dosya adı |
-| `codes/pdf.js`, `codes/pdf-dom.js` | Vektörel PDF motoru (P&ID'den; JPEG görsel ve `object-fit: cover` eki, ileride fotoğraf için) |
+| `codes/pdf.js`, `codes/pdf-dom.js` | Vektörel PDF motoru (`ortak-kod/pdf/`'ten üretilir, elle değiştirilmez); ELECTRICX'in pano listesi de bu dosyaları yükler |
 | `codes/tema.css` | Arayüz teması (koyu tema, Dolfin kırmızısı) |
-| `ortak/` | Veritabanı (`wx-db.js`), GitHub bağlantısı (`wx-github.js`), açılış ve DOCX'teki ortak anahtarla bağlantı (`wx-boot.js`) |
+| `ortak/` | Veritabanı (`wx-db.js`) ve GitHub bağlantısı (`wx-github.js`), ikisi de `ortak-kod/depo/`'dan üretilir; açılış ve DOCX'teki ortak anahtarla bağlantı (`wx-boot.js`) |
 | `assets/` | Dolfin logosu, yazı tipleri (OFL lisanslı: Carlito, Selawik, Caladea, Barlow) ve gömülü kopyaları; imza yoktur |
 | `tools/gomulu-uret.js` | `assets/gomulu-*.js` üreticisi |
 | `tools/imza-ayir.py` | İmza sayfasını tek tek saydam PNG imzalara ayırır (`imzalar/`, depoya gitmez) |
@@ -149,7 +149,7 @@ Seri No değişince dosya da yeni adla yazılır, eskisi silinir. Eski sürümle
 
 ## Sınırlar
 
-- **Erişim anahtarı** DOCX'in ortak anahtarıdır, yalnız bu tarayıcıda saklanır (`docx_github`). Dosyadan açılan programda bilgisayardaki başka bir yerel HTML dosyası da onu okuyabilir. Yayındaki programda anahtarı yalnız `thevanerr.github.io` altındaki sayfalar okuyabilir, yani sizin diğer yayındaki araçlarınız. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır. Süresi dolunca DOCX ana ekranındaki Veri bağlantısından yenilenir.
+- **Erişim anahtarı** DOCX'in ortak anahtarıdır, bu tarayıcıda (`docx_github`; DOCX'te Google ile giriş yapıldıysa hesapta da) saklanır. Dosyadan açılan programda bilgisayardaki başka bir yerel HTML dosyası da onu okuyabilir. Yayındaki programda anahtarı yalnız `thevanerr.github.io` altındaki sayfalar okuyabilir, yani sizin diğer yayındaki araçlarınız. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır. Süresi dolunca DOCX ana ekranındaki Veri bağlantısından yenilenir.
 - **Yayındaki kod açıktır:** Program dosyaları ve garanti şartlarının metni herkesçe görülebilir. Bu metin zaten her belgede basılıdır. Müşteri, makine ve belge bilgileri yalnız özel depodadır.
 - **Özel depo zorunlu:** Herkese açık depoya bağlanılmaz, çünkü müşteri verisi içerir.
 - **Yasal metin:** Türkçe metin ve onay sayısı eski garanti belgesinden olduğu gibi alındı. Metin 4077 sayılı Kanun'a ve Sanayi ve Ticaret Bakanlığı'na atıf yapıyor; bu kanun 2014'te 6502 sayılı Tüketicinin Korunması Hakkında Kanun ile değişti. Güncellenmesi gerekiyorsa `codes/metin.js` içinde değiştirilir.

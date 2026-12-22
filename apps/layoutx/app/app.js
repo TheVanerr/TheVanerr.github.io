@@ -438,7 +438,7 @@ const LayoutApp = (() => {
         <div class="pc-model">${esc(m.model || p.name)}</div>
         <div class="pc-customer">${esc(S.txt(m.musteri))}${S.txt(m.tam_ad) ? ' · ' + esc(S.txt(m.tam_ad)) : ''}</div>
         <div class="pc-chips">${chips.join('')}</div>
-        <div class="pc-meta">${esc(t_('Rev.'))} ${esc(m.rev || '—')} · ${esc(m.tarih || '')} · ${esc(m.firma || 'DOLFIN')} · ${esc(t_('güncelleme'))} ${fmtTime(p.updated)}</div>
+        <div class="pc-meta">${esc(t_('Rev.'))} ${esc(m.rev || '—')} · ${esc(m.tarih || '')} · ${esc(m.firma || 'DOLFIN')}${p.updated ? ` · ${esc(t_('güncelleme'))} ${fmtTime(p.updated)}` : ''}</div>
       </button>`;
     }).join('');
   }
@@ -583,7 +583,7 @@ const LayoutApp = (() => {
     resetHistory();
     state.dirty = false;
     state.saveError = null;
-    state.savedAt = d.veriMtime;
+    state.savedAt = WEB ? d.updated : d.veriMtime; // web'de dosyanın zamanı indirme anıdır
     state.baseMtime = d.veriMtime;
     state.previewOk = false;
     state.pageTotal = 0;
@@ -1081,7 +1081,7 @@ const LayoutApp = (() => {
       state.previewOk = true;
     } catch (e) {
       if (name === state.name) {
-        $('cvInfo').innerHTML = `<span style="color:#ff8585">${esc(t_('Önizleme üretilemedi: {e}', { e: e.message }))}</span>`;
+        $('cvInfo').innerHTML = `<span style="color:var(--dolfin-text)">${esc(t_('Önizleme üretilemedi: {e}', { e: e.message }))}</span>`;
         toast(t_('Önizleme üretilemedi: {e}', { e: e.message }), 'error');
       }
     } finally {

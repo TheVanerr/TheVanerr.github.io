@@ -13,7 +13,7 @@
   function kapat() { clearTimeout(sure); h.removeAttribute('data-belge-bekle'); }
   function ac(metin) { h.setAttribute('data-belge-bekle', metin || 'Belge açılıyor…'); clearTimeout(sure); sure = setTimeout(kapat, 90000); }
   var s = document.createElement('style');
-  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#14161b;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif}";
+  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#0e1014;color:#c6ccd7;font:15px 'Segoe UI',system-ui,sans-serif}";
   document.head.appendChild(s);
   window.BelgeBekle = { ac: function (m) { sahip = true; ac(m); }, kapat: function () { sahip = true; kapat(); } };
   var belge = /[?&](?:proje|makine|p|ac|lvd)=[^&]/.test(location.search) || /^#(?:ac=|\/?(?:(?:kutu|etiket|sema)\/)?(?:p|belge|ce)(?:\/|%2F).)/i.test(location.hash);
@@ -21,6 +21,70 @@
   ac();
   // Programın önbellekten gelen eski sürümü perdeyi tanımaz: sahiplenen yoksa kısa sürede kalkar
   window.addEventListener('load', function () { setTimeout(function () { if (!sahip) kapat(); }, 5000); });
+})();
+</script>
+<script data-dar="Semboller|Çizim|Özellikler">
+/* dar-ekran: dar ekranda (telefon, yarım pencere) üç sütunlu belge ekranı tek sütun: belge tam genişlikte, yan paneller onun
+   yerinde, alttaki üç düğmeyle açılır (düğme adları bu betiğin data-dar'ı: sol|belge|sağ). Telefonda liste sayfasının
+   boşlukları da daralır. Toplu PDF'in çerçevesinde çalışmaz. Parça bütün sayfalarda aynıdır (araclar/dar-ekran-test.js). */
+(function () {
+  var h = document.documentElement, adlar = (document.currentScript.getAttribute('data-dar') || 'Sol|Belge|Sağ').split('|');
+  if (/[?&]docx-pdf=1(?:&|$)/.test(location.search)) return;
+  var H = 'html[data-dar] ', EKRAN = ':is(.app,.lvd-view,.editor)', SOL = ':is(.left-panel,.side-left)', SAG = ':is(.right-panel,.side-right)';
+  var s = document.createElement('style');
+  s.textContent = '.dar-sec{display:none}' +
+    '@media screen and (max-width:900px){' +
+    H + EKRAN + '{position:relative;grid-template-columns:0 minmax(0,1fr) 0!important;padding-bottom:46px}' +
+    H + EKRAN + '>:is(' + SOL + ',' + SAG + '){display:none!important;position:absolute;inset:0;grid-column:2!important;width:auto;border:0;z-index:20}' +
+    'html[data-dar=sol] ' + EKRAN + '>' + SOL + ',html[data-dar=sag] ' + EKRAN + '>' + SAG + '{display:flex!important}' +
+    'html:not([data-dar=orta]) .zoom-float,' + H + '.panel-resize{display:none!important}' +
+    // Üst ve alt çubuk yana kayar: düğmeler ekranın dışında kalmaz
+    H + ':is(.topbar,.metabar,.bottombar){overflow-x:auto;overflow-y:hidden;scrollbar-width:none}' +
+    H + ':is(.topbar,.metabar,.bottombar)>*{flex-shrink:0;white-space:nowrap}' +
+    H + '.topbar :is(.tb-project,.tb-doc){min-width:0;max-width:42vw}' + H + '.topbar>.combo{display:none}' +
+    'body:has(' + EKRAN + ':not(.hidden)) .dar-sec{display:flex}body:has(.lvd:not(.hidden)>.lvd-view.hidden) .dar-sec{display:none}' +
+    'body:has(.app.no-right:not(.hidden)) .dar-sec button[value=sag]{display:none}' +
+    '.dar-sec{position:fixed;left:0;right:0;bottom:0;z-index:52;height:46px;background:#1b1e25;border-top:1px solid #2f343e}' +
+    ".dar-sec button{flex:1;min-width:0;padding:0 4px;background:none;border:0;border-top:2px solid transparent;color:#9aa1ae;font:600 13px 'Segoe UI',system-ui,sans-serif;cursor:pointer}" +
+    '.dar-sec button[aria-pressed=true]{border-top-color:#f00;color:#fff}' +
+    H + ':is(.ml-split,.tp-page){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(170px,36%) minmax(0,1fr)}}' +
+    // Yatay telefon: çizimin / listenin altındaki panel yer bırakmaz, gizlenir
+    '@media screen and (max-width:900px) and (max-height:480px){' + H + '.dock{display:none!important}}' +
+    '@media screen and (max-width:640px){' +
+    H + '.home-bar{flex-wrap:wrap;gap:10px 14px;padding:14px!important}' + H + '.home-bar .home-logo~.home-title p{display:none}' +
+    H + '.home-nav{padding:0 6px!important;overflow-x:auto;scrollbar-width:none}' + H + '.home-nav>*{flex-shrink:0;white-space:nowrap}' + H + '.home-tab{padding-left:12px;padding-right:12px}' +
+    H + '.home-nav:has(>.home-search){flex-wrap:wrap}' + H + '.home-nav>.home-search{flex:1 0 calc(100% - 16px);width:auto;margin:4px 8px 12px}' +
+    H + '.picker-bar{padding:12px 14px!important}' + H + '.picker-bar>label{display:none}' + H + ':is(.home-tools,.pj-toolbar){padding:12px 14px 0!important}' + H + '.home-tools>span{white-space:nowrap}' +
+    H + ':is(.project-list,.doc-list,.pj-grid){grid-template-columns:minmax(0,1fr)!important;gap:14px;padding:14px!important}' + H + '.lvd-intro{margin:12px 14px 0}}';
+  document.head.appendChild(s);
+  var dugmeler = [];
+  function sec(yer) {
+    h.setAttribute('data-dar', yer);
+    dugmeler.forEach(function (d) { d.setAttribute('aria-pressed', String(d.value === yer)); });
+  }
+  sec('orta');
+  document.addEventListener('DOMContentLoaded', function () {
+    var n = document.createElement('nav');
+    n.className = 'dar-sec';
+    n.setAttribute('aria-label', 'Ekranın bölümleri');
+    ['sol', 'orta', 'sag'].forEach(function (yer, i) {
+      var d = document.createElement('button');
+      d.type = 'button'; d.value = yer; d.textContent = adlar[i];
+      d.addEventListener('click', function () { sec(yer); });
+      dugmeler.push(d); n.appendChild(d);
+    });
+    document.body.appendChild(n);
+    sec('orta');
+    // Belge kapanınca başa döner: sonraki belge kendisiyle açılır
+    document.querySelectorAll('.app,.editor').forEach(function (e) {
+      new MutationObserver(function () { if (e.classList.contains('hidden')) sec('orta'); }).observe(e, { attributes: true, attributeFilter: ['class'] });
+    });
+  });
+  // İçindekilerden başlık seçilince rapora, bölüm listesinden bölüm seçilince onun alanlarına geçilir
+  document.addEventListener('click', function (e) {
+    if (h.getAttribute('data-dar') !== 'sol' || !e.target.closest) return;
+    if (e.target.closest('.toc-item')) sec('orta'); else if (e.target.closest('.sec-row')) sec('sag');
+  });
 })();
 </script>
   <link rel="stylesheet" href="letterhead.css">

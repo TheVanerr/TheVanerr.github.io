@@ -202,7 +202,8 @@
 
   function ac(m) {
     if (pen) pen.remove();
-    const plan = C.topluPlan(m);
+    // Bu tarayıcıda üretilemeyen belge (klasörü seçilmemiş kılavuz) baştan söylenir
+    const plan = C.topluPlan(m).map((p) => Object.assign(p, p.yok ? {} : { yok: window.DocxMakine.uretilemez(p.belge) }));
     const klasor = C.topluKlasorAdi(m);
     pen = el('dialog', 'tp-pencere');
     const bas = el('div', 'tp-bas');
@@ -233,7 +234,10 @@
     alt.append(degistir, el('span', 'tp-bosluk'), kapat, basla);
     pen.appendChild(alt);
     document.body.appendChild(pen);
-    pen.addEventListener('cancel', (e) => { if (calisan) e.preventDefault(); });
+    const bu = pen;
+    bu.addEventListener('cancel', (e) => { if (calisan) e.preventDefault(); });
+    // Esc'e ikinci kez basılınca tarayıcı sormadan kapatır: üretim sürerken pencere geri gelir (durumu ve Durdur görünsün)
+    bu.addEventListener('close', () => { if (calisan && pen === bu) bu.showModal(); });
     kapat.addEventListener('click', () => {
       if (calisan) { calisan.dur = true; kapat.textContent = 'Durduruluyor…'; kapat.disabled = true; return; }
       pen.close();

@@ -205,8 +205,8 @@
   /* ─── GitHub deposu ───────────────────────────────────────── */
   function githubBackend(remote, onStatus) {
     let head = null;
-    let stamp = 0;              // ağacın (klasörün) son değiştiği commit zamanı: dosyaların değişiklik zamanı
-    let index = new Map();      // yol → { sha, size }
+    let stamp = 0;              // ağacın (klasörün) son değiştiği commit zamanı: okunan dosyanın lastModified'ı
+    let index = new Map();      // yol → { sha, size, at? } (at: bu cihazdan yapılan son kaydın zamanı; depo dosya zamanı vermez)
     const dirs = new Set();     // boş klasörler (Git klasör tutmaz; yalnız bu oturumda)
     let lastCheck = 0;
     let checking = null;
@@ -238,6 +238,10 @@
       if (!h) { head = null; index = new Map(); return true; }
       if (!force && head && h.sha === head.sha) return false;
       const next = await remote.tree(h.treeSha);
+      for (const [p, e] of next) {
+        const o = index.get(p);
+        if (o && o.at && o.sha === e.sha) next.set(p, Object.assign({}, e, { at: o.at }));
+      }
       const changed = !head || !sameIndex(index, next);
       head = h;
       index = next;
@@ -255,7 +259,7 @@
         if (!p.startsWith(prefix)) continue;
         const rest = p.slice(prefix.length);
         const k = rest.indexOf('/');
-        if (k < 0) files.push({ name: rest, kind: 'file', size: e.size, mtime: stamp, sig: e.sha });
+        if (k < 0) files.push({ name: rest, kind: 'file', size: e.size, mtime: e.at || 0, sig: e.sha });
         else sub.add(rest.slice(0, k));
       }
       for (const d of dirs) {
@@ -307,9 +311,9 @@
             stamp = head.at;
             for (const e of entries) {
               if (e.remove) { index.delete(e.path); continue; }
-              if (e.sha) { index.set(e.path, { sha: e.sha, size: e.size || 0 }); continue; }
+              if (e.sha) { index.set(e.path, { sha: e.sha, size: e.size || 0, at: head.at }); continue; }
               const sha = await root.RaGitHub.gitBlobSha(e.bytes);
-              index.set(e.path, { sha, size: e.bytes.length });
+              index.set(e.path, { sha, size: e.bytes.length, at: head.at });
               dbSet('blobs', sha, e.bytes).catch(() => {});
             }
             saveSnap();

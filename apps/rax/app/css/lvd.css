@@ -13,18 +13,17 @@
 .pdf-exporting #lvdPrint, .pdf-exporting #lvdStage { text-rendering: geometricPrecision; }
 
 /* Ana ekran sekmesi ve risk analizi çubuğundaki düğme */
-.home-tab.lvd-home-tab { color: #f3c4c4; }
-.home-tab.lvd-home-tab:hover { color: var(--text); }
 
 /* Liste */
-.lvd-intro { margin: 18px 40px 0; padding: 11px 15px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--dolfin); border-radius: var(--radius); color: #c6cbd5; font-size: 12.5px; line-height: 1.55; flex-shrink: 0; }
+.lvd-intro { margin: 18px 40px 0; padding: 11px 15px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--dolfin); border-radius: var(--radius); color: var(--text-2); font-size: 12.5px; line-height: 1.55; flex-shrink: 0; }
 .lvd-intro b { color: var(--text); }
-.pc-chip.bad { background: #fde2e2; color: #991b1b; }
+.project-card .pc-chip.bad { background: var(--dolfin-soft); color: var(--dolfin-text); }
 .lvd-badge { background: var(--dolfin-deep); color: #fff; font-weight: 800; font-size: 11px; letter-spacing: 0.08em; padding: 3px 7px; border-radius: 4px; flex-shrink: 0; }
 
 /* ── Veri penceresi ── */
 .lvd-studio .ms-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .lvd-studio .lv-wide { grid-column: span 2; }
+@media (max-width: 480px) { .lvd-studio .lv-wide { grid-column: auto; } }
 .lvd-studio .lv-lim { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .lv-row { display: flex; gap: 8px; align-items: center; }
 .lv-row select { flex: 1; }
@@ -39,7 +38,7 @@
 .lv-cl { color: var(--muted); font-size: 10.5px; }
 .lv-res { width: 72px; font-weight: 700; }
 .lv-res.r-ok { border-color: rgba(63, 181, 111, 0.7); color: #7fd6a2; }
-.lv-res.r-nok { border-color: var(--dolfin); color: #ff8585; }
+.lv-res.r-nok { border-color: var(--dolfin); color: var(--dolfin-text); }
 .lv-res.r-na { color: #c6cbd5; }
 .lv-res.r-dev { border-color: rgba(240, 180, 60, 0.75); color: #f3c565; }
 .lv-hd { display: inline-flex; gap: 8px; align-items: center; }

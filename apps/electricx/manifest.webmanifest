@@ -8,8 +8,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#14161b",
-  "theme_color": "#1b1e25",
+  "background_color": "#0e1014",
+  "theme_color": "#15181e",
   "categories": ["productivity", "utilities", "business"],
   "icons": [
     { "src": "ortak/varliklar/ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

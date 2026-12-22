@@ -93,8 +93,8 @@
     K.gozcu.observe(makine, { attributes: true, attributeFilter: ['hidden'] });
     // Başka makineye ya da listeye geçilince kapanır
     K.adresDegisti = () => {
-      const h = decodeURIComponent(location.hash || '');
-      if (h.startsWith('#makine') && h !== `#makine/${K.ortam.seri}`) kapat(true);
+      const [yer, seri] = decodeURIComponent(location.hash || '').split('/'); // #makine/<seri>[/<sekme>]
+      if (yer === '#makine' && seri !== K.ortam.seri) kapat(true);
     };
     window.addEventListener('hashchange', K.adresDegisti);
   }
@@ -299,9 +299,15 @@
       r.addEventListener('click', () => K.ortam.raxDuzenle(k.belge, ky.dosya, gs.ana));
       araclar.appendChild(r);
     }
-    const ac = dugme(u ? `${u.ad}'te aç` : 'Uygulamada aç', 'btn btn-sm', 'Belgeyi kendi uygulamasında aç');
-    ac.addEventListener('click', () => K.ortam.belgeyiAc(k.belge));
-    araclar.appendChild(ac);
+    if (u && u.id === 'docx') { // makine kaydı: uygulaması yok, makinenin Künye sekmesindedir
+      const d = dugme('Künyede aç', 'btn btn-sm', 'Makinenin Künye sekmesinde aç');
+      d.addEventListener('click', () => { const { ortam } = K; if (kapat()) ortam.belgeyiAc(k.belge); });
+      araclar.appendChild(d);
+    } else {
+      const ac = dugme(u ? `${u.ad}'te aç` : 'Uygulamada aç', 'btn btn-sm', 'Belgeyi kendi uygulamasında aç');
+      ac.addEventListener('click', () => K.ortam.belgeyiAc(k.belge));
+      araclar.appendChild(ac);
+    }
     bas.appendChild(araclar);
     s.appendChild(bas);
 

@@ -72,7 +72,7 @@ const kutuphane = K.kutuphaneDizini((() => {
 })());
 
 const satirlar = dataMetni == null ? [] : K.oneriler({
-  data: dataMetni, olgular: denetim.olgular, belgeler: makine.belgeler,
+  data: dataMetni, olgular: denetim.olgular, belgeler: M.denetlenenler(makine),
   layout, layoutBelge: layoutBelge ? layoutBelge.id : null, layoutDosya, bom, kutuphane
 });
 
@@ -154,7 +154,7 @@ if (YAZ) {
 /* ─── Çıktı ─────────────────────────────────────────────── */
 
 function belgeAdi(id) {
-  const b = makine.belgeler.find((x) => x.id === D.anaBelge(id));
+  const b = M.belgeBul(makine, id);
   if (!b) return String(id || '');
   const t = M.TUR.get(b.tur).ad;
   return makine.belgeler.filter((x) => x.tur === b.tur).length > 1 ? `${t} (${b.ad})` : t;

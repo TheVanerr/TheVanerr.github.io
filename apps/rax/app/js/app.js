@@ -168,13 +168,24 @@
   }
 
   /* ─── Klasör taraması ───────────────────────────────────── */
+  /** Raporun depodaki son kayıt zamanı: DOCX kabuğu okur ve saklar (kabuk/makine.js > docx_zamanlar); bilinmiyorsa 0.
+      GitHub modunda dosyaların kendi zamanı yoktur, yalnız bu cihazdan yazılanınki bilinir (store.js > at). */
+  function docxZamani(dir) {
+    if (store.mode !== 'github') return 0;
+    try {
+      const k = (JSON.parse(localStorage.getItem('docx_zamanlar')) || {})[`rax|risk|${dir.replace(/^projects\//, '')}`];
+      return (k && k[1]) || 0;
+    } catch (e) {
+      return 0;
+    }
+  }
   async function readMeta(dir) {
     const list = await store.list(dir);
     const md = list.filter((e) => e.kind === 'file' && isMd(e.name));
     if (!md.length) return { empty: true, mtime: 0, md: [] };
     const files = await Promise.all(md.map(async (f) => ({ name: f.name, text: await store.text(`${dir}/${f.name}`) })));
     const pk = root.RaDoc.peek(files);
-    return { empty: false, meta: pk.meta, sections: pk.sections, mtime: Math.max(...md.map((f) => f.mtime || 0)), md, dirs: list.filter((e) => e.kind === 'dir').map((e) => e.name) };
+    return { empty: false, meta: pk.meta, sections: pk.sections, mtime: Math.max(docxZamani(dir), ...md.map((f) => f.mtime || 0)), md, dirs: list.filter((e) => e.kind === 'dir').map((e) => e.name) };
   }
   /* Klasörler aynı anda okunur (GitHub'da her md bir istek; sırayla okumak açılışı uzatıyordu). Sonuçların sırası
      sırayla okumadakiyle aynıdır: listeler klasör sırasında kurulur. */
@@ -337,7 +348,7 @@
         return `<div class="project-card has-del" data-open="${esc(e.path)}" role="button" tabindex="0"><span class="pc-bar"></span>${delBtn(e)}
           <div class="pc-no">${esc(m.job || e.name)}</div><div class="pc-model">${esc(m.model || '')}</div><div class="pc-customer">${esc(m.customer || '')}</div>
           <div class="pc-chips">${chipsFor(e)}</div>
-          <div class="pc-meta">${esc(m.docNo || '')} · ${esc(m.reportDate || '')} · değişiklik ${esc(fmtTime(e.mtime))}</div></div>`;
+          <div class="pc-meta">${[m.docNo, m.reportDate, e.mtime ? `değişiklik ${fmtTime(e.mtime)}` : ''].filter(Boolean).map(esc).join(' · ')}</div></div>`;
       }).join('') : '<div class="home-empty">projects klasöründe proje yok. "+ Yeni proje" ile iskelet oluşturun ya da verileri Claude\'a verin.</div>';
     } else {
       const fams = [...new Set(models.map((m) => m.family))];

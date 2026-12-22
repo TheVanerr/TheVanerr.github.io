@@ -81,7 +81,7 @@
   }
 
   /* <img> için: koyu karo üstünde açık gövde, kırmızı vurgu (makine sayfası, karşılaştırma ekranı img.src kullanır) */
-  const RENK = { kutu: '#262a33', cizgi: '#e8eaef', vurgu: '#ff2b2b' };
+  const RENK = { kutu: '#252a34', cizgi: '#eceff4', vurgu: '#f0323a' }; // ortak/tema.css: --panel-3, --text, --dolfin
   const adresler = new Map();
   function adres(id) {
     if (adresler.has(id)) return adresler.get(id);

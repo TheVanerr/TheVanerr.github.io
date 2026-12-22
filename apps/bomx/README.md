@@ -133,7 +133,7 @@ P&PX bu tarayıcıda değilse P&PX projesindeki `P-IDX/ML/kayitlar/kodlar.json` 
 
 ## Sınırlar
 
-- **Erişim anahtarı:** DOCX'in ortak anahtarıdır, yalnız bu tarayıcıda saklanır; aynı adreste açılan başka sayfa da onu okuyabilir. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır.
+- **Erişim anahtarı:** DOCX'in ortak anahtarıdır, bu tarayıcıda (DOCX'te Google ile giriş yapıldıysa hesapta da) saklanır; aynı adreste açılan başka sayfa da onu okuyabilir. Bu yüzden anahtar yalnız `docx-veri` deposuna izinli olmalıdır.
 - **Özel depo:** Veri deposu programda sabittir (`TheVanerr/docx-veri`, özel), çünkü müşteri ve komponent bilgisi içerir.
 - **Excel:** eski ikili `.xls` biçimi okunmaz, `.xlsx` ya da CSV kullanın; ERP'lerin `.xls` adıyla verdiği HTML tablosu okunur.
 - **HTML raporları ve ürün ağaçları:** tür, kategori, üretici ve üretici kodu addan tahmin edilir; önizlemede gözden geçirin. Aileden ya da üst kompleden alınan fotoğraf temsilidir.
@@ -147,13 +147,13 @@ P&PX bu tarayıcıda değilse P&PX projesindeki `P-IDX/ML/kayitlar/kodlar.json` 
 | `index.html` | Program: ana ekran, düzenleyici |
 | `manifest.webmanifest`, `sw.js` | PWA: uygulama bildirimi (kimlik `bomx-malzeme-listesi`) ve hizmet çalışanı (program dosyaları cihazda, bağlantısız açılış) |
 | `.github/workflows/pages.yml` | GitHub Pages yayını (`main`e her gönderimde) |
-| `ortak/` | Veritabanı (`bomx-db.js`), GitHub bağlantısı (`bomx-github.js`), açılış (`bomx-boot.js`); P&PX ortak katmanından türetildi |
+| `ortak/` | Veritabanı (`bomx-db.js`) ve GitHub bağlantısı (`bomx-github.js`), ikisi de deponun kökündeki `ortak-kod/depo/`'dan üretilir; açılış (`bomx-boot.js`) |
 | `codes/model.js` | İş kuralları: adet özeti, kontrol, birleştirme, CSV (tarayıcıya bağlı değil) |
 | `codes/store.js` | Depodaki dosya düzeni |
 | `codes/xlsx.js` | Excel yazma ve okuma |
 | `codes/reports.js` | HTML raporlarından ve ERP ürün ağacından komponent ve fotoğraf çıkarma, elektrik sınıflandırması (tarayıcıya bağlı değil) |
 | `codes/ui/` | Ekranlar; `grid.js` kütüphane ve içe aktarma önizlemesindeki düzenlenebilir tablo |
-| `codes/pdf/` | P&PX'in vektörel PDF motoru, gömülü yazı tipi ve logolar |
+| `codes/pdf/` | Vektörel PDF motoru (`ortak-kod/pdf/`'ten üretilir), gömülü yazı tipi ve logolar |
 | `assets/` | Logolar, yazı tipleri (Selawik, SIL Open Font License), uygulama simgesi (`assets/simge/`) |
 | `tools/build-assets.js` | `codes/pdf/fonts.js` ve `logos.js` dosyalarını üretir |
 | `tools/rapor-aktar.js` | Raporlardan ve ürün ağaçlarından fotoğraflı komponent paketi üretir |

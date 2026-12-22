@@ -236,25 +236,19 @@
       onWrite();
     }
 
+    /** Silindi işareti: base depodaki hâl, sonraki gönderimde depodan da silinir */
+    const deleted = (record, base) => ({ path: record.path, kind: 'deleted', was: record.kind, size: 0, hash: 'deleted', at: now(), dirty: true, base });
+
     /** Depoda olan kayıt silindi diye işaretlenir ki commit'e girsin; hiç gönderilmemişse doğrudan silinir */
     async function remove(path) {
       const prefix = `${path}/`;
       const targets = (await local.all()).filter((r) => (r.path === path || r.path.startsWith(prefix)) && r.kind !== 'deleted');
-      for (const record of targets) {
-        if (record.base === null) {
-          await local.remove(record.path);
-          continue;
-        }
-        await local.put({
-          path: record.path,
-          kind: 'deleted',
-          was: record.kind,
-          size: 0,
-          hash: 'deleted',
-          at: now(),
-          dirty: true,
-          base: record.base
-        }, null);
+      for (const target of targets) {
+        // Her kayıt o anki hâliyle okunur: arada biten gönderim onu depoya koymuş olabilir
+        const record = await local.get(target.path);
+        if (!record || record.kind === 'deleted') continue;
+        if (record.base === null) await local.remove(record.path);
+        else await local.put(deleted(record, record.base), null);
       }
       await refreshPending();
       schedule();
@@ -496,7 +490,11 @@
       await local.setMeta('head', next);
       for (const { record } of batch) {
         const latest = await local.get(record.path);
-        if (!latest) continue;
+        if (!latest) {
+          // Yeni dosya gönderilirken silindi: depoya gitmiş olan sonraki turda oradan da silinir, geri gelmez
+          if (record.kind !== 'deleted') await local.put(deleted(record, record.hash), null);
+          continue;
+        }
         if (latest.hash !== record.hash) {
           // Gönderim sürerken yeniden değişti: yeni hâl sonraki turda gider
           await local.put(Object.assign({}, latest, { base: record.kind === 'deleted' ? null : record.hash }));

@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const RaGitHub = require('../app/js/github.js');
-const { createFakeGitHub } = require('./fake-github.js');
+const { createFakeGitHub } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const enc = (s) => new TextEncoder().encode(s);
 
@@ -179,20 +179,24 @@ test('ortak anahtarla sormadan açılır; öbür programın commit\'i "yeni kay�
   assert.equal(store.empty, false);
   assert.deepEqual((await store.list('projects')).map((e) => e.name), ['ornek-a']);
   assert.equal(await store.text('projects/ornek-a/00-proje.md'), 'p\n');
-  const mtime = (await store.list('projects/ornek-a'))[0].mtime;
+  const zaman = async (ad) => (await store.list('projects/ornek-a')).find((e) => e.name === ad).mtime;
+  assert.equal(await zaman('00-proje.md'), 0, 'depo dosya zamanı vermez: uydurulmaz');
 
   await yaz(baska, [{ path: 'a.md', bytes: enc('a2\n') }]);
   assert.equal(await store.refresh(true), false, 'öbür klasörün değişikliği algılanmaz');
-  assert.equal((await store.list('projects/ornek-a'))[0].mtime, mtime, 'değişiklik zamanı kaymaz');
 
   await store.write('projects/ornek-a/01-kapsam.md', 'k\n');
   assert.ok(h.files().has('rax/projects/ornek-a/01-kapsam.md'));
+  const yazildi = await zaman('01-kapsam.md');
+  assert.ok(yazildi > 0, 'bu cihazdan yazılanın zamanı bilinir');
   await yaz(baska, [{ path: 'a.md', bytes: enc('a3\n') }]);
   assert.equal(await store.refresh(true), false, 'kendi commit\'imizden sonra da öbür program sessiz');
 
   await yaz(remoteOf(h, 'rax'), [{ path: 'projects/ornek-a/02-x.md', bytes: enc('x\n') }]);
   assert.equal(await store.refresh(true), true, 'kendi klasörü değişince algılanır');
   assert.ok(await store.exists('projects/ornek-a/02-x.md'));
+  assert.equal(await zaman('01-kapsam.md'), yazildi, 'değişmeyen dosyanın zamanı sonraki okumada taşınır');
+  assert.equal(await zaman('02-x.md'), 0);
 
   await store.remove('projects/ornek-a');
   assert.deepEqual([...h.files().keys()].sort(), ['documentx/a.md', 'documentx/projects/.gitkeep']);
@@ -291,9 +295,10 @@ test('kayıtlı listeyle açılış: dal ve ağaç beklenmez, dosyalar ağsız o
   await store.write('projects/ornek-a/01-kapsam.md', 'k\n');
   await bekle(400);
   ({ store } = storeOf(h, ayar, h.token, idb));
-  h.tut = new Promise(() => {});
+  h.tut = new Promise((r) => { birak = r; });
   assert.equal(await store.auto(), true);
   assert.equal(await store.text('projects/ornek-a/01-kapsam.md'), 'k\n');
+  birak();
   h.tut = null;
 });
 

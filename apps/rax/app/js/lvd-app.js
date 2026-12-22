@@ -241,14 +241,16 @@
           <nav class="doc-switch hidden" id="lvdDocSwitch" aria-label="Bu makinenin raporları"></nav>
           <div class="tb-doc"><strong id="lvdTitle"></strong><span id="lvdState"></span></div>
           <div class="tb-spacer"></div>
-          <div class="tb-group"><div class="lang-seg" id="lvdLang"></div></div>
+          <div class="tb-group">
+            <button type="button" class="btn btn-sm btn-danger-line" id="lvdDelete" title="Bu LVD raporunu sil — onay için “raporun tam adı / Onaylıyorum” yazılır"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Sil</button>
+            <div class="lang-seg" id="lvdLang"></div>
+          </div>
           <div class="tb-group">
             <button type="button" class="btn btn-sm btn-primary" id="lvdEdit" title="Test bilgileri, gözle kontrol, ölçüm değerleri ve fotoğraflar">Veriler ve fotoğraflar</button>
             <button type="button" class="btn btn-sm" id="lvdImport" title="Bağlı risk analizinden boş alanları doldurur, fotoğrafları kopyalar (risk analizi değişmez)">Risk analizinden aktar</button>
             <button type="button" class="icon-btn" id="lvdReload" title="lvd.md dosyasını yeniden oku"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
           </div>
           <div class="tb-group">
-            <button type="button" class="btn btn-sm btn-danger-line" id="lvdDelete" title="Bu LVD raporunu sil — onay için “raporun tam adı / Onaylıyorum” yazılır"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Sil</button>
             <button type="button" class="btn btn-sm btn-primary" id="lvdPdf" title="Raporu doğrudan PDF olarak indirir"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>PDF İndir</button>
             <button type="button" class="icon-btn" id="lvdClose" title="LVD'yi kapat (risk analizine dön)">×</button>
           </div>

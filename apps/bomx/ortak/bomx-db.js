@@ -1,12 +1,10 @@
-/* BOMX veritabanı: önce bu cihaza yazar, sonra Git deposuna gönderir.
-   P&PX'in ortak veritabanından (ppx-db.js) türetildi; davranışı aynıdır, iki ek vardır:
-   - options.merge(path, mine, theirs): iki cihaz aynı dosyayı değiştirince içeriği birleştirir
-     (ELECTRICX ex-db.js ile aynı imza). null dönerse eski davranış: yeni olan asıl dosya olur,
-     eskisi yanında .catisma-<tarih> adıyla saklanır.
-   - options.backupFormat: yedek dosyasının biçim adı (varsayılan "bomx-yedek").
+/* ÜRETİLİR, elle değiştirmeyin: kaynak ortak-kod/depo/db.js, yazmak için node araclar/ortak-yaz.mjs */
+/* Uygulamanın veritabanı: önce bu cihaza yazar, sonra Git deposuna gönderir.
    Her kayıt anında tarayıcı veritabanına (IndexedDB) girer, internet kesilse de çalışma kaybolmaz.
    Depo tarafı yalnız commit bilir: değişen dosyalar toplanır, tek commit olarak gönderilir.
-   Eşitleme üç yönlü karşılaştırmadır: bu cihazdaki hâl, depodaki hâl, ikisinin son ortak hâli (base).
+   Eşitleme üç yönlü karşılaştırmadır: bu cihazdaki hâl, depodaki hâl, ikisinin son ortak hâli (base). İki taraf da
+   değiştirmişse options.merge içeriği birleştirir; birleştiremezse yeni olan asıl dosya olur, eskisi yanında
+   .catisma-<tarih> adıyla saklanır.
    Bu dosya tarayıcıya bağlı değildir; Node testleri aynı kodu çalıştırır. */
 
 (function (root, factory) {
@@ -15,13 +13,20 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /* Uygulamaya özgü değerler (tablo: ortak-kod/depo/uretim.mjs)
+       ad     uygulamanın adı (hata metni)
+       yedek  yedek dosyasının biçim adları: ilki yazılır, hepsi okunur */
+  /* AYAR ▼ */
+  const AYAR = { ad: 'BOMX', yedek: ['bomx-yedek'] };
+  /* AYAR ▲ */
+
   const DEFAULT_FLUSH_MS = 60000;
   const RETRY_MS = 60000;
   const SYNC_ATTEMPTS = 4;
   // GitHub saatte en çok 500 içerik isteği kabul eder; büyük aktarmalar birkaç tura bölünür
   const MAX_BLOBS_PER_PUSH = 50;
   // Depodan alırken aynı anda indirilen dosya sayısı
-  const PARALLEL_BLOBS = 6;
+  const PARALLEL_BLOBS = 8;
 
   /** Git'in dosya kimliği: aynı içerik her yerde aynı değeri verir, değişen dosya böyle anlaşılır */
   async function gitBlobSha(bytes) {
@@ -52,7 +57,15 @@
     return out;
   }
 
-  /* ─── Yerel depo: testler için bellekte, tarayıcıda IndexedDB ── */
+  /* ─── Yerel depo: testler için bellekte, tarayıcıda IndexedDB ──
+     swap(yol, bakılan kayıt, yeni kayıt | null): kayıt hâlâ bakılan hâlindeyse değiştirir (null: siler) ve true döner;
+     arada başka yazma olduysa dokunmaz, false döner. Karşılaştırma ve yazma tek işlemdir, başka sekme de araya giremez. */
+
+  /** Aynı kaydın aynı hâli mi (ikisi de yoksa evet) */
+  function sameRecord(a, b) {
+    if (!a || !b) return !a && !b;
+    return ['kind', 'hash', 'at', 'dirty', 'base'].every((k) => Object.is(a[k], b[k]));
+  }
 
   function memoryLocal() {
     const files = new Map();
@@ -60,7 +73,12 @@
     return {
       get: async (path) => files.get(path) || null,
       put: async (record) => { files.set(record.path, record); },
-      remove: async (path) => { files.delete(path); },
+      swap: async (path, seen, next) => {
+        if (!sameRecord(files.get(path), seen)) return false;
+        if (next) files.set(path, next);
+        else files.delete(path);
+        return true;
+      },
       all: async () => [...files.values()],
       getMeta: async (key) => (meta.has(key) ? meta.get(key) : null),
       setMeta: async (key, value) => { meta.set(key, value); }
@@ -83,12 +101,13 @@
       }
       return opening;
     };
+    /** action: işlemin içinde çalışır; dönen istek ya da işlev sonucu verir */
     const run = async (store, mode, action) => {
       const db = await open();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(store, mode);
         const req = action(tx.objectStore(store));
-        tx.oncomplete = () => resolve(req.result);
+        tx.oncomplete = () => resolve(typeof req === 'function' ? req() : req.result);
         tx.onerror = () => reject(tx.error);
         tx.onabort = () => reject(tx.error);
       });
@@ -96,7 +115,17 @@
     return {
       get: async (path) => (await run('files', 'readonly', (s) => s.get(path))) || null,
       put: (record) => run('files', 'readwrite', (s) => s.put(record)),
-      remove: (path) => run('files', 'readwrite', (s) => s.delete(path)),
+      swap: (path, seen, next) => run('files', 'readwrite', (s) => {
+        let written = false;
+        const req = s.get(path);
+        req.onsuccess = () => {
+          if (!sameRecord(req.result, seen)) return;
+          if (next) s.put(next);
+          else s.delete(path);
+          written = true;
+        };
+        return () => written;
+      }),
       all: () => run('files', 'readonly', (s) => s.getAll()),
       getMeta: async (key) => {
         const value = await run('meta', 'readonly', (s) => s.get(key));
@@ -109,14 +138,55 @@
   /* ─── Veritabanı ─────────────────────────────────────────── */
 
   /** Kayıt alanları: dirty = depoya gönderilecek, base = depoda bilinen son hâl (yoksa null).
-      remote yoksa yerel modda çalışır; kayıtlar sonradan depoya bağlanınca gönderilmek üzere bekler. */
+      remote yoksa yerel modda çalışır; kayıtlar sonradan depoya bağlanınca gönderilmek üzere bekler.
+      options: local, remote, now, lock (sekmeler arası eşitleme kilidi), flushMs,
+        merge(yol, buradaki, depodaki) → birleşik baytlar ya da null (birleştirilemez),
+        channel: yol listesi bellekte tutulur, başka sekmenin yazması bu adlı kanaldan duyulur (bkz. paths) */
   function createDb(options) {
-    const { local, remote = null } = options;
+    const { remote = null } = options;
     const now = options.now || Date.now;
     const lock = options.lock || ((fn) => fn());
     const flushMs = options.flushMs === undefined ? DEFAULT_FLUSH_MS : options.flushMs;
     const merge = options.merge || (() => null);
-    const backupFormat = options.backupFormat || 'bomx-yedek';
+    const backupFormats = options.backupFormat ? [options.backupFormat] : AYAR.yedek;
+
+    /* Klasör görünümü (P&PX) her soruda bütün kayıtları okursa yazı tipleriyle birlikte megabaytlar yüzlerce kez okunur.
+       Kanal verilirse yollar bellekte tutulur: bu sekmede her yazmada, başka sekme yazınca (BroadcastChannel) yeniden okunur.
+       Eşitleme ve içerik okuma her zaman tarayıcı veritabanının kendisinden yapılır. */
+    let index = null;
+    let version = 0;
+    let announce = null;
+    const channel = options.channel && typeof BroadcastChannel === 'function' ? new BroadcastChannel(options.channel) : null;
+    if (channel) {
+      channel.onmessage = () => {
+        version += 1;
+        index = null;
+      };
+      // Node testlerinde kanal süreci açık tutmasın
+      if (channel.unref) channel.unref();
+    }
+    function touched() {
+      version += 1;
+      index = null;
+      if (channel && !announce) {
+        announce = setTimeout(() => {
+          announce = null;
+          channel.postMessage('degisti');
+        }, 50);
+      }
+    }
+    const local = Object.assign({}, options.local, {
+      put: async (record) => {
+        await options.local.put(record);
+        touched();
+      },
+      swap: async (path, seen, next) => {
+        const written = await options.local.swap(path, seen, next);
+        if (written) touched();
+        return written;
+      }
+    });
+
     const listeners = new Set();
     const status = {
       mode: remote ? 'cloud' : 'local',
@@ -124,6 +194,9 @@
       pending: 0,
       lastSync: null,
       error: '',
+      // Son eşitlemede anahtar reddedildi (geçersiz, süresi dolmuş ya da erişimsiz); code: HTTP durum kodu, yoksa 0
+      auth: false,
+      code: 0,
       changed: []
     };
     let timer = null;
@@ -133,10 +206,19 @@
       for (const fn of listeners) fn(Object.assign({}, status));
     }
 
+    /** Kayıtların yolu, türü ve gönderilecek mi bilgisi; içerik yok. Arada yazma olursa saklanmaz. */
+    async function paths() {
+      if (index) return index;
+      const at = version;
+      const rows = (await local.all()).map((r) => ({ path: r.path, kind: r.kind, dirty: !!r.dirty }));
+      if (options.channel && at === version) index = rows;
+      return rows;
+    }
+
     /** changed yalnız onu getiren eşitlemenin son bildiriminde dolu olur; sonraki bildirimler aynı listeyi yinelemez */
     async function refreshPending() {
       if (!remote) return;
-      emit({ pending: (await local.all()).filter((r) => r.dirty).length, changed: [] });
+      emit({ pending: (await paths()).filter((r) => r.dirty).length, changed: [] });
     }
 
     /** Sürekli çalışırken de gönderim gecikmesin: bekleyen zamanlayıcı yeni yazmayla ertelenmez */
@@ -153,43 +235,56 @@
       if (timer && timer.unref) timer.unref();
     }
 
+    /** Kaydın "oku, karar ver, yaz" adımı. decide(kayıt) → yeni kayıt, null (sil) ya da undefined (dokunma).
+        Kayıt arada değiştiyse karar yeni hâline göre yeniden verilir: eşitleme sürerken yapılan kayıt ezilmez,
+        kayıt yapılırken biten eşitlemenin sonucu (base) da unutulmaz. */
+    async function update(path, decide) {
+      for (let i = 0; i < 20; i += 1) {
+        const seen = await local.get(path);
+        const next = await decide(seen);
+        if (next === undefined || (await local.swap(path, seen, next))) return;
+      }
+      throw new Error(`${path} sürekli değişiyor, yeniden denenecek`);
+    }
+
     async function write(path, bytes) {
       const hash = await gitBlobSha(bytes);
-      const current = await local.get(path);
-      // Aynı içerik yeniden yazılmaz: commit yalnız gerçek değişiklikten oluşur
-      if (current && current.kind === 'file' && current.hash === hash) return false;
-      await local.put({ path, kind: 'file', bytes, hash, at: now(), dirty: true, base: current ? current.base : null });
-      if (!current || !current.dirty) await refreshPending();
+      let before = null;
+      let written = false;
+      await update(path, (current) => {
+        before = current;
+        // Aynı içerik yeniden yazılmaz: commit yalnız gerçek değişiklikten oluşur
+        written = !(current && current.kind === 'file' && current.hash === hash);
+        return written ? { path, kind: 'file', bytes, hash, at: now(), dirty: true, base: current ? current.base : null } : undefined;
+      });
+      if (!written) return false;
+      if (!before || !before.dirty) await refreshPending();
       schedule();
       return true;
     }
 
     async function mkdir(path) {
-      const current = await local.get(path);
-      if (current && current.kind !== 'deleted') return;
-      await local.put({ path, kind: 'dir', bytes: null, hash: 'dir', at: now(), dirty: true, base: current ? current.base : null });
+      let made = false;
+      await update(path, (current) => {
+        made = !current || current.kind === 'deleted';
+        return made ? { path, kind: 'dir', bytes: null, hash: 'dir', at: now(), dirty: true, base: current ? current.base : null } : undefined;
+      });
+      if (!made) return;
       await refreshPending();
       schedule();
     }
+
+    /** Silindi işareti: base depodaki hâl, sonraki gönderimde depodan da silinir */
+    const deleted = (record, base) => ({ path: record.path, kind: 'deleted', was: record.kind, bytes: null, hash: 'deleted', at: now(), dirty: true, base });
 
     /** Depoda olan kayıt silindi diye işaretlenir ki commit'e girsin; hiç gönderilmemişse doğrudan silinir */
     async function remove(path) {
       const prefix = `${path}/`;
       const targets = (await local.all()).filter((r) => (r.path === path || r.path.startsWith(prefix)) && r.kind !== 'deleted');
-      for (const record of targets) {
-        if (record.base === null) {
-          await local.remove(record.path);
-          continue;
-        }
-        await local.put({
-          path: record.path,
-          kind: 'deleted',
-          was: record.kind,
-          bytes: null,
-          hash: 'deleted',
-          at: now(),
-          dirty: true,
-          base: record.base
+      for (const target of targets) {
+        await update(target.path, (record) => {
+          if (!record || record.kind === 'deleted') return undefined;
+          return record.base === null ? null : deleted(record, record.base);
         });
       }
       await refreshPending();
@@ -206,14 +301,21 @@
       return (await local.all()).filter((r) => r.kind !== 'deleted');
     }
 
+    /** list() gibi, ama içeriksiz (kanal verildiyse bellekten): klasör görünümü ve sayımlar için */
+    async function listPaths() {
+      return (await paths()).filter((r) => r.kind !== 'deleted');
+    }
+
     /* ── Depodan alma ── */
 
     /** Başka depoya bağlanılınca buradaki her şey o depoya gönderilmek üzere işaretlenir */
     async function adopt() {
       if ((await local.getMeta('repo')) === remote.id) return;
-      for (const record of await local.all()) {
-        if (record.kind === 'deleted') await local.remove(record.path);
-        else await local.put(Object.assign({}, record, { dirty: true, base: null }));
+      for (const { path } of await local.all()) {
+        await update(path, (record) => {
+          if (!record) return undefined;
+          return record.kind === 'deleted' ? null : Object.assign({}, record, { dirty: true, base: null });
+        });
       }
       await local.setMeta('head', null);
       await local.setMeta('repo', remote.id);
@@ -230,26 +332,80 @@
       return out;
     }
 
-    /** Gelecek dosyalar önce birlikte indirilir: yeni cihazda ilk eşitleme dosya sayısı kadar sıralı istek beklemez.
-        Hata burada sayılmaz, indirme durur: aynı dosyayı alma döngüsü yeniden ister, hata eskisi gibi oradan gelir. */
-    async function prefetch(theirs, mine, blob) {
-      const needed = new Set();
-      for (const [path, id] of theirs) {
-        if (id === 'dir') continue;
-        const record = mine.get(path);
-        if (!record || (!record.dirty && (record.kind === 'deleted' ? null : record.hash) !== id)) needed.add(id);
+    // İnen dosyalar eşitleme bitene dek bellekte durur: yarıda kalırsa sonraki deneme kaldığı yerden sürer
+    const downloaded = new Map();
+    async function content(id) {
+      if (!downloaded.has(id)) {
+        const bytes = await remote.blob(id);
+        if ((await gitBlobSha(bytes)) !== id) throw new Error('Depodan gelen dosya bozuk, yeniden denenecek');
+        downloaded.set(id, bytes);
       }
-      const queue = [...needed];
+      return downloaded.get(id);
+    }
+
+    /** Gelecek dosyalar önce birlikte indirilir: yeni cihazda ilk eşitleme dosya sayısı kadar sıralı istek beklemez.
+        İnmeyen dosya bir kez daha istenir; yine inmezse hata buradan çıkar ve hiçbiri uygulanmaz: cihazda yarım veri
+        kalmaz, belge eksik veriyle üretilmez. */
+    async function download(ids) {
+      const needed = [...new Set(ids)];
+      const queue = needed.slice();
+      let failures = 0;
       const next = async () => {
         while (queue.length) {
           try {
-            await blob(queue.shift());
+            await content(queue.shift());
           } catch {
-            queue.length = 0;
+            failures += 1;
+            if (failures > 2) queue.length = 0;
           }
         }
       };
       await Promise.all(Array.from({ length: Math.min(PARALLEL_BLOBS, queue.length) }, next));
+      for (const id of needed) await content(id);
+    }
+
+    /** Kaydın depodaki kimlikle karşılaştırılan değeri: yoksa ya da silinmişse null */
+    const valueOf = (record) => (!record || record.kind === 'deleted' ? null : record.hash);
+
+    /** Depodaki hâl (id: dosya kimliği, 'dir', yoksa null) ile buradaki kayıt karşılaşınca ne olacağı.
+        @returns undefined: kayıt olduğu gibi kalır; yoksa { next: yeni kayıt ya da null (silinir),
+          told: açık ekrana bildirilir, copy: yanına saklanacak öbür sürüm } */
+    async function settle(path, record, id, head) {
+      const take = async () => (id === 'dir'
+        ? { path, kind: 'dir', bytes: null, hash: id, at: head.at, dirty: false, base: id }
+        : { path, kind: 'file', bytes: await content(id), hash: id, at: head.at, dirty: false, base: id });
+      if (!record) return id === null ? undefined : { next: await take(), told: true };
+      const value = valueOf(record);
+      if (value === id) {
+        if (id === null) return { next: null };
+        return record.dirty || record.base !== id ? { next: Object.assign({}, record, { dirty: false, base: id }) } : undefined;
+      }
+      if (!record.dirty) return { next: id === null ? null : await take(), told: true };
+      if (record.base === id) return undefined; // Yalnız burada değişmiş, gönderilecek
+
+      // İki taraf da değiştirmiş. Silme ile düzenleme karşılaşırsa düzenleme kazanır, içerik kaybolmaz.
+      if (id === null) return { next: Object.assign({}, record, { base: null }) };
+      if (record.kind !== 'file' || id === 'dir') return { next: await take(), told: true };
+      // Program dosyanın içeriğini biliyorsa iki sürüm kayıt kayıt birleşir, kopya oluşmaz
+      const theirs = await content(id);
+      let merged = null;
+      try {
+        merged = merge(path, record.bytes, theirs);
+      } catch {
+        merged = null;
+      }
+      if (merged) {
+        const hash = await gitBlobSha(merged);
+        return { next: Object.assign({}, record, { bytes: merged, hash, at: now(), dirty: hash !== id, base: id }), told: true };
+      }
+      // İki sürüm: yenisi asıl dosya olur, eskisi silinmeden yanına kopyalanır
+      const theirsIsNewer = head.at > record.at;
+      const loser = theirsIsNewer ? { bytes: record.bytes, hash: record.hash, at: record.at } : { bytes: theirs, hash: id, at: head.at };
+      return {
+        copy: Object.assign({ path: `${path}.catisma-${stamp(loser.at)}`, kind: 'file', dirty: true, base: null }, loser),
+        next: theirsIsNewer ? await take() : Object.assign({}, record, { base: id }),
+        told: theirsIsNewer
+      };
     }
 
     /** @returns güncel commit; depo boşsa null */
@@ -264,79 +420,25 @@
 
       const theirs = normalizeTree(await remote.tree(head.treeSha));
       const mine = new Map((await local.all()).map((r) => [r.path, r]));
-      const blobs = new Map();
-      const blob = async (id) => {
-        if (!blobs.has(id)) {
-          const bytes = await remote.blob(id);
-          if ((await gitBlobSha(bytes)) !== id) throw new Error('Depodan gelen dosya bozuk, yeniden denenecek');
-          blobs.set(id, bytes);
-        }
-        return blobs.get(id);
-      };
-      const apply = async (path, id) => {
-        const isDir = id === 'dir';
-        await local.put({ path, kind: isDir ? 'dir' : 'file', bytes: isDir ? null : await blob(id), hash: id, at: head.at, dirty: false, base: id });
-        changed.push(path);
-      };
-      await prefetch(theirs, mine, blob);
+      // Depodakiyle aynı duran ya da yalnız burada değişmiş dosyada yapılacak iş yok; kalanlar tek tek karara bağlanır
+      const same = (r, id) => !!r && r.base === id && (r.dirty ? r.hash !== id : r.hash === id);
+      const open = [...new Set([...theirs.keys(), ...mine.keys()])]
+        .map((path) => [path, theirs.has(path) ? theirs.get(path) : null])
+        .filter(([path, id]) => !same(mine.get(path), id));
+      await download(open.filter(([path, id]) => id !== null && id !== 'dir' && valueOf(mine.get(path)) !== id).map(([, id]) => id));
 
-      for (const path of new Set([...theirs.keys(), ...mine.keys()])) {
-        const id = theirs.has(path) ? theirs.get(path) : null;
-        const record = mine.get(path);
-        if (!record) {
-          await apply(path, id);
-          continue;
-        }
-        const value = record.kind === 'deleted' ? null : record.hash;
-        if (value === id) {
-          if (id === null) await local.remove(path);
-          else if (record.dirty || record.base !== id) await local.put(Object.assign({}, record, { dirty: false, base: id }));
-          continue;
-        }
-        if (!record.dirty) {
-          if (id === null) {
-            await local.remove(path);
-            changed.push(path);
-          } else {
-            await apply(path, id);
-          }
-          continue;
-        }
-        if (record.base === id) continue; // Yalnız burada değişmiş, gönderilecek
-
-        // İki taraf da değiştirmiş. Silme ile düzenleme karşılaşırsa düzenleme kazanır, içerik kaybolmaz.
-        if (id === null) {
-          await local.put(Object.assign({}, record, { base: null }));
-          continue;
-        }
-        if (record.kind !== 'file' || id === 'dir') {
-          await apply(path, id);
-          continue;
-        }
-        // Program dosyanın içeriğini biliyorsa iki sürüm kayıt kayıt birleşir, kopya oluşmaz
-        let merged = null;
-        try {
-          merged = merge(path, record.bytes, await blob(id));
-        } catch {
-          merged = null;
-        }
-        if (merged) {
-          const hash = await gitBlobSha(merged);
-          await local.put(Object.assign({}, record, { bytes: merged, hash, at: now(), dirty: hash !== id, base: id }));
-          changed.push(path);
-          continue;
-        }
-        // İki sürüm: yenisi asıl dosya olur, eskisi silinmeden yanına kopyalanır
-        const theirsIsNewer = head.at > record.at;
-        const loser = theirsIsNewer
-          ? { bytes: record.bytes, hash: record.hash, at: record.at }
-          : { bytes: await blob(id), hash: id, at: head.at };
-        const copy = `${path}.catisma-${stamp(loser.at)}`;
-        await local.put({ path: copy, kind: 'file', bytes: loser.bytes, hash: loser.hash, at: loser.at, dirty: true, base: null });
-        changed.push(copy);
-        if (theirsIsNewer) await apply(path, id);
-        else await local.put(Object.assign({}, record, { base: id }));
+      for (const [path, id] of open) {
+        let plan;
+        await update(path, async (record) => {
+          plan = await settle(path, record, id, head);
+          // Önce öbür sürüm saklanır, asıl dosya sonra değişir
+          if (plan && plan.copy) await local.put(plan.copy);
+          return plan && plan.next;
+        });
+        if (plan && plan.copy) changed.push(plan.copy.path);
+        if (plan && plan.told) changed.push(path);
       }
+      downloaded.clear();
       await local.setMeta('head', head);
       return head;
     }
@@ -357,12 +459,12 @@
       const live = all.filter((r) => r.kind !== 'deleted').map((r) => r.path);
       for (const record of all.filter((r) => r.dirty)) {
         if (record.kind === 'deleted' && record.base === null) {
-          await local.remove(record.path);
+          await local.swap(record.path, record, null);
           continue;
         }
         // İçinde dosya olan klasör zaten depoda görünür; yalnız gerçekten boş klasör .gitkeep ister
         if (record.kind === 'dir' && record.base === null && live.some((p) => p.startsWith(`${record.path}/`))) {
-          await local.remove(record.path);
+          await local.swap(record.path, record, null);
           continue;
         }
         const needsBlob = record.kind === 'file' && !remote.canInline(record.bytes);
@@ -375,17 +477,15 @@
       const message = batch.length === 1 ? `Kayıt: ${first}` : `Kayıt: ${first} ve ${batch.length - 1} dosya`;
       const next = await remote.commit(head, batch.map(toEntry), message);
       await local.setMeta('head', next);
-      for (const record of batch) {
-        const latest = await local.get(record.path);
-        if (!latest) continue;
-        if (latest.hash !== record.hash) {
+      for (const sent of batch) {
+        const gone = sent.kind === 'deleted';
+        await update(sent.path, (latest) => {
+          // Yeni dosya gönderilirken silindi: depoya gitmiş olan sonraki turda oradan da silinir, geri gelmez
+          if (!latest) return gone ? undefined : deleted(sent, sent.hash);
           // Gönderim sürerken yeniden değişti: yeni hâl sonraki turda gider
-          await local.put(Object.assign({}, latest, { base: record.kind === 'deleted' ? null : record.hash }));
-        } else if (record.kind === 'deleted') {
-          await local.remove(record.path);
-        } else {
-          await local.put(Object.assign({}, latest, { dirty: false, base: record.hash }));
-        }
+          if (latest.hash !== sent.hash) return Object.assign({}, latest, { base: gone ? null : sent.hash });
+          return gone ? null : Object.assign({}, latest, { dirty: false, base: sent.hash });
+        });
       }
     }
 
@@ -416,16 +516,24 @@
       syncing = (async () => {
         emit({ state: 'syncing', error: '', changed: [] });
         const changed = [];
+        const count = async () => (await local.all()).filter((r) => r.dirty).length;
         try {
           await lock(() => exchange(changed));
-          const pending = (await local.all()).filter((r) => r.dirty).length;
-          emit({ state: 'ok', pending, lastSync: now(), error: '', changed });
+          const pending = await count();
+          emit({ state: 'ok', pending, lastSync: now(), error: '', auth: false, code: 0, changed });
           if (pending) schedule();
         } catch (e) {
-          const pending = (await local.all()).filter((r) => r.dirty).length;
+          const err = e || {};
           // Gönderim başarısız olsa da önce çekilen değişiklikler bildirilir: açık ekran eski kalmasın
-          emit({ state: e && e.offline ? 'offline' : 'error', error: (e && e.message) || 'Eşitleme hatası', pending, changed, auth: !!(e && e.auth) });
-          schedule(Math.max(RETRY_MS, (e && e.retryAfterMs) || 0));
+          emit({
+            state: err.offline ? 'offline' : 'error',
+            error: err.message || 'Eşitleme hatası',
+            pending: await count(),
+            auth: !!err.auth,
+            code: err.status || 0,
+            changed
+          });
+          schedule(Math.max(RETRY_MS, err.retryAfterMs || 0));
         }
         return Object.assign({}, status);
       })().finally(() => { syncing = null; });
@@ -441,12 +549,12 @@
         at: r.at,
         b64: r.bytes ? bytesToBase64(r.bytes) : null
       }));
-      return { format: backupFormat, version: 1, createdAt: new Date(now()).toISOString(), files };
+      return { format: backupFormats[0], version: 1, createdAt: new Date(now()).toISOString(), files };
     }
 
     /** Var olan dosyalar overwrite istenmedikçe korunur */
     async function importBackup(backup, opts) {
-      if (!backup || backup.format !== backupFormat || !Array.isArray(backup.files)) throw new Error('Bu dosya BOMX yedeği değil');
+      if (!backup || !backupFormats.includes(backup.format) || !Array.isArray(backup.files)) throw new Error(`Bu dosya ${AYAR.ad} yedeği değil`);
       let written = 0;
       let kept = 0;
       for (const file of backup.files) {
@@ -469,6 +577,7 @@
       mkdir,
       remove,
       list,
+      listPaths,
       sync,
       exportBackup,
       importBackup,

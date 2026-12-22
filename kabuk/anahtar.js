@@ -1,7 +1,9 @@
-/* DOCX ortak GitHub anahtarı (ana ekran > Veri bağlantısı).
-   Anahtar bir kez burada girilir; aynı sitedeki bütün uygulamalar (BOMX, P&PX, R&AX, ELECTRICX, LAYOUTX, WARRANTYX) ve
-   makine sayfası kendi anahtarları yerine bunu kullanır. localStorage 'docx_github' = { token, kullanici, bitis, kayit }.
-   Anahtar yalnız bu tarayıcıda durur, hiçbir yere gönderilmez (yalnız GitHub API'sine).
+/* DOCX veri bağlantısı (ana ekran > Veri bağlantısı): Google hesabı, ortak GitHub anahtarı, Drive bağlantısı.
+   Google ile girilince (kabuk/google.js) anahtarlar hesapta durur: başka bilgisayarda yalnız giriş yapmak yeter, bir yerde
+   yenilenen anahtar öbürlerine kendiliğinden gelir. Giriş yapılmadan da çalışır: anahtar elle girilir, yalnız bu tarayıcıda durur.
+   Tek GitHub anahtarı: aynı sitedeki bütün uygulamalar (BOMX, P&PX, R&AX, ELECTRICX, LAYOUTX, WARRANTYX) ve makine sayfası
+   kendi anahtarları yerine bunu kullanır. localStorage 'docx_github' = { token, kullanici, bitis, kayit, bitisKayit }
+   (kayit: anahtarın, bitisKayit: yalnız tarihinin yazıldığı an; hesapla eşitlemede yeni olan bunlardan anlaşılır).
    Bitiş tarihi: GitHub anahtarın bitişini veren başlığı (github-authentication-token-expiration) tarayıcıya açmaz
    (Access-Control-Expose-Headers'ta yok); tarih kullanıcıdan alınır, başlık okunabilirse o kullanılır.
    Drive bağlantısı (aynı panelde): belge onayının Apps Script köprüsü, localStorage 'docx_drive' (aşağıda driveKur).
@@ -69,19 +71,112 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
-  /** Bölüm başlığındaki özet: GitHub ve Drive bağlantısı var mı, anahtar kaç gün geçerli */
+  /* ─── Google hesabı (kabuk/google.js) ──────────────────── */
+
+  const hesap = () => (window.DocxGoogle ? window.DocxGoogle.durum() : { kullanilabilir: false, acik: false, neden: '' });
+  /** Bağlantılar Google girişiyle alınabilir (henüz girilmedi) */
+  const googleIle = () => { const h = hesap(); return h.kullanilabilir && !h.acik; };
+
+  function hesapCiz() {
+    const durum = $('gDurum');
+    if (!durum || !window.DocxGoogle) return;
+    const h = hesap();
+    $('gGiris').hidden = h.acik;
+    $('gGiris').disabled = !h.kullanilabilir || h.mesgul;
+    $('gCikis').hidden = !h.acik;
+    $('gCikis').disabled = h.mesgul;
+    durum.className = 'an-durum';
+    let sinif = '';
+    if (!h.kullanilabilir) durum.textContent = h.neden;
+    else if (h.mesgul) durum.textContent = h.acik ? `${h.email} · hesabınız okunuyor…` : 'Giriş tamamlanıyor…';
+    else if (h.acik && h.kurulmadi) {
+      durum.textContent = `${h.email} · giriş yapıldı, ama anahtarların duracağı tablo Supabase'de henüz kurulmamış (supabase-okuma-kapat.sql bir kez çalıştırılmalı). O zamana kadar anahtarlar yalnız bu tarayıcıda.`;
+      sinif = 'uyari';
+    } else if (h.acik && h.hata) {
+      durum.textContent = `${h.email} · ${h.hata} Anahtarlar bu tarayıcıda duruyor, uygulamalar çalışır.`;
+      sinif = 'uyari';
+    } else if (h.acik) {
+      const saat = h.son ? new Date(h.son).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+      durum.textContent = `${h.email} · anahtarlar hesabınızda saklı${saat ? `, son eşitleme ${saat}` : ''}. Başka bilgisayarda ve telefonda yalnız Google ile giriş yapmanız yeter.`;
+      sinif = 'tamam';
+    } else if (h.hata) {
+      durum.textContent = h.hata;
+      sinif = 'hata';
+    } else durum.textContent = 'Bir kez girin: anahtarlar hesabınızda saklanır, başka bilgisayarda ve telefonda yeniden girmeniz gerekmez.';
+    if (sinif) durum.classList.add(sinif);
+  }
+
+  async function hesaptanCik() {
+    if (!window.confirm('Bu tarayıcıdan çıkılsın mı? GitHub anahtarı ve Drive bağlantısı bu tarayıcıdan silinir, hesabınızda kalır: yeniden girince geri gelirler. Uygulamaların bu tarayıcıdaki belge kopyaları silinmez.')) return;
+    $('gCikis').disabled = true;
+    const kalan = await window.DocxGoogle.cikis();
+    $('anNot').textContent = kalan.length ? 'Çıkış yapıldı. Hesabınıza yazılamamış olan bağlantı bu tarayıcıda bırakıldı.' : 'Çıkış yapıldı.';
+    yenidenCiz();
+    anahtarDegisti();
+  }
+
+  /** Giriş, çıkış ya da eşitleme durumu değişti. Süren denemenin iletisi (ör. "Köprü deneniyor…") ezilmez */
+  function hesapDegisti() {
+    ozetCiz();
+    if (window.DocxMasa) window.DocxMasa.hesapDegisti();
+    if (!oku().token && !$('anKaydet').disabled && !$('anDurum').classList.contains('hata')) ciz();
+    if ($('drDurum') && OC() && !driveOku().tamam && !$('drDurum').classList.contains('hata')) driveCiz();
+  }
+
+  /** Hesaptan anahtar indi: ekran ve ana ekran yenilenir (açık uygulamalar storage olayıyla kendileri bağlanır) */
+  function hesaptanIndi(adlar) {
+    yenidenCiz();
+    $('anNot').textContent = adlar.includes('github') ? 'GitHub anahtarı hesabınızdan alındı.' : 'Drive bağlantısı hesabınızdan alındı.';
+    if (adlar.includes('github')) anahtarDegisti();
+  }
+
+  /** Bölümün bütünü, saklananlardan yeniden */
+  function yenidenCiz() {
+    ciz();
+    if ($('anBitis')) $('anBitis').value = kutuya(oku().bitis);
+    if ($('drDurum') && OC()) {
+      $('drUrl').value = driveOku().url || '';
+      driveCiz();
+    }
+  }
+
+  /** Elle giriş bölümleri kapalı durur; bağlantı yoksa ve onu verecek hesap da yoksa açık gelir (değişince bir kez) */
+  const elleGerekli = {};
+  function elleBolumu(id, ad, eksik, metin) {
+    if (!$(id)) return;
+    $(ad).textContent = metin;
+    const h = hesap();
+    // Hesap ilk kez okunurken beklenir (bağlantıyı verebilir); sonraki okumalarda açık bölüm kapanmaz: kullanıcı yazıyor olabilir
+    const bekleniyor = h.mesgul && !h.son && !h.kurulmadi && !h.hata;
+    const gerekli = eksik && (h.acik ? !bekleniyor : !h.kullanilabilir);
+    if (gerekli !== elleGerekli[id]) $(id).open = gerekli;
+    elleGerekli[id] = gerekli;
+  }
+
+  /** Bölüm başlığındaki özet: GitHub ve Drive bağlantısı var mı, anahtar kaç gün geçerli, nerede saklı */
   function ozetCiz() {
-    const o = $('anOzet');
-    if (!o) return;
     const s = oku();
     const gun = s.bitis ? Math.ceil((s.bitis - Date.now()) / 86400000) : null;
     const bitti = gun !== null && gun <= 0;
-    o.textContent = `${!s.token ? 'GitHub anahtarı yok' : bitti ? 'GitHub anahtarının süresi doldu' : `GitHub bağlı${gun === null ? '' : ` (${gun} gün)`}`} · ${driveOku().tamam ? 'Drive bağlı' : 'Drive bağlantısı yok'}`;
+    const drive = driveOku().tamam;
+    const h = hesap();
+    hesapCiz();
+    // Hesapta duran bağlantı buradan silinse de geri gelir: oturum açıkken "Çıkış yap" kullanılır
+    if ($('anSil')) $('anSil').hidden = !s.token || h.acik;
+    if ($('drSil')) $('drSil').hidden = (!driveOku().url && !driveOku().sifre) || h.acik;
+    elleBolumu('anElle', 'anElleAd', !s.token || bitti, s.token ? 'Anahtarı değiştir' : 'Anahtarı elle gir');
+    elleBolumu('drElle', 'drElleAd', !drive, drive ? 'Bağlantıyı değiştir' : 'Bağlantıyı elle gir');
+    const o = $('anOzet');
+    if (!o) return;
+    const yer = !h.kullanilabilir || !s.token ? '' : h.acik && !h.kurulmadi ? ' · Google hesabınızda saklı' : ' · yalnız bu tarayıcıda';
+    o.textContent = `${!s.token ? 'GitHub anahtarı yok' : bitti ? 'GitHub anahtarının süresi doldu' : `GitHub bağlı${gun === null ? '' : ` (${gun} gün)`}`} · ${drive ? 'Drive bağlı' : 'Drive bağlantısı yok'}${yer}`;
     if ((!s.token || bitti) && $('veriBaglantisi')) $('veriBaglantisi').open = true;
   }
 
   /** Ana ekran yeni anahtarla yeniden okur (kabuk/masa.js) */
   const anahtarDegisti = () => { if (window.DocxMasa) window.DocxMasa.anahtarDegisti(); };
+  /** Elle girilen bağlantı Google hesabına da yazılır (oturum açıksa): öbür cihazlar oradan alır */
+  const hesabaYaz = () => { if (window.DocxGoogle) window.DocxGoogle.degisti(); };
 
   function ciz(ileti, sinif) {
     ozetCiz();
@@ -94,11 +189,9 @@
       return;
     }
     if (!s.token) {
-      durum.textContent = 'Anahtar yok: uygulamalar veri deposuna bağlanamaz, kayıtlar yalnız bu tarayıcıda kalır. Anahtarı aşağıya girin.';
-      $('anSil').hidden = true;
+      durum.textContent = `Anahtar yok: uygulamalar veri deposuna bağlanamaz, kayıtlar yalnız bu tarayıcıda kalır. ${googleIle() ? 'Google ile girin ya da anahtarı elle girin.' : 'Anahtarı aşağıya girin.'}`;
       return;
     }
-    $('anSil').hidden = false;
     const parcalar = [`Ortak anahtar kayıtlı${s.kullanici ? ` (${s.kullanici})` : ''}.`];
     if (!s.bitis) parcalar.push('Bitiş tarihi girilmedi: girerseniz süre dolmadan uyarılırsınız.');
     else {
@@ -121,10 +214,12 @@
       // Yalnız bitiş tarihi değişti: kayıtlı anahtar yeniden denenmez
       const s = oku();
       if (!s.token || !bitis) return;
-      localStorage.setItem(ANAHTAR, JSON.stringify(Object.assign({}, s, { bitis })));
+      // kayit değişmez: tarihi yazılan eski anahtar, başka cihazda girilmiş yeni anahtarın yerine geçmesin
+      localStorage.setItem(ANAHTAR, JSON.stringify(Object.assign({}, s, { bitis, bitisKayit: Date.now() })));
       ciz();
       $('anNot').textContent = 'Bitiş tarihi kaydedildi.';
       anahtarDegisti();
+      hesabaYaz();
       return;
     }
     $('anKaydet').disabled = true;
@@ -137,8 +232,9 @@
       ciz();
       if ($('anBitis')) $('anBitis').value = kutuya(oku().bitis);
       const ek = r.veri === 'yok' ? ` Not: anahtarın ${VERI_DEPOSU} deposuna erişimi yok.` : r.veri === 'okuma' ? ` Not: anahtar ${VERI_DEPOSU} deposuna yazamıyor (Contents: Read and write gerekli).` : '';
-      $('anNot').textContent = `Kaydedildi. Açık uygulamaları yenileyin (üst çubuktaki ↻), yeni anahtarı açılışta okurlar.${ek}`;
+      $('anNot').textContent = `Kaydedildi. Açık uygulamalar yeni anahtarla kendiliğinden bağlanır.${ek}`;
       anahtarDegisti();
+      hesabaYaz();
     } catch (e) {
       ciz(e.message || String(e), 'hata');
     } finally {
@@ -150,14 +246,14 @@
     if (!window.confirm('Anahtar bu tarayıcıdan silinsin mi? Uygulamalar veri deposuyla bağlantısını keser (kayıtlar bu tarayıcıda kalır).')) return;
     localStorage.removeItem(ANAHTAR);
     if ($('anBitis')) $('anBitis').value = '';
-    $('anNot').textContent = 'Silindi. Açık uygulamaları yenileyin.';
+    $('anNot').textContent = 'Silindi.';
     ciz();
     anahtarDegisti();
   }
 
   /* ─── Drive bağlantısı (makine sayfası > Onayla → Drive; kabuk/onay.js) ───
      localStorage 'docx_drive' = { url, sifre, kayit }: Apps Script köprüsünün adresi ve DOCX şifresi (Kod.gs > docxKurulum).
-     Yalnız bu tarayıcıda durur; veri deposuna girmez (docx-veri .gitignore: şifre depoya girmez). */
+     Bu tarayıcıda (Google ile girildiyse hesapta da) durur; veri deposuna girmez (docx-veri .gitignore: şifre depoya girmez). */
 
   const OC = () => window.DocxOnayCekirdek || null;
   const driveOku = () => {
@@ -171,15 +267,15 @@
     const durum = $('drDurum');
     durum.className = 'an-durum';
     const s = driveOku();
-    $('drSil').hidden = !s.url && !s.sifre;
     $('drTest').disabled = driveDeneniyor || !s.tamam;
+    $('drTest').hidden = !s.tamam;
     if (ileti) {
       durum.textContent = ileti;
       if (sinif) durum.classList.add(sinif);
       return;
     }
     if (!s.tamam) {
-      durum.textContent = 'Drive bağlantısı yok: belgeler onaylanamaz. Köprü adresini ve DOCX şifresini girin.';
+      durum.textContent = `Drive bağlantısı yok: belgeler onaylanamaz. ${googleIle() ? 'Google ile girin ya da bağlantıyı elle girin.' : 'Köprü adresini ve DOCX şifresini girin.'}`;
       return;
     }
     durum.textContent = `Drive bağlantısı kayıtlı${s.kayit ? ` (${tarih(s.kayit)})` : ''}. Denemek için Test.`;
@@ -220,6 +316,7 @@
     $('drSifre').value = '';
     driveCiz();
     driveTest();
+    hesabaYaz();
   }
 
   function driveSil() {
@@ -243,6 +340,19 @@
     } catch (e) { driveCiz('Tarayıcı depolaması kapalı: Drive bağlantısı kullanılamaz.', 'hata'); }
   }
 
+  function googleKur() {
+    if (!window.DocxGoogle || !$('gDurum')) return;
+    $('gGiris').addEventListener('click', () => window.DocxGoogle.giris());
+    $('gCikis').addEventListener('click', hesaptanCik);
+    window.DocxGoogle.kur({ ciz: hesapDegisti, indi: hesaptanIndi });
+    // Başka pencerede anahtar değişti (girildi, hesaptan indi, çıkıldı): bu pencere de yenilenir
+    window.addEventListener('storage', (e) => {
+      if (e.key !== null && e.key !== ANAHTAR && !(OC() && e.key === OC().AYAR_ANAHTARI)) return;
+      yenidenCiz();
+      if (e.key === ANAHTAR) anahtarDegisti();
+    });
+  }
+
   function kur() {
     driveKur();
     if (!$('anDurum')) return;
@@ -254,6 +364,7 @@
       ciz();
       if ($('anBitis')) $('anBitis').value = kutuya(oku().bitis);
     } catch (e) { ciz('Tarayıcı depolaması kapalı: ortak anahtar kullanılamaz.', 'hata'); }
+    googleKur();
   }
 
   kur();

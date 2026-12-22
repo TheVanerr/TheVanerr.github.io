@@ -27,10 +27,10 @@ function yukle(arama, layoutWeb) {
   return ctx;
 }
 
-function sahteWeb(projeler) {
+function sahteWeb(projeler, durum) {
   return {
     active: true,
-    Sync: { sync: async () => ({ connected: true, error: '' }) },
+    Sync: { sync: async () => Object.assign({ connected: true, error: '' }, durum) },
     handle: async (method, url) => {
       const u = new URL(url, 'https://ornek.test/');
       if (u.pathname.endsWith('/api/settings')) return { kapakTasarimi: 'bant' };
@@ -76,6 +76,13 @@ test('başka uygulamanın ya da türün belgesi, olmayan proje, görünümsüz p
   await assert.rejects(k.DocxPdf.uret({ uygulama: 'layoutx', tur: 'layout', ad: 'gorunumsuz' }), /görünümleri üretilmemiş/);
   // Önceki hata meşgul bayrağını bırakır: sıradaki istek de aynı nedenle (meşgul değil) düşer
   await assert.rejects(k.DocxPdf.uret({ uygulama: 'layoutx', tur: 'layout', ad: 'gorunumsuz' }), /görünümleri üretilmemiş/);
+});
+
+test('proje bu tarayıcıda yoksa nedeni doğru yazılır: depo okunamadı, anahtar yok ya da proje gerçekten yok', async () => {
+  const iste = (durum) => yukle('?docx-pdf=1', sahteWeb({}, durum)).DocxPdf.uret({ uygulama: 'layoutx', tur: 'layout', ad: '1234567-ORNEKF-YOK' });
+  await assert.rejects(iste({ error: 'İnternet bağlantısı yok' }), /"1234567-ORNEKF-YOK" bu tarayıcıda yok ve LayoutX deposundan alınamadı: İnternet bağlantısı yok/);
+  await assert.rejects(iste({ connected: false }), /Veri bağlantısı \(ortak anahtar\) gerekli/);
+  await assert.rejects(iste({}), /projesi bulunamadı/);
 });
 
 test('CSS tekrarlı gradyan (PE yeşil-sarı) → SVG linearGradient; Chrome\'un iki yazımı ve mm birimi aynı sonucu verir', () => {

@@ -14,6 +14,8 @@
    - Google Drive köprüsü (Apps Script: script.google.com, script.googleusercontent.com; makine sayfası > Onayla → Drive)
      test sunucusunun sahte köprüsüne yönlenir (/__test/drive: PDF'i okur, atar, sahte dosya kimliği döner). Drive
      bağlantısı (docx_drive) sahtedir: girilen gerçek şifre sahtesiyle değişir. Google'a hiçbir istek gitmez.
+   - KaliteX formları girişsiz okunamaz (kalitex/kalite/supabase-okuma-kapat.sql) ve burada giriş yapılmaz: Supabase okumayı
+     reddederse (401) aynı sorguyu test sunucusu bilgisayardaki arşiv kopyasından yanıtlar (/__test/arsiv/).
    Canlı yenileme: dosya değişince yalnız o dosyayı yüklemiş çerçeve yenilenir (stil dosyası yerinde değişir); kabuk ve
    öbür uygulamalar yerinde kalır.
    Test oturumu: sunucu her başlatılışta bu adresin tarayıcı verisi (IndexedDB, localStorage) silinir, uygulamalar veriyi
@@ -41,6 +43,11 @@
   const githubYolu = (u) => (u && u.hostname === 'api.github.com' ? `/__test/github${u.pathname}${u.search}` : null);
   /** Google Apps Script (Drive köprüsü) adresi → test sunucusunun sahte köprüsü; değilse null */
   const driveYolu = (u) => (u && DRIVE_SITELERI.includes(u.hostname) ? '/__test/drive' : null);
+  /** Supabase tablosu (KaliteX) → test sunucusundaki arşiv kopyası; başka adresse null */
+  function arsivYolu(u) {
+    const m = u && /^[a-z0-9]+\.supabase\.co$/.test(u.hostname) ? /^\/rest\/v1\/(\w+)$/.exec(u.pathname) : null;
+    return m ? `/__test/arsiv/${m[1]}${u.search}` : null;
+  }
   const anahtarVar = (s) => new RegExp(GERCEK_ANAHTAR.source).test(String(s));
   const anahtarTemizle = (s) => String(s).replace(GERCEK_ANAHTAR, SAHTE_ANAHTAR);
   /** Adresin depodaki yolu, karşılaştırma için küçük harfle: /apps/x/ → apps/x/index.html */
@@ -60,7 +67,7 @@
     return JSON.stringify(Object.assign({}, v, { sifre: SAHTE_DRIVE.sifre }));
   }
 
-  const ortak = { SAHTE_ANAHTAR, SAHTE_DRIVE, KORU, okumaMi, githubYolu, driveYolu, driveTemizle, anahtarVar, anahtarTemizle, depoYolu };
+  const ortak = { SAHTE_ANAHTAR, SAHTE_DRIVE, KORU, okumaMi, githubYolu, driveYolu, arsivYolu, driveTemizle, anahtarVar, anahtarTemizle, depoYolu };
   if (!win) return ortak;
   if (win.__docxTest) return win.__docxTest;
 
@@ -256,6 +263,15 @@
         return govde.then((body) => asilFetch.call(win, dr, { method: yontem, body: okumaMi(yontem) ? undefined : body, cache: 'no-store', signal: (ayar && ayar.signal) || (istek ? istek.signal : undefined) }));
       }
       if (disari(u) && !okumaMi(yontem)) return Promise.resolve(red(yontem, u.href));
+      const ar = arsivYolu(u);
+      if (ar) {
+        const sayfa = new win.Headers((ayar && ayar.headers) || (istek ? istek.headers : undefined)).get('range');
+        return asilFetch.apply(win, arguments).then(async (r) => {
+          if (r.status !== 401) return r;
+          const a = await asilFetch.call(win, ar, { headers: sayfa ? { Range: sayfa } : {}, cache: 'no-store' });
+          return a.ok ? a : r;
+        });
+      }
       return asilFetch.apply(win, arguments);
     };
   }
@@ -488,6 +504,7 @@
       if (r.width && r.height > r.width) sol = Math.round(r.right) + 10;
       else if (r.height) alt = Math.max(10, Math.round(win.innerHeight - r.top) + 10);
     }
+    if (win.innerWidth <= 900) alt += 48; // dar ekranda belgenin alt düğmelerinin üstüne (sayfalardaki dar-ekran betiği)
     for (const el of [hap, panel, duyuruKutu]) el.style.left = `${sol}px`;
     hap.style.bottom = `${alt}px`;
     panel.style.bottom = `${alt + 32}px`;

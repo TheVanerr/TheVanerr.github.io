@@ -1,0 +1,52 @@
+/* Koyu temanın ortak görünümü. Yalnız renk, kenarlık, gölge ve köşe: ölçüler uygulamanın kendi stilindedir, düzen değişmez.
+   Ekler :where ile düşük özgüllükte yazılır; uygulamanın kendi kuralı her zaman kazanır.
+   Kırmızı dört yerde: asıl iş düğmesi (dolu), seçili olanın altındaki (listede solundaki) ince çizgi, klavye odağı, hata.
+   Seçili dil, sekme, süzgeç ya da satır nötr zeminle öne çıkar; kırmızımsı zemin yalnız hatadır. */
+:where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--dolfin-deep); }
+::selection { background: rgba(240, 50, 58, 0.34); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--panel-4) content-box; border: 3px solid transparent; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--line-3) content-box; }
+/* Çerçeve (iframe) odaklanınca kenarına kırmızı çizgi çizilmez */
+iframe:focus, iframe:focus-visible { outline: none; }
+
+/* Düğme: üst kenarda ince ışık */
+:where(.btn) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045); }
+:where(.btn:hover:not(:disabled)) { border-color: var(--line-3); }
+.btn-primary { background: linear-gradient(180deg, #dd2c35, var(--dolfin-deep)); border-color: #d8343d; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 3px rgba(0, 0, 0, 0.35); }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #ee3d46, #d9262f); border-color: #ee4d55; }
+
+/* Seçili dil, görünüm, sekme, araç */
+.lang-seg button.active, .seg button.active, .sekme[aria-selected="true"] { background: var(--panel-4); color: #fff; font-weight: 600; box-shadow: inset 0 -2px 0 var(--dolfin); }
+.chip-filter.active, .ml-chip.active { background: var(--panel-4); border-color: var(--line-3); color: #fff; }
+.tool.active { background: var(--panel-4); color: #fff; box-shadow: inset 0 -2px 0 var(--dolfin); }
+
+/* Giriş alanı: odakta yumuşak halka */
+:where(.field-input:hover:not(:disabled), .search:hover:not(:disabled)) { border-color: var(--line-2); }
+.field-input:focus, .search:focus { border-color: var(--dolfin); box-shadow: 0 0 0 3px var(--dolfin-soft); }
+
+/* Üst çubuk: antetteki kırmızı çizgi sağa doğru söner */
+.home-bar, .topbar { border-image: linear-gradient(90deg, var(--dolfin), rgba(240, 50, 58, 0.3) 34%, var(--line) 76%) 1; }
+.home-bar { border-bottom-width: 2px; background: linear-gradient(180deg, var(--panel), #111419); }
+
+/* Proje kartı: koyu, solunda ince kırmızı çizgi; seri numarası öne çıkar */
+.project-card { padding-left: 22px; background: linear-gradient(180deg, #181c23, var(--panel)); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); transition: border-color 0.14s, box-shadow 0.14s, background 0.14s; }
+.project-card::before, .project-card .pc-bar { left: -1px; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; }
+.project-card:hover { transform: none; background: linear-gradient(180deg, #1d222a, #191d24); border-color: var(--line-3); box-shadow: var(--golge); }
+.project-card:focus-visible { outline: 2px solid var(--dolfin); outline-offset: 2px; }
+.project-card .pc-no { color: var(--text); }
+.project-card .pc-model { color: var(--text); }
+.project-card .pc-customer { color: var(--muted); }
+.project-card .pc-title { color: var(--text-2); }
+.project-card .pc-meta { color: var(--faint); }
+.project-card .pc-chip { background: var(--panel-3); color: var(--text-2); }
+.project-card .pc-chip.has { background: var(--panel-4); color: var(--text); }
+.project-card .pc-chip.ok { background: var(--ok-soft); color: var(--ok-text); }
+.project-card .pc-chip.warn { background: var(--warn-soft); color: var(--warn-text); }
+.project-card .pc-chip.dark, .project-card .pc-chip.machine { background: var(--panel-4); color: #fff; }
+
+/* Pencere ve bildirim */
+.modal-overlay { background: rgba(5, 7, 10, 0.68); }
+.modal { border: 1px solid var(--line-2); border-top: 2px solid var(--dolfin); border-radius: 12px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6); }
+.toast { background: var(--panel-2); border-top: 1px solid var(--line-2); border-right: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); border-radius: 9px; box-shadow: var(--golge); }

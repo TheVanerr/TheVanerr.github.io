@@ -33,9 +33,19 @@ test('adres çözümü: tanınmayan adres ana ekran, geçersiz seri makine liste
   assert.deepStrictEqual(G.cozumle('#makine/12345', var_), { tur: 'makine', seri: '', id: 'makine' });
   assert.deepStrictEqual(G.cozumle('#makine/abc/def', var_), { tur: 'makine', seri: '', id: 'makine' });
   assert.deepStrictEqual(G.cozumle('#makine%2F1234567', var_), { tur: 'makine', seri: '1234567', id: 'makine' });
-  for (const y of [G.cozumle('#makine/1234567', var_), G.cozumle('#makine', var_), G.cozumle('#bomx', var_), G.cozumle('', var_)]) {
+  for (const y of [G.cozumle('#makine/1234567', var_), G.cozumle('#makine/1234567/denetim', var_), G.cozumle('#makine', var_), G.cozumle('#bomx', var_), G.cozumle('', var_)]) {
     assert.deepStrictEqual(G.cozumle(G.adresi(y), var_), y, 'adresi() geri çözülür');
   }
+});
+
+test('adres çözümü: makine sayfasının sekmesi adreste; ilk sekme yazılmaz, tanınmayan sekme makineyi yine açar', () => {
+  for (const s of G.SEKMELER.slice(1)) assert.deepStrictEqual(G.cozumle(`#makine/1234567/${s}`, var_), { tur: 'makine', seri: '1234567', id: 'makine', sekme: s });
+  for (const h of [`#makine/1234567/${G.SEKMELER[0]}`, '#makine/1234567/', '#makine/1234567/yok-boyle']) {
+    assert.deepStrictEqual(G.cozumle(h, var_), { tur: 'makine', seri: '1234567', id: 'makine' }, h);
+  }
+  assert.strictEqual(G.adresi({ tur: 'makine', seri: '1234567', sekme: G.SEKMELER[0] }), '#makine/1234567');
+  assert.deepStrictEqual(kisa(G.iz(G.cozumle('#makine/1234567/denetim', var_), ortam({}, { 1234567: { model: 'MAKINE 1' } }))),
+    [['Ana ekran', '', '#ana'], ['Makineler', '', '#makine'], ['1234567', 'MAKINE 1', null]], 'iz sekmeyi yazmaz');
 });
 
 /* ─── İz ── */

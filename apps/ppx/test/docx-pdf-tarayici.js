@@ -17,7 +17,7 @@ const { spawn } = require('node:child_process');
 const PpxDb = require('../ortak/ppx-db.js');
 const PpxFs = require('../ortak/ppx-fs.js');
 const PpxGitHub = require('../ortak/ppx-github.js');
-const { createFakeGitHub } = require('./fake-github.js');
+const { createFakeGitHub } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const ROOT = path.join(__dirname, '..');
 const BASE_PATH = '/docx/apps/ppx/';
@@ -172,8 +172,7 @@ async function main() {
   const cors = [
     { name: 'Access-Control-Allow-Origin', value: '*' },
     { name: 'Access-Control-Allow-Headers', value: 'Authorization, Content-Type, Accept' },
-    { name: 'Access-Control-Allow-Methods', value: 'GET, POST, PATCH, PUT, DELETE' },
-    { name: 'Content-Type', value: 'application/json; charset=utf-8' }
+    { name: 'Access-Control-Allow-Methods', value: 'GET, POST, PATCH, PUT, DELETE' }
   ];
   client.on(async (msg) => {
     if (msg.method === 'Browser.downloadWillBegin') downloads.push(msg.params.suggestedFilename);
@@ -189,9 +188,9 @@ async function main() {
       return;
     }
     const target = request.url.replace('https://api.github.com', '').replace(/^\/repos\/[^/]+\/docx-veri(?=[/?]|$)/i, `/repos/${hub.id}`);
-    const res = await hub.handle(request.method, target, request.postData ? JSON.parse(request.postData) : null, request.headers);
-    const headers = cors.concat(Object.entries(res.headers || {}).map(([name, value]) => ({ name, value: String(value) })));
-    quiet('Fetch.fulfillRequest', { requestId, responseCode: res.status, responseHeaders: headers, body: Buffer.from(JSON.stringify(res.json)).toString('base64') });
+    const res = hub.wire(await hub.handle(request.method, target, request.postData ? JSON.parse(request.postData) : null, request.headers));
+    const headers = cors.concat(Object.entries(res.headers).map(([name, value]) => ({ name, value: String(value) })));
+    quiet('Fetch.fulfillRequest', { requestId, responseCode: res.status, responseHeaders: headers, body: res.body.toString('base64') });
   });
   await client.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir, eventsEnabled: true });
   await send('Page.enable');

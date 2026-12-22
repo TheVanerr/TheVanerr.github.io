@@ -33,7 +33,7 @@ const okuyucu = okuyucuKur(VERI);
 const SEVIYE = { celiski: 'ÇELİŞKİ', fark: 'FARK', eksik: 'EKSİK' };
 
 function belgeAdi(m, id) {
-  const b = m.belgeler.find((x) => x.id === D.anaBelge(id));
+  const b = M.belgeBul(m, id);
   if (!b) return id;
   const t = M.TUR.get(b.tur).ad;
   const ayni = m.belgeler.filter((x) => x.tur === b.tur).length > 1;
@@ -43,7 +43,7 @@ function belgeAdi(m, id) {
 
 function duzMetin(m, r) {
   const sayi = (s) => r.bulgular.filter((x) => x.seviye === s).length;
-  const okunan = r.belgeler.filter((x) => x.durum === 'okundu').length;
+  const okunan = r.belgeler.filter((x) => x.durum === 'okundu' && !M.kayitMi(x.belge)).length;
   const satirlar = [`${m.seri} · ${m.model || 'model yok'} · ${m.firma || ''} — ${m.belgeler.length} belge, ${okunan} karşılaştırıldı · ` +
     `${sayi('celiski')} çelişki, ${sayi('fark')} fark, ${sayi('eksik')} eksik`];
   for (const x of r.belgeler) {

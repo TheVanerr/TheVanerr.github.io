@@ -112,6 +112,7 @@ const DXConnect = (() => {
 
   function show(opts = {}) {
     if (overlay) overlay.remove();
+    document.body.classList.remove('guide-opening'); // klasör sorulurken "Kılavuz açılıyor…" yazmaz
     overlay = el('div', { class: 'np-overlay dx-connect', id: 'dxConnect' });
     overlay.style.display = 'flex';
     const modal = el('div', { class: 'np-modal dx-connect-modal' });

@@ -13,7 +13,7 @@
   function kapat() { clearTimeout(sure); h.removeAttribute('data-belge-bekle'); }
   function ac(metin) { h.setAttribute('data-belge-bekle', metin || 'Belge açılıyor…'); clearTimeout(sure); sure = setTimeout(kapat, 90000); }
   var s = document.createElement('style');
-  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#14161b;color:#c6cbd5;font:15px 'Segoe UI',system-ui,sans-serif}";
+  s.textContent = "html[data-belge-bekle]::before{content:attr(data-belge-bekle);position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#0e1014;color:#c6ccd7;font:15px 'Segoe UI',system-ui,sans-serif}";
   document.head.appendChild(s);
   window.BelgeBekle = { ac: function (m) { sahip = true; ac(m); }, kapat: function () { sahip = true; kapat(); } };
   var belge = /[?&](?:proje|makine|p|ac|lvd)=[^&]/.test(location.search) || /^#(?:ac=|\/?(?:(?:kutu|etiket|sema)\/)?(?:p|belge|ce)(?:\/|%2F).)/i.test(location.hash);
@@ -24,7 +24,7 @@
 })();
 </script>
   <meta name="description" content="Elektrik kutusu malzeme listesi, pano etiketi ve şema çevirisi tek uygulamada.">
-  <meta name="theme-color" content="#1b1e25">
+  <meta name="theme-color" content="#15181e">
   <script>
     // Manifest yalnız http(s) açılışında (GitHub Pages): dosyadan açılışta tarayıcı okuyamaz, konsola hata düşer
     if (/^https?:$/.test(location.protocol)) {
@@ -48,12 +48,11 @@
     .sekmeler { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
     .sekme { padding: 6px 13px; background: transparent; border: none; border-radius: var(--radius); color: var(--muted); cursor: pointer; white-space: nowrap; }
     .sekme:hover:not(:disabled) { color: var(--text); background: var(--panel-3); }
-    .sekme[aria-selected="true"] { background: var(--dolfin-deep); color: #fff; font-weight: 600; }
     .sekme:disabled { opacity: 0.4; cursor: default; }
-    #chip { flex: 0 1 auto; min-width: 0; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: #c6cbd5; background: var(--panel-2); border: 1px solid var(--line); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #chip:hover { border-color: #5a606d; }
-    #chip.warn { color: #ffd479; border-color: #6b5620; }
-    #chip.err { color: #ff8585; border-color: #6b2b2b; }
+    #chip { flex: 0 1 auto; min-width: 0; padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--text-2); background: var(--panel-2); border: 1px solid var(--line); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #chip:hover { border-color: var(--line-3); }
+    #chip.warn { color: var(--warn-text); border-color: var(--warn-line); }
+    #chip.err { color: var(--dolfin-text); border-color: var(--dolfin-line); }
 
     #sahne { position: relative; flex: 1; min-height: 0; }
     #sahne iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); visibility: hidden; }
@@ -67,18 +66,18 @@
     #ana h2 { font-size: 15px; font-weight: 600; margin: 32px 0 10px; }
     #ana p { margin: 0 0 10px; color: var(--muted); }
     .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-    .app { display: block; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--dolfin-deep);
-      border-radius: 8px; color: inherit; text-decoration: none; }
-    .app:hover, .app:focus-visible { border-color: #5a606d; border-top-color: var(--dolfin); }
+    .app { display: block; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--dolfin);
+      border-radius: 10px; color: inherit; text-decoration: none; }
+    .app:hover, .app:focus-visible { background: var(--panel-2); border-color: var(--line-3); border-top-color: var(--dolfin); }
     .app strong { display: block; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
     .app span { display: block; color: var(--muted); font-size: 13px; }
-    .app .say { margin-top: 10px; color: #c6cbd5; font-size: 12.5px; }
+    .app .say { margin-top: 10px; color: var(--text-2); font-size: 12.5px; }
     .panel { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .result { margin-top: 12px; white-space: pre-wrap; color: var(--text); font-size: 13px; }
-    .result.err { color: #ff8585; }
-    #empty, #baglantiYok { border-color: #6b5620; margin-bottom: 18px; }
-    #baglantiYok p { margin: 0; color: #ffd479; }
+    .result.err { color: var(--dolfin-text); }
+    #empty, #baglantiYok { border-color: var(--warn-line); margin-bottom: 18px; }
+    #baglantiYok p { margin: 0; color: var(--warn-text); }
     #baglantiYok a { color: inherit; }
     #kur { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
     @media (max-width: 760px) { .kabuk-ad { display: none; } #chip { max-width: 34vw; } }
@@ -154,10 +153,13 @@
       };
       const boyut = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.round(n / 1024)} KB`);
 
+      // perde: program açıkken başka belge istenince perdesi (belge-bekle) burada çekilir, önceki makinenin belgesi bir kare
+      // bile görünmez; program belgeyi açınca kaldırır. Malzeme listesi belgeyi anında çizer ve kaydedilmemiş değişikliği
+      // sorabilir (soru perdenin altında kalırdı): onunki çekilmez.
       const PROGRAMLAR = {
         kutu: { ad: 'Malzeme Listesi', url: 'KUTU/index.html' },
-        etiket: { ad: 'Pano Etiketi', url: 'ETIKET/index.html' },
-        sema: { ad: 'Şema Çeviri', url: 'SEMA/index.html' }
+        etiket: { ad: 'Pano Etiketi', url: 'ETIKET/index.html', perde: 'Pano etiketi açılıyor…' },
+        sema: { ad: 'Şema Çeviri', url: 'SEMA/index.html', perde: 'Şema açılıyor…' }
       };
       const sekmeler = [...document.querySelectorAll('.sekme')];
       const cerceveler = new Map();
@@ -193,7 +195,10 @@
           cerceveler.set(ad, f);
         } else if (ic) {
           const f = cerceveler.get(ad);
-          try { f.contentWindow.location.hash = ic; } catch (e) { f.src = `${PROGRAMLAR[ad].url}${onEk}#${ic}`; }
+          try {
+            if (PROGRAMLAR[ad].perde && /^p\/./.test(ic) && f.contentWindow.BelgeBekle) f.contentWindow.BelgeBekle.ac(PROGRAMLAR[ad].perde);
+            f.contentWindow.location.hash = ic;
+          } catch (e) { f.src = `${PROGRAMLAR[ad].url}${onEk}#${ic}`; }
         }
         for (const [k, f] of cerceveler) f.classList.toggle('acik', k === ad);
         if (ad === 'ana') {

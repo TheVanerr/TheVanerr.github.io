@@ -1,6 +1,7 @@
 /* DOCX kabuğunun gezinme çekirdeği: adres (#…) → bulunulan yer, yer → üst çubuktaki iz (Ana ekran › Makineler › seri › belge).
    Tarayıcıya bağlı değildir; Node testi aynı kodu çalıştırır (araclar/gezinti-test.js).
-   Adresler: '' ya da #ana: ana ekran · #makine: makine listesi · #makine/<seri>: makinenin belgeleri · #<uygulama>.
+   Adresler: '' ya da #ana: ana ekran · #makine: makine listesi · #makine/<seri>: makinenin belgeleri ·
+   #makine/<seri>/<sekme>: makine sayfasının öbür sekmeleri (SEKMELER) · #<uygulama>.
    Uygulama makine sayfasındaki bir belgeden açıldıysa (kabuk.js > belgeAc, bağlam) iz makineden geçer:
    Ana ekran › Makineler › 1234567 · MODEL › Risk analizi (R&AX). Bağlam uygulamanın çerçevesine aittir: çerçeve o belgeyi
    gösterdikçe (çubuktan başka uygulamaya geçip dönünce de) iz aynı kalır. */
@@ -11,16 +12,19 @@
   'use strict';
 
   const SERI = /^[0-9]{7}$/;
+  const SEKMELER = ['belgeler', 'denetim', 'kunye', 'teknik', 'kilavuz']; // makine sayfası; ilki adreste yazılmaz
 
-  /** hash ('#makine/1234567', '#rax', '', '#ana') → { tur: 'ana' | 'makine' | 'uygulama', seri, id }.
+  /** hash ('#makine/1234567', '#makine/1234567/denetim', '#rax', '', '#ana') →
+      { tur: 'ana' | 'makine' | 'uygulama', seri, id[, sekme] } (sekme: ilk sekme değilse).
       uygulamaVar(id): bilinen uygulama mı. Tanınmayan adres ana ekrandır; geçersiz seri makine listesidir (makine.js gibi). */
   function cozumle(hash, uygulamaVar) {
     let h = String(hash || '').replace(/^#/, '');
     try { h = decodeURIComponent(h); } catch (e) { /* bozuk adres: olduğu gibi */ }
     const [bas, ...kalan] = h.split('/');
     if (bas === 'makine') {
-      const seri = kalan.join('/');
-      return { tur: 'makine', seri: SERI.test(seri) ? seri : '', id: 'makine' };
+      const y = { tur: 'makine', seri: SERI.test(kalan[0] || '') ? kalan[0] : '', id: 'makine' };
+      if (y.seri && SEKMELER.indexOf(kalan[1]) > 0) y.sekme = kalan[1]; // tanınmayan sekme: ilk sekme
+      return y;
     }
     if (h && uygulamaVar && uygulamaVar(h)) return { tur: 'uygulama', seri: '', id: h };
     return { tur: 'ana', seri: '', id: 'ana' };
@@ -28,7 +32,7 @@
 
   /** Yerin adresi (#…) */
   function adresi(yer) {
-    if (yer.tur === 'makine') return yer.seri ? `#makine/${yer.seri}` : '#makine';
+    if (yer.tur === 'makine') return yer.seri ? `#makine/${yer.seri}${yer.sekme && yer.sekme !== SEKMELER[0] ? `/${yer.sekme}` : ''}` : '#makine';
     if (yer.tur === 'uygulama') return `#${yer.id}`;
     return '#ana';
   }
@@ -76,5 +80,5 @@
     return son.ek && yer.tur === 'makine' ? `${son.ad} · ${son.ek}` : son.ek ? `${son.ad} (${son.ek})` : son.ad;
   }
 
-  return { cozumle, adresi, iz, ust, yerAdi };
+  return { SEKMELER, cozumle, adresi, iz, ust, yerAdi };
 });

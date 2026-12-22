@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 
 const ExDb = require('../ortak/ex-db.js');
 const ExGitHub = require('../ortak/ex-github.js');
-const { createFakeGitHub, blobSha } = require('./fake-github.js');
+const { createFakeGitHub, blobSha } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const text = (s) => new TextEncoder().encode(s);
 const str = (b) => new TextDecoder().decode(b);
@@ -209,6 +209,28 @@ test('ön indirmede hata eşitlemeyi değiştirmez: bir kez gelmeyen dosya yenid
   hub.hooks.fail = null;
   assert.equal((await c.sync()).state, 'ok');
   assert.equal((await c.list()).length, 11);
+});
+
+test('gönderilirken silinen yeni dosya depodan da silinir, başka cihaz yazınca geri gelmez', async () => {
+  const hub = createFakeGitHub({ name: 'docx-veri' });
+  const a = device(hub, 'electricx');
+  await a.write('KUTU/projeler/makine1/proje.json', text('{"seri":"1"}'));
+  await a.sync();
+  await a.write('KUTU/projeler/makine2/proje.json', text('{"seri":"2"}'));
+  hub.hooks.beforeRefUpdate = async () => {
+    hub.hooks.beforeRefUpdate = null;
+    await a.remove('KUTU/projeler/makine2');
+  };
+  assert.equal((await a.sync()).pending, 1, 'silme sonraki turda gidecek');
+  assert.equal(await a.read('KUTU/projeler/makine2/proje.json'), null);
+  assert.equal((await a.sync()).pending, 0);
+  assert.deepEqual([...hub.files().keys()].sort(), ['electricx/KUTU/projeler/makine1/proje.json', 'electricx/README.md']);
+  const b = device(hub, 'electricx');
+  await b.sync();
+  await b.write('KUTU/projeler/makine3/proje.json', text('{"seri":"3"}'));
+  await b.sync();
+  await a.sync();
+  assert.deepEqual((await a.list('KUTU/')).map((r) => r.path).sort(), ['KUTU/projeler/makine1/proje.json', 'KUTU/projeler/makine3/proje.json']);
 });
 
 test('önizleme (salt okunur): depodan alır, yerel değişikliği hiç göndermez, GET dışı istek atmaz', async () => {

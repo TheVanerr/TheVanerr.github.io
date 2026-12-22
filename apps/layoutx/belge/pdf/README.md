@@ -4,10 +4,10 @@ DOCX makine sayfası yerleşim planının PDF'ini istediğinde (Toplu PDF, Onayl
 PDF'e çizer. Tarayıcının yazdırma penceresi ve masaüstü sunucusu gerekmez. Çağıran: `app/docx-pdf.js` (`window.DocxPdf`).
 Dosyalar çağrılınca pafta çerçevesine yüklenir; uygulamanın açılışını yavaşlatmaz.
 
-| Dosya | Kaynak | LayoutX farkı |
+| Dosya | Kaynak | LayoutX ayarı (`ortak-kod/pdf/uretim.mjs`) |
 |---|---|---|
-| `pdf.js` | `apps/ppx/P-IDX/P&ID/codes/engine/pdf.js` | genel ad `LayoutPdf`, üretici adı LayoutX |
-| `pdf-dom.js` | `apps/ppx/P-IDX/P&ID/codes/engine/pdf-dom.js` | genel ad `LayoutPdfDom`; sayfa sınıfı `lb-print` (kapak `.pcv` ve paftalar `.lb-sheet`, `belge.js` > `printRoot`); köşesi yuvarlak, dört kenarı aynı kenarlık yuvarlak halka olarak çizilir (`roundRect`, renk örnekleri) |
+| `pdf.js` | `ortak-kod/pdf/pdf.js` (üretilir) | genel ad `LayoutPdf`, üretici adı LayoutX |
+| `pdf-dom.js` | `ortak-kod/pdf/pdf-dom.js` (üretilir) | genel ad `LayoutPdfDom`; sayfa sınıfı `lb-print` (kapak `.pcv` ve paftalar `.lb-sheet`, `belge.js` > `printRoot`); köşesi yuvarlak, dört kenarı aynı kenarlık yuvarlak halka olarak çizilir (`halka`, renk örnekleri) |
 
 Yazı tipleri `belge/fonts/` klasöründen gelir: Calibri yerine Carlito, Segoe UI yerine Selawik. Bu yüzden kapak başlığı
 Windows'taki tarayıcı baskısından biraz dar dizilir (P&ID kapakları da aynı yazı tipiyle çıkar).
@@ -19,7 +19,8 @@ Motorun çizmediği özellikler, çizimden önce atılacak baskı kopyasında e�
 - Desenli SVG dolgusu (PE yeşil-sarı damar) ve CSS gradyanı (PE renk örneği) resme çevrilir.
 - Liste işaretleri (`::marker`: numaralar, yuvarlak işaretler) gerçek yazı ya da kutu olur.
 
-Belgeye yeni bir SVG ya da CSS özelliği eklenince PDF'te çıktığını denetle. Motor P&ID'de değişirse farkları buraya da taşı.
+Belgeye yeni bir SVG ya da CSS özelliği eklenince PDF'te çıktığını denetle. Motor bu klasörde değiştirilmez: `ortak-kod/pdf/`
+değişir, `node araclar/ortak-yaz.mjs` bütün uygulamalara yazar.
 
 ## Deneme
 

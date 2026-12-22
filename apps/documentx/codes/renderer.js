@@ -6,15 +6,59 @@
 let metaAppliedFor = '';   // yaml kapak alanlarının uygulandığı kılavuz
 let metaSaveTimer = null;
 
+let guideRequest = 0;      // son istenen açılış: geride kalan ekrana ve kapak alanlarına bir şey yazmaz
+let drawRequest = 0;       // son başlayan çizim: geç biten eski çizim yenisinin üzerine konmaz
+let shownGuideId = '';     // sayfaları ekranda duran kılavuz
+let guideAfterExport = null;
+
+/* Başka kılavuz açılırken önceki kılavuzun sayfaları görünmez (ui.css > guide-opening) */
+function setGuideOpening(on) {
+  document.body.classList.toggle('guide-opening', !!on);
+}
+
+/* Önceki kılavuza ait pencereler onunla kapanır (belge ayarları, yeni kılavuzun project.yaml'ına eskisinin
+   değerlerini yazardı). Kaydedilmemiş metin olan düzenleyici açık kalır. */
+function closeGuideWindows() {
+  ['dsOverlay', 'beOverlay', 'arOverlay', 'isoOverlay'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+  closeToolsMenu();
+  closeEditorIfClean();
+}
+
+/* Kılavuzu açar. Peş peşe istenirse yalnız sonuncusu ekrana gelir. Çıktı alınırken istenen kılavuza çıktı bitince
+   geçilir: PDF'e başka makinenin sayfaları girmesin (çıktının kendi çağrıları opts.forExport verir).
+   opts.preserveScroll: aynı kılavuz yenilenirken yer korunur; başka kılavuz her zaman kapaktan açılır. */
 async function onModelChange(value, opts = {}) {
-  const switching = value !== currentGuideId;
+  if (exportRunning && !opts.forExport) {
+    const waiting = guideAfterExport !== null;
+    guideAfterExport = value;
+    if (waiting) return;
+    while (exportRunning) await new Promise(r => setTimeout(r, 200));
+    value = guideAfterExport;
+    guideAfterExport = null;
+  }
+
+  const request = ++guideRequest;
+  const stale = () => request !== guideRequest;
+  const changed = value !== currentGuideId;
+  const switching = value !== shownGuideId;
   currentGuideId = value;
   const emptyState = document.getElementById('emptyState');
   const pagesContainer = document.getElementById('pagesContainer');
   const contentArea = document.getElementById('contentArea');
-  const scrollTop = opts.preserveScroll && contentArea ? contentArea.scrollTop : null;
+  const scrollTop = opts.preserveScroll && !switching && contentArea ? contentArea.scrollTop : null;
+  // Kılavuzun yerine bilgi kartı: önceki kılavuzun sayfaları görünüm değişince geri gelmesin
+  const showInfo = (html) => {
+    drawRequest++;
+    lastGuideCache = null;
+    shownGuideId = value;
+    pagesContainer.innerHTML = infoCard(html);
+  };
 
   if (!value) {
+    drawRequest++;
+    lastGuideCache = null;
+    shownGuideId = '';
+    setGuideOpening(false);
     currentModel = '';
     currentCoverName = '';
     currentCoverSeries = false;
@@ -26,34 +70,47 @@ async function onModelChange(value, opts = {}) {
 
   emptyState.style.display = 'none';
   prefSet('lastGuide', value);
-  if (switching) {
+  if (changed) {
     const savedLang = prefGet('lang.' + value, '');
     if (savedLang) currentLang = savedLang;
   }
-
-  const res = await window.dxApi.getGuide(value, currentLang);
-
-  if (!res || !res.ok) {
-    pagesContainer.innerHTML = infoCard(`<strong>${escapeHtml(value)}</strong> için kılavuz bulunamadı.`);
-    return;
+  if (switching) {
+    setGuideOpening(true);
+    closeGuideWindows();
   }
 
-  currentModel = res.label || res.model || value;
-  currentProjectRel = (res.projectRel || '').replace(/\\/g, '/');
-  applyGuideMeta(res);
-  syncLangButtons(res.diller || ['tr'], res.lang || currentLang);
+  try {
+    const res = await window.dxApi.getGuide(value, currentLang);
+    if (stale()) return;
 
-  if (!res.tree || !res.tree.length) {
-    pagesContainer.innerHTML = infoCard(
-      `<strong>${escapeHtml(res.label || res.model)}</strong> için içerik bulunamadı.`
-    );
-    return;
-  }
+    if (!res || !res.ok) {
+      showInfo(`<strong>${escapeHtml(value)}</strong> için kılavuz bulunamadı.`);
+      return;
+    }
 
-  await renderGuide(currentModel, res.tree, pagesContainer);
+    currentModel = res.label || res.model || value;
+    currentProjectRel = (res.projectRel || '').replace(/\\/g, '/');
+    applyGuideMeta(res);
+    syncLangButtons(res.diller || ['tr'], res.lang || currentLang);
 
-  if (scrollTop != null && contentArea) {
-    contentArea.scrollTop = scrollTop;
+    if (!res.tree || !res.tree.length) {
+      showInfo(`<strong>${escapeHtml(res.label || res.model)}</strong> için içerik bulunamadı.`);
+      return;
+    }
+
+    await renderGuide(currentModel, res.tree, pagesContainer);
+    if (stale()) return;
+    shownGuideId = value;
+
+    if (contentArea) {
+      if (switching) contentArea.scrollTop = 0;
+      else if (scrollTop != null) contentArea.scrollTop = scrollTop;
+    }
+  } catch (e) {
+    if (switching && !stale()) showInfo(`<strong>${escapeHtml(value)}</strong> açılamadı: ${escapeHtml(e.message)}`);
+    throw e;
+  } finally {
+    if (!stale()) setGuideOpening(false);
   }
 }
 
@@ -156,19 +213,24 @@ function infoCard(html) {
     </div>`;
 }
 
-/* ── Kılavuzu oluştur ── */
+/* ── Kılavuzu oluştur ──
+   Bu çizim beklerken yenisi başlarsa (stale) bırakılır: ekrana yalnız son çizim gelir. */
 async function renderGuide(modelName, tree, container) {
+  const draw = ++drawRequest;
+  const stale = () => draw !== drawRequest;
   lastGuideCache = { modelName, tree };
-  if (viewMode !== 'compare') await loadChanges();
+  if (viewMode !== 'compare') await loadChanges(stale);
+  if (stale()) return;
   const staging = document.createElement('div');
   // Ölçüm gerçek DOM'da yapılır; staging yalnızca sonuç sayfalarını toplar.
   if (viewMode === 'html') {
-    await renderHtmlGuide(modelName, tree, staging);
+    await renderHtmlGuide(modelName, tree, staging, stale);
   } else if (viewMode === 'compare') {
-    await renderCompareGuide(modelName, tree, staging);
+    await renderCompareGuide(modelName, tree, staging, stale);
   } else {
-    await renderPdfGuide(modelName, tree, staging);
+    await renderPdfGuide(modelName, tree, staging, stale);
   }
+  if (stale()) return;
   container.replaceChildren(...Array.from(staging.childNodes));
   container.className = staging.className;
   // İşaretler gerçek ölçülere göre konumlanır (sayfalar DOM'a girdikten sonra)
@@ -489,6 +551,8 @@ async function loadModelSelect() {
     }
   } catch (e) {
     console.error('Kılavuz listesi yüklenemedi:', e);
+  } finally {
+    if (!currentGuideId) setGuideOpening(false); // açılacak kılavuz yok: boş ekran
   }
 }
 

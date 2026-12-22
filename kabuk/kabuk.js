@@ -154,8 +154,17 @@
     return f;
   }
 
-  /** id: uygulama, 'makine' ya da 'ana'. alt: makine sayfasında seri numarası */
-  function ac(id, alt) {
+  /** Çubuk ekrana sığmayınca (telefonda yana, alçak pencerede aşağı kayar) açık uygulama görünür yere gelir */
+  function gorunurKaydir(a) {
+    const kap = a.closest('.ray');
+    const k = kap.getBoundingClientRect();
+    const r = a.getBoundingClientRect();
+    if (r.left < k.left || r.right > k.right) kap.scrollLeft += r.left - k.left - (k.width - r.width) / 2;
+    if (r.top < k.top || r.bottom > k.bottom) kap.scrollTop += r.top - k.top - (k.height - r.height) / 2;
+  }
+
+  /** id: uygulama, 'makine' ya da 'ana'. alt: makine sayfasında seri numarası, sekme: o sayfanın sekmesi (adreste yazıyorsa) */
+  function ac(id, alt, sekme) {
     const makine = id === MAKINE.id;
     const u = makine ? null : BUL.get(id) || null;
     const onceki = acik;
@@ -175,8 +184,9 @@
     }
 
     for (const a of $('ray').children) {
-      if (a.dataset.uygulama === acik) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
+      if (a.dataset.uygulama !== acik) { a.removeAttribute('aria-current'); continue; }
+      a.setAttribute('aria-current', 'page');
+      gorunurKaydir(a);
     }
     // Makine sayfasında ve ana ekranda yenile düğmesi belgeleri yeniden okur
     const yenileMetni = u ? 'Açık uygulamayı yeniden yükle' : 'Makineleri ve belgeleri yeniden oku';
@@ -188,7 +198,7 @@
     try { localStorage.setItem(SON_ANAHTARI, acik); } catch { /* yok sayılır */ }
 
     yer = makine ? { tur: 'makine', seri: alt || '', id: MAKINE.id } : u ? { tur: 'uygulama', seri: '', id: u.id } : { tur: 'ana', seri: '', id: 'ana' };
-    if (makine) window.DocxMakine.goster(alt || '', onceki !== MAKINE.id);
+    if (makine) window.DocxMakine.goster(alt || '', onceki !== MAKINE.id, { sekme: sekme || '', donus: BUL.has(onceki) });
     else if (!u) window.DocxMasa.goster();
     izCiz();
     const f = u ? cerceveler.get(u.id) : null;
@@ -197,7 +207,7 @@
 
   function rota() {
     const y = G.cozumle(location.hash, (id) => BUL.has(id));
-    if (y.tur === 'makine') ac(MAKINE.id, y.seri);
+    if (y.tur === 'makine') ac(MAKINE.id, y.seri, y.sekme);
     else ac(y.tur === 'uygulama' ? y.id : 'ana');
   }
 
@@ -330,18 +340,25 @@
     try { f.contentWindow.location.replace(tamAdres(adres)); } catch { f.src = adres; }
   }
 
+  /** Yeni sayfa gelene kadar çerçevede önceki makinenin belgesi durmasın: açık sayfanın kendi perdesi (belge-bekle) çekilir */
+  function perdeCek(f) {
+    try { f.contentWindow.BelgeBekle.ac(); } catch { /* perdesi olmayan ya da başka kökenden sayfa */ }
+  }
+
   /** Uygulama belgenin adresine gider ve öne gelir. hedef (kabuk/makine-cekirdek.js > KURALLAR):
       arama: adrese eklenen sorgu (?…; sayfa yeniden yüklenir) · hash: adres parçası (#…; uygulama kendi içinde geçer)
       dx: DocumentX kılavuzu (makine.js son kılavuz olarak yazdı: çerçeve yoksa ya da yeniden yüklenirse o açılır)
-      baglam: { seri, model, tur } belge makine sayfasından açıldı: üst çubuktaki iz makineden geçer (yoksa bağlam silinir) */
+      baglam: { seri, model, tur } belge makine sayfasından açıldı: üst çubuktaki iz makineden geçer (yoksa bağlam silinir)
+      Döner: çerçeve yeni sayfa yüklüyorsa true, açık sayfada kalıyorsa false (kabuk/kayit.js eski sayfaya basmasın diye) */
   function belgeAc(id, hedef, baglam) {
     const u = BUL.get(id);
-    if (!u) return;
+    if (!u) return false;
+    let yeniden = true;
     const h = hedef || {};
     const adres = adresi(u) + (h.arama || '') + (h.hash || '');
     const f = cerceveler.get(id);
     if (!f) bekleyenAdres.set(id, adres);
-    else if (h.dx) { if (!kilavuzSec(f, h.dx)) cerceveGotur(f, adres); }
+    else if (h.dx) { yeniden = !kilavuzSec(f, h.dx); if (yeniden) cerceveGotur(f, adres); }
     else if (h.hash && !h.arama && ayniSayfa(f, adres)) {
       // Aynı sayfa: yalnız adres parçası değişir (adres çerçevenin kendi adresine göre tam yazılır)
       try {
@@ -350,12 +367,17 @@
         w.location.replace(w.location.href.split('#')[0] + h.hash);
         // Adres zaten buysa tarayıcı hashchange göndermez; uygulama kendi içinde listeye dönmüş olabilir: belge yeniden istenir
         if (w.location.hash === onceki) w.dispatchEvent(new w.HashChangeEvent('hashchange'));
+        yeniden = false;
       } catch { f.src = adres; }
-    } else cerceveGotur(f, adres);
+    } else {
+      perdeCek(f);
+      cerceveGotur(f, adres);
+    }
     if (baglam && baglam.seri) baglamlar.set(id, { seri: String(baglam.seri), model: baglam.model || '', tur: baglam.tur || '' });
     else baglamlar.delete(id);
     if (location.hash === `#${id}`) ac(id);
     else location.hash = `#${id}`;
+    return yeniden;
   }
 
   /* ─── Düğmeler ─────────────────────────────────────────── */
@@ -403,7 +425,9 @@
   anaEkraniCiz();
   window.DocxMakine.kur({
     // simge: kabuğun simge ailesinden <img> adresi (makine sayfası ve karşılaştırma ekranı)
-    uygulamalar: new Map(UYGULAMALAR.map((u) => [u.id, { ad: u.ad, simge: window.DocxSimgeler.adres(u.id) }])),
+    // 'docx': makine kaydının sahibi (docx-veri/docx/makineler/), uygulaması yoktur
+    uygulamalar: new Map(UYGULAMALAR.map((u) => [u.id, { ad: u.ad, simge: window.DocxSimgeler.adres(u.id) }])
+      .concat([['docx', { ad: 'Makine kaydı', simge: window.DocxSimgeler.adres('makine') }]])),
     belgeAc,
     // Makine sayfası makineleri okuyunca (model adı belli olunca) iz yenilenir
     izGuncelle: () => izCiz()
@@ -428,6 +452,6 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* çevrimdışı açılış olmaz, program çalışır */ });
   }
 
-  // Testler için
+  // kabuk/kayit.js (belge başlatma) ve testler için
   window.DocxKabuk = { UYGULAMALAR, ac, cerceveler, belgeAc, baglamlar, iz: () => G.iz(yer, izOrtami), geriGit, ileriGit };
 })();

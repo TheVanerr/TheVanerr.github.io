@@ -6,7 +6,7 @@ const WxGitHub = require('../ortak/wx-github.js');
 const WxKayit = require('../codes/kayit.js');
 const WxMetin = require('../codes/metin.js');
 const PidPdf = require('../codes/pdf.js');
-const { createFakeGitHub } = require('./fake-github.js');
+const { createFakeGitHub } = require('../../../ortak-kod/depo/sahte-github.js');
 
 const str = (b) => new TextDecoder().decode(b);
 const README = { message: 'WarrantyX veri deposu', text: '# WarrantyX veri deposu\n\nDolfin garanti belgeleri. Dosyaları elle değiştirmeyin.\n' };
@@ -560,7 +560,7 @@ test('ortak anahtar geçersiz, süresi dolmuş ya da depoya erişimsizse DOCX an
   const yanlis = [
     { token: 'suresi-dolmus', repo: hub.id, fetchFn: hub.fetchFn }, // 401
     { token: hub.token, repo: 'ben/erisimsiz', fetchFn: hub.fetchFn }, // 404
-    { token: hub.token, repo: hub.id, fetchFn: async () => ({ ok: false, status: 403, json: async () => ({ message: 'Resource not accessible' }), headers: { get: () => null } }) }
+    { token: hub.token, repo: hub.id, fetchFn: async () => new Response('{"message":"Resource not accessible"}', { status: 403 }) }
   ];
   for (const r of yanlis) {
     const db = WxDb.createDb({ local: WxDb.memoryLocal(), remote: WxGitHub.createRemote(Object.assign({ klasor: 'warrantyx', readme: README }, r)), flushMs: 3600000 });

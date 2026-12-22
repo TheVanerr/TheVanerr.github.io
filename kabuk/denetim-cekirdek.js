@@ -172,9 +172,11 @@
 
   /* Değer sahipliği: her konuda doğru kabul edilen belge türü, öncelik sırasıyla. Elektrik değerleri pano malzeme
      listesinin, ölçüler layout'un, basınçlı hava pnömatik diyagramın, ölçümler risk analizi / LVD raporunun, parçalar
-     parça listelerinin (BOM, pano listesi). Kullanan: kılavuz verisi (kabuk/kilavuz-cekirdek.js: kılavuz yalnız sahibinden
+     parça listelerinin (BOM, pano listesi), kimlik (model, müşteri, yıl) varsa makine kaydının. Kullanan: kılavuz verisi (kabuk/kilavuz-cekirdek.js: kılavuz yalnız sahibinden
      doldurulur), düzeltme (kabuk/duzelt-cekirdek.js: sahibin değeri öne alınır, karşılaştırma ekranında seçili gelir). */
   const SAHIPLER = {
+    model: ['kayit'],
+    musteri: ['kayit'],
     gerilim: ['pano', 'layout'],
     frekans: ['pano', 'layout'],
     faz: ['pano', 'layout'],
@@ -191,7 +193,7 @@
     isitici: ['pano', 'bom'],
     pompa: ['pano', 'bom'],
     gurultu: ['risk', 'lvd'],
-    yil: ['ce', 'garanti', 'risk'],
+    yil: ['kayit', 'ce', 'garanti', 'risk'],
     'lvd-no': ['lvd'],
     'ra-no': ['risk'],
     'test-tarihi': ['lvd']
@@ -895,21 +897,25 @@
 
   /**
    * @param olgular denetimin olguları · bulgular karsilastir() sonucu · belgeler makinenin belgeleri ({ id, tur })
-   * @param makine { seri, model, firma } (makine sayfasının başlığındaki değerler; kimlikte önce bunlar)
+   * @param makine { seri, model, firma, musteri, kayit, kayitBelgesi } (makine sayfasının makinesi; kimlikte önce bunlar)
    * @returns [{ ad, satirlar: [{ konu, ad, deger, kaynak: { belge, tur, yer, ham, sahip } | null, belgeSayisi, durum, bulgu }] }]
+   *   belgeSayisi: değeri yazan belgeler (makine kaydı belge sayılmaz)
    *   durum: celiski | fark | tamam (en az iki belge, çelişki yok) | tek (yalnız bir belgede) | yok
    */
   function kunye(olgular, bulgular, belgeler, makine) {
     const ana = (id) => String(id).split('::')[0];
     const turler = new Map((belgeler || []).map((b) => [b.id, b.tur]));
+    const kayitDosyasi = (makine && makine.kayitBelgesi) || null;
+    if (kayitDosyasi) turler.set(kayitDosyasi.id, kayitDosyasi.tur);
     const turu = (o) => turler.get(ana(o.belge));
-    const kimlik = { seri: makine && makine.seri, model: makine && makine.model, musteri: makine && makine.firma };
-    return KUNYE.map((g) => ({
+    const kimlik = { seri: makine && makine.seri, model: makine && makine.model, musteri: makine && (makine.musteri || makine.firma) };
+    const gruplar = KUNYE.map((g) => ({
       ad: g.ad,
       satirlar: g.konular.map((id) => {
         const k = KONU.get(id);
         const liste = (olgular || []).filter((o) => o.konu === id && turu(o));
-        const belgeSayisi = new Set(liste.map((o) => ana(o.belge))).size;
+        const kaynakSayisi = new Set(liste.map((o) => ana(o.belge))).size;
+        const belgeSayisi = kaynakSayisi - (kayitDosyasi && liste.some((o) => o.belge === kayitDosyasi.id) ? 1 : 0);
         const bulgu = (bulgular || []).find((b) => b.konu === id && b.seviye === 'celiski') || (bulgular || []).find((b) => b.konu === id && b.seviye === 'fark') || null;
         let secilen = null;
         let sahip = false;
@@ -926,10 +932,20 @@
           konu: id, ad: k.ad, deger,
           kaynak: secilen ? { belge: ana(secilen.belge), tur: turu(secilen), yer: secilen.yer, ham: secilen.ham, sahip } : null,
           belgeSayisi, bulgu,
-          durum: bulgu ? bulgu.seviye : belgeSayisi > 1 ? 'tamam' : belgeSayisi === 1 ? 'tek' : 'yok'
+          durum: bulgu ? bulgu.seviye : kaynakSayisi > 1 ? 'tamam' : kaynakSayisi === 1 ? 'tek' : 'yok'
         };
       })
     }));
+    // Kaydın belgelerde karşılaştırılmayan alanları
+    if (kayitDosyasi && makine.kayit) {
+      const ek = (konu, ad, deger) => {
+        if (deger) gruplar[0].satirlar.push({ konu, ad, deger, kaynak: { belge: kayitDosyasi.id, tur: kayitDosyasi.tur, yer: ad, ham: deger, sahip: true }, belgeSayisi: 0, bulgu: null, durum: 'tek' });
+      };
+      ek('tam-ad', 'Makine adı', makine.kayit.tamAd);
+      ek('firma-kodu', 'Firma kodu', makine.kayit.firma);
+      ek('teslim', 'Teslim tarihi', String(makine.kayit.teslim || '').split('-').reverse().join('.'));
+    }
+    return gruplar;
   }
 
   return {

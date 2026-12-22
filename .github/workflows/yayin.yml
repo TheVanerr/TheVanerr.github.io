@@ -32,16 +32,22 @@ jobs:
           python-version: '3.11'
       - name: Kabuk (Makine sayfası kuralları)
         run: node araclar/makine-test.js
+      - name: Kabuk (makine kaydı)
+        run: node araclar/kayit-test.js
       - name: Kabuk (ana ekran, iş masası ve arama)
         run: node araclar/masa-test.js
       - name: Kabuk (belge doğrudan açılır, bekleme perdesi)
         run: node araclar/belge-bekle-test.js
+      - name: Kabuk (belge sayfaları dar ekranda)
+        run: node araclar/dar-ekran-test.js
       - name: Kabuk (belge onayı, Onayla → Drive)
         run: node araclar/onay-test.js
       - name: Kabuk (toplu onay → Drive)
         run: node araclar/toplu-onay-test.js
       - name: Kabuk (ortak GitHub anahtarı)
         run: node araclar/anahtar-test.js
+      - name: Kabuk (Google girişi)
+        run: node araclar/google-test.js
       - name: Kabuk (gezinme ve simgeler)
         run: node araclar/gezinti-test.js
       - name: Kabuk (tutarlılık denetimi)
@@ -52,6 +58,8 @@ jobs:
         run: node araclar/kilavuz-test.js
       - name: Kabuk (test modu)
         run: node araclar/test-modu-test.mjs
+      - name: Ortak kod (uygulamalardaki kopyalar kaynağıyla aynı)
+        run: node araclar/ortak-test.mjs
       - name: KaliteX (yayın öncesi denetim)
         run: node kalitex/kalitex-test.mjs
       - name: BOMX

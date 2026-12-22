@@ -113,10 +113,10 @@
 
   const CSS = `
     #ppxChip { position: fixed; left: 12px; bottom: 12px; z-index: 900; padding: 5px 10px; border-radius: 6px;
-      font: 12px 'Segoe UI', system-ui, sans-serif; background: #23272f; color: #c6cbd5; border: 1px solid #2f343e;
+      font: 12px 'Segoe UI', system-ui, sans-serif; background: #1b1f27; color: #c6ccd7; border: 1px solid #232934;
       box-shadow: 0 4px 14px rgba(0,0,0,.35); max-width: 460px; text-decoration: none; }
-    #ppxChip.warn { color: #ffd479; border-color: #6b5620; }
-    #ppxChip.err { color: #ff8585; border-color: #6b2b2b; }
+    #ppxChip.warn { color: #f7cf83; border-color: #5f4a1e; }
+    #ppxChip.err { color: #ff8a90; border-color: #64292f; }
     body:has(#app:not(.hidden)) #ppxChip { bottom: 44px; }
     body:has(#app:not(.hidden)) #ppxChip:not(.warn):not(.err), body:has(#app:not(.hidden)) #ppxChip.yerel { display: none; }
     @media print { #ppxChip { display: none !important; } }
@@ -175,7 +175,7 @@
       if (!bar) {
         bar = document.createElement('div');
         bar.id = 'ppxChanged';
-        bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:950;padding:8px 14px;background:#6b5620;color:#fff;font:13px "Segoe UI",system-ui,sans-serif;text-align:center';
+        bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:950;padding:8px 14px;background:#5f4a1e;color:#fff;font:13px "Segoe UI",system-ui,sans-serif;text-align:center';
         document.body.appendChild(bar);
       }
       const conflict = drawings.some((p) => p.includes('.catisma-'));
@@ -310,7 +310,7 @@
     };
     add('link', { rel: 'manifest', href: `${shellUrl}manifest.webmanifest` });
     add('link', { rel: 'icon', href: `${shellUrl}simge.svg`, type: 'image/svg+xml' });
-    add('meta', { name: 'theme-color', content: '#14161b' });
+    add('meta', { name: 'theme-color', content: '#0e1014' });
   }
 
   function showUpdated() {
@@ -323,12 +323,12 @@
     const bar = document.createElement('div');
     bar.id = 'ppxUpdated';
     bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:950;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 14px;'
-      + 'background:#23272f;color:#e8eaef;border:1px solid #2f343e;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);font:13px "Segoe UI",system-ui,sans-serif';
+      + 'background:#1b1f27;color:#eceff4;border:1px solid #232934;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);font:13px "Segoe UI",system-ui,sans-serif';
     bar.textContent = message;
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = 'Yenile';
-    button.style.cssText = 'font:inherit;font-weight:600;color:#fff;background:#d40000;border:0;border-radius:4px;padding:4px 12px;cursor:pointer';
+    button.style.cssText = 'font:inherit;font-weight:600;color:#fff;background:#cc1f28;border:0;border-radius:4px;padding:4px 12px;cursor:pointer';
     button.addEventListener('click', () => location.reload());
     bar.appendChild(button);
     document.body.appendChild(bar);

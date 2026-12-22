@@ -172,11 +172,66 @@
 
   /* ─── GitHub ────────────────────────────────────────────── */
 
+  /* İSTEK ▼ kaynak ortak-kod/depo/github.js (araclar/ortak-yaz.mjs yazar), elle değiştirmeyin */
+  const TIMEOUT_MS = 45000;
+  /** Gönderirken en yavaş sayılan bağlantı: 20 KB/sn */
+  const UPLOAD_BYTES_PER_MS = 20;
+
+  /**
+   * Süre sınırlı istek: takılan bağlantı eşitlemeyi (ve ilk açılışı) sonsuza dek bekletmez.
+   * Sınır toplam süreye değil sessizliğe konur: gelen her parça süreyi yeniden başlatır, yavaş bağlantıda büyük dosya
+   * da iner. Gönderirken ilerleme görünmediği için süre gövdenin boyuyla uzar.
+   * @returns { status, ok, headers, bytes }. Ağ hatası atılır; süre dolduysa hatanın timedOut'u doğrudur.
+   */
+  async function request(fetchFn, url, init, quietMs) {
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer = null;
+    let expire = null;
+    const deadline = new Promise((resolve, reject) => { expire = reject; });
+    deadline.catch(() => { /* bekleyen yokken dolarsa uyarı vermesin */ });
+    // Süre dolunca istek iptal edilir; iptali dinlemeyen bağlantıda da bekleme kesin biter
+    const arm = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        expire(Object.assign(new Error('timeout'), { timedOut: true }));
+        if (ctrl) ctrl.abort();
+      }, ms);
+    };
+    const inTime = (promise) => Promise.race([promise, deadline]);
+    try {
+      arm(quietMs + (init.body ? init.body.length / UPLOAD_BYTES_PER_MS : 0));
+      const res = await inTime(fetchFn(url, Object.assign({}, init, ctrl ? { signal: ctrl.signal } : {})));
+      arm(quietMs);
+      const parts = [];
+      if (res.body && res.body.getReader) {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await inTime(reader.read());
+          if (done) break;
+          parts.push(value);
+          arm(quietMs);
+        }
+      } else parts.push(new Uint8Array(await inTime(res.arrayBuffer())));
+      const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let at = 0;
+      for (const p of parts) {
+        bytes.set(p, at);
+        at += p.length;
+      }
+      return { status: res.status, ok: res.ok, headers: res.headers, bytes };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  /* İSTEK ▲ */
+
+  const jsonOf = (res) => JSON.parse(new TextDecoder().decode(res.bytes));
+
   /** Hata türleri: locked = anahtar geçersiz ya da izni yok, offline = geçici, notFound = depo yok ya da erişim yok */
-  async function explain(res) {
+  function explain(res) {
     let detail = '';
     try {
-      detail = (await res.json()).message || '';
+      detail = jsonOf(res).message || '';
     } catch { /* gövde JSON değilse durum kodu yeter */ }
     const limited = Number(res.headers.get('retry-after')) > 0 || res.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(detail);
     if (res.status === 401) return failure(KEY_INVALID, { locked: true, status: 401 });
@@ -193,16 +248,16 @@
     async function get(path) {
       let res;
       try {
-        res = await fetchFn(`${base}${path}`, {
+        res = await request(fetchFn, `${base}${path}`, {
           method: 'GET',
           cache: 'no-store',
           headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` }
-        });
-      } catch {
-        throw failure('İnternet bağlantısı yok.', { offline: true });
+        }, TIMEOUT_MS);
+      } catch (e) {
+        throw failure(e && e.timedOut ? 'GitHub zamanında yanıt vermedi.' : 'İnternet bağlantısı yok.', { offline: true });
       }
-      if (!res.ok) throw await explain(res);
-      return res.json();
+      if (!res.ok) throw explain(res);
+      return jsonOf(res);
     }
     return {
       repo,

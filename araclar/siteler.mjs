@@ -9,7 +9,7 @@
    (test modu aynı adresleri karşılar). DOCX kabuğu KaliteX'in dördünü bu adreslerden açar (kabuk/kabuk.js > web). */
 
 export const SITELER = [
-  { yol: 'KaliteX', kaynak: 'kalitex/kalite', haric: ['_test/', 'TEST MODU.cmd', 'kalite-kontrol-kriterleri.json', 'supabase-form-tasima.sql', 'supabase-guvenlik-denetim.sql'] },
+  { yol: 'KaliteX', kaynak: 'kalitex/kalite', haric: ['_test/', 'TEST MODU.cmd', 'kalite-kontrol-kriterleri.json', 'supabase-form-tasima.sql', 'supabase-guvenlik-denetim.sql', 'supabase-okuma-kapat.sql', 'supabase-okuma-ac.sql'] },
   { yol: 'kalitex-ekip', kaynak: 'kalitex/ekip', haric: ['_test/', 'TEST MODU.cmd', 'supabase-ekip.sql', 'supabase-ekip-v3.sql'] },
   { yol: 'kalitex-gorev', kaynak: 'kalitex/gorev', haric: ['_test/', 'TEST MODU.cmd', 'supabase-gorev.sql'] },
   { yol: 'kalitex-pano', kaynak: 'kalitex/pano', haric: ['_test/', 'TEST MODU.cmd'] },

@@ -1,4 +1,4 @@
-/* Çıktılar: Excel, CSV ve PDF. PDF, P&PX'in vektörel PDF motoruyla üretilir (pdf.js, pdf-dom.js):
+/* Çıktılar: Excel, CSV ve PDF. PDF, ortak vektörel PDF motoruyla üretilir (pdf.js, pdf-dom.js; kaynak ortak-kod/pdf):
    sayfalar tarayıcıda dizilir, ölçülür, PDF'e aynı yerde çizilir; yazı tipi gömülür, metin seçilir.
    Belge önizleme penceresi aynı sayfaları gösterir: ne görülüyorsa o basılır. */
 

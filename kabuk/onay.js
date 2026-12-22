@@ -1,12 +1,12 @@
-/* DOCX belge onayı: makine sayfasında her belgenin altında "Onayla → Drive", başlıkta "Toplu onay → Drive" (bütün
+/* DOCX belge onayı: makine sayfasında her belgenin satırında "Onayla → Drive", başlıkta "Toplu onay → Drive" (bütün
    belgeler sırayla, aşağıda topluOnayla); kurallar kabuk/onay-cekirdek.js.
    Tıklanınca belgenin PDF'i Toplu PDF'in motoruyla üretilir (kabuk/toplu-pdf.js > pdfUret: gizli çerçeve, ?docx-pdf=1,
    window.DocxPdf.uret, bütün diller tek PDF). PDF Apps Script köprüsüyle
    (docx-veri/kalitex/drive-kopru/Kod.gs > belgeYukle) Drive'a, "Machine Documents/<FİRMA>/<seri>-<FİRMA>-<MODEL>/"
    altına yüklenir; aynı adlı dosya yerinde değişir (bağlantısı aynı kalır). Sonra onay docx-veri'ye yazılır
    (docx/onaylar/<seri>.json, GitHub içerik API'siyle, ortak anahtarla).
-   Köprü adresi ve DOCX şifresi yalnız bu tarayıcıda: localStorage 'docx_drive' (ana ekran > Veri bağlantısı > Drive
-   bağlantısı, kabuk/anahtar.js). İstek özel başlıksız text/plain POST'tur (CORS ön isteği olmaz); Apps Script yanıtı
+   Köprü adresi ve DOCX şifresi bu tarayıcıda (localStorage 'docx_drive'; ana ekran > Veri bağlantısı > Drive bağlantısı,
+   kabuk/anahtar.js) ve Google ile giriş yapıldıysa hesapta (kabuk/google.js) durur; depoya girmez. İstek özel başlıksız text/plain POST'tur (CORS ön isteği olmaz); Apps Script yanıtı
    googleusercontent'e yönlendirir, fetch yönlendirmeyi izler.
    Test modunda (araclar/test-koruma.js) köprü istekleri test sunucusunun sahte köprüsüne gider (PDF atılır), onay kaydı
    GitHub'a yazılamaz (403): akış uçtan uca denenir, hiçbir şey Google'a ya da depoya gitmez.
@@ -29,6 +29,12 @@
   const tarihYaz = (s) => {
     const d = new Date(s);
     return Number.isNaN(d.getTime()) ? String(s) : d.toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  /** Satırdaki kısa tarih ('dün 09:10', '17 Ara'); tam tarih ipucunda */
+  const tarihKisa = (s) => {
+    const M = window.DocxMasaCekirdek;
+    const ms = new Date(s).getTime();
+    return M && !Number.isNaN(ms) ? M.tarihKisa(ms) : tarihYaz(s);
   };
   const yolKodla = (yol) => String(yol).split('/').filter(Boolean).map(encodeURIComponent).join('/');
 
@@ -251,7 +257,9 @@
       if (d.yol.endsWith('/')) {
         const liste = await B.klasorDosyalari(b, d.yol, (yol) => O.kaynakGirer(b.tur, yol));
         if (!liste) throw new Error('Belgenin klasörü bu tarayıcıda açık değil');
-        for (const f of liste) out.push(Object.assign({ yol: f.yol }, await dosyaKimligi(b.uygulama, f.yol, f.dosya)));
+        // Klasör seçilmemişse dosyalar depodan gelir: kimlikleri hazırdır (depodanDurum)
+        if (liste.some((f) => f.sha)) out.depodan = true;
+        for (const f of liste) out.push(Object.assign({ yol: f.yol }, f.sha ? { sha: f.sha } : await dosyaKimligi(b.uygulama, f.yol, f.dosya)));
         continue;
       }
       if (d.sha && !B.yerelBekliyor(b, d.yol)) { out.push({ yol: d.yol, sha: d.sha }); continue; }
@@ -259,6 +267,33 @@
       out.push({ yol: d.yol, sha: bayt ? await shaHesapla(bayt) : d.sha || null });
     }
     return out;
+  }
+
+  /** Kaynağı depodan okunan kılavuz (klasörü bu tarayıcıda seçilmemiş, ör. telefon): depoda onaydan sonra kayıt yoksa belge
+      değişmemiştir. Varsa farklı görünen dosyaların içeriğine bakılır: 22.12.2026'dan önceki onaylar metin dosyasının
+      Windows'taki (CRLF'li) kimliğini taşır, depodaki kimlik ona eşit çıkmaz. */
+  const EN_ICERIK = 40;
+  async function depodanDurum(b, giris, guncel) {
+    const d = O.onayDurumu(giris, guncel);
+    if (d.durum !== 'degisti') return d;
+    const son = await B.sonKayit(b);
+    if (son && son <= Date.parse(giris.zaman)) return { durum: 'onayli', degisen: [], eklenen: [], silinen: [] };
+    if (d.degisen.length > EN_ICERIK) return son ? d : { durum: 'bilinmiyor', degisen: [], eklenen: [], silinen: [] };
+    const dep = B.ortakDepo();
+    await Promise.all(guncel.filter((k) => d.degisen.includes(k.yol)).map(async (k) => {
+      const crlf = O.crlfHali(await B.depoBayt(dep, k.sha));
+      if (crlf) k.ham = await shaHesapla(crlf);
+    }));
+    return O.onayDurumu(giris, guncel);
+  }
+
+  /** Belgenin şimdiki kaynakları onaydakilerle karşılaştırılır */
+  async function durumOku(b, giris) {
+    const guncel = await guncelKaynak(b);
+    if (guncel.depodan) return depodanDurum(b, giris, guncel);
+    const d = O.onayDurumu(giris, guncel);
+    if (!O.yanEksik(b, d)) return d;
+    return O.yanKarari(giris, d, b.bekliyor ? Infinity : await B.sonKayit(b)); // gönderilmemiş değişiklik onaydan yenidir
   }
 
   /* ─── Makine sayfasındaki satır ──────────────────────────── */
@@ -271,6 +306,8 @@
   /** Düğmenin engeli (yoksa ''): sırayla belge, anahtar, PDF motoru, Drive bağlantısı */
   function engel(m, b, p) {
     if (p.yok) return p.yok;
+    const uretilemez = B.uretilemez ? B.uretilemez(b) : '';
+    if (uretilemez) return uretilemez;
     if (!B.ortakDepo()) return 'GitHub anahtarı yok: onay kaydı docx-veri\'ye yazılır (ana ekran > Veri bağlantısı)';
     if (!(window.DocxTopluPdf && window.DocxTopluPdf.pdfUret)) return 'PDF motoru yüklenmedi (kabuk/toplu-pdf.js)';
     if (!ayar().tamam) return 'Drive bağlantısı kurulmamış: önce ana ekran > Veri bağlantısı > Drive bağlantısı (köprü adresi ve DOCX şifresi)';
@@ -287,13 +324,15 @@
     if (eski && eski.imza === imza) return eski;
     const d = { imza, sonuc: eski && eski.zaman === (giris && giris.zaman) ? eski.sonuc : null, zaman: giris && giris.zaman };
     durumlar.set(b.id, d);
-    d.soz = guncelKaynak(b).then((guncel) => { d.sonuc = O.onayDurumu(giris, guncel); }, () => { d.sonuc = { durum: 'bilinmiyor', degisen: [], eklenen: [], silinen: [] }; })
+    d.soz = durumOku(b, giris)
+      .then((r) => { d.sonuc = r; }, () => { d.sonuc = { durum: 'bilinmiyor', degisen: [], eklenen: [], silinen: [] }; })
       .then(() => yenidenCiz(s.m.seri));
     return d;
   }
 
+  const driveMi = (url) => /^https:\/\/(drive|docs)\.google\.com\//.test(String(url || ''));
   function driveBaglantisi(url) {
-    if (!/^https:\/\/(drive|docs)\.google\.com\//.test(String(url || ''))) return null;
+    if (!driveMi(url)) return null;
     const a = el('a', 'mk-onay-drive', 'Drive\'da aç');
     a.href = url;
     a.target = '_blank';
@@ -307,6 +346,7 @@
     const k = kayitAl(m.seri);
     const giris = k.sonuc ? k.sonuc.kayit.belgeler[b.id] || null : null;
     kap.replaceChildren();
+    let sonuc = null; // onaylı belgenin durumu
     const durum = el('span', 'mk-onay-durum');
     if (k.hata) {
       durum.textContent = 'Onay kaydı okunamadı';
@@ -321,13 +361,14 @@
     } else {
       const d = onayDurumuHesapla(s, giris);
       const r = d.sonuc;
+      sonuc = r;
       const ne = `${tarihYaz(giris.zaman)}${giris.pdf ? `\n${giris.pdf}` : ''}`;
       if (r && r.durum === 'degisti') {
         durum.textContent = 'Onaydan sonra değişti';
         durum.classList.add('cip', 'uyari');
         durum.title = `Onay: ${ne}\nDeğişen: ${[...r.degisen, ...r.eklenen.map((y) => `${y} (yeni)`), ...r.silinen.map((y) => `${y} (silindi)`)].join('\n')}`;
       } else {
-        durum.textContent = `Onaylı · ${tarihYaz(giris.zaman)}`;
+        durum.textContent = `Onaylı · ${tarihKisa(giris.zaman)}`;
         durum.classList.add('cip', 'tamam');
         durum.title = `Onay: ${ne}${!r ? '\nKaynaklar denetleniyor…' : r.durum === 'bilinmiyor' ? '\nKaynakların şimdiki hâli okunamadı: değişip değişmediği bilinmiyor' : '\nKaynaklar onaydan beri değişmedi'}`;
       }
@@ -345,8 +386,11 @@
       const a = !giris || (giris.drive && giris.drive.url) !== not.url ? driveBaglantisi(not.url) : null;
       if (a) kap.appendChild(a);
     }
-    const dugme = el('button', 'btn btn-sm mk-onay-dugme', giris ? 'Yeniden onayla → Drive' : 'Onayla → Drive');
+    const dugme = el('button', 'btn btn-sm mk-onay-dugme', giris ? 'Yeniden onayla' : 'Onayla → Drive');
     dugme.type = 'button';
+    dugme.dataset.k = `o:${b.id}`; // sayfa yeniden çizilince odak yerinde kalır (makine.js > detayiCiz)
+    // Onaydan beri değişmeyen belgede düğme geri planda: iş isteyen satırlar öne çıkar
+    if (giris && !(sonuc && sonuc.durum === 'degisti')) dugme.classList.add('sessiz');
     const asama = calisan.get(b.id) || (topluDurum.has(m.seri) ? 'Toplu onay sırasında' : '');
     const neden = asama ? '' : engel(m, b, p);
     if (asama) {
@@ -364,21 +408,26 @@
       if (calisan.has(b.id) || topluDurum.has(m.seri)) return;
       const n = engel(m, b, O.plan(m, b));
       if (n) { B.bildir(n); return; }
+      const acik = celiskiler(m, b);
+      if (acik.length && !window.confirm(`Bu belge öbür belgelerle ${acik.length} yerde çelişiyor:\n${maddele(acik)}\n\nYine de onaylanıp Drive'a gönderilsin mi?`)) return;
       onayla(m, b);
     });
     kap.appendChild(dugme);
   }
 
+  /** Bitmiş denetimin açık çelişkileri (başlıkları): belgenin, b yoksa makinenin. Denetim bitmediyse boş */
+  const celiskiler = (m, b) => (B.celiskiler ? B.celiskiler(m, b) : []);
+  const maddele = (liste) => `${liste.slice(0, 6).map((x) => `• ${x}`).join('\n')}${liste.length > 6 ? `\n• … ${liste.length - 6} çelişki daha` : ''}`;
+
   function yenidenCiz(seri) {
-    const kume = satirlar.get(seri);
-    if (!kume) return;
-    for (const s of [...kume]) {
-      if (!s.kap.isConnected) { kume.delete(s); continue; }
+    for (const s of [...(satirlar.get(seri) || [])]) {
+      if (!s.kap.isConnected) { satirlar.get(seri).delete(s); continue; }
       satirCiz(s);
     }
+    if (B && B.degisti) B.degisti(seri); // makine sayfasının başındaki kalan işler
   }
 
-  /** Belge kartının altındaki onay satırı (PDF'i olmayan türde null) */
+  /** Belge satırının onay bölümü (PDF'i olmayan türde null) */
   function satir(m, b) {
     if (!B || !O) return null;
     const t = window.DocxMakineCekirdek.TUR.get(b.tur);
@@ -426,7 +475,7 @@
       notlar.delete(b.id);
       durumlar.delete(b.id);
       basarili = true;
-      if (!toplu) B.bildir(`${tur.ad} onaylandı: ${p.dosya} Drive'da${y.yeni ? '' : ' (eski PDF yerinde değişti)'}.`);
+      if (!toplu) B.bildir(`${tur.ad} onaylandı: ${p.dosya} Drive'da${y.yeni ? '' : ' (eski PDF yerinde değişti)'}.`, true);
     } catch (e) {
       const metin = yuklenen
         ? `PDF Drive'a yüklendi ama onay kaydı yazılamadı: ${hataYazi(e)}`
@@ -441,7 +490,7 @@
   }
 
   /* ─── Toplu onay: makinenin PDF'i olan bütün belgeleri sırayla (makine sayfasının başında, Toplu PDF'in yanında) ──
-     Her belge tek onaydaki gibi işlenir (PDF → Drive → onay kaydı); engeli olan belge atlanır, notu kartın altında kalır.
+     Her belge tek onaydaki gibi işlenir (PDF → Drive → onay kaydı); engeli olan belge atlanır, notu satırında kalır.
      Sırayla çalışır: PDF motoru tek gizli çerçeve kullanır, onay kaydı aynı dosyaya yazılır. */
 
   const topluDurum = new Map(); // seri → { sira, toplam } (çalışırken)
@@ -449,7 +498,7 @@
 
   function onaylanabilirler(m) {
     const T = window.DocxMakineCekirdek.TUR;
-    // PDF'i hiç olmayan belge (ör. P&PX kod kaydı) toplu onaya girmez; adı eksik olan girer, atlanır (nedeni kartında)
+    // PDF'i hiç olmayan belge (ör. P&PX kod kaydı) toplu onaya girmez; adı eksik olan girer, atlanır (nedeni satırında)
     return m.belgeler.filter((b) => {
       const t = T.get(b.tur);
       if (!t || !t.pdf) return false;
@@ -482,7 +531,7 @@
     if (d) {
       dugme.textContent = `Onaylanıyor ${d.sira}/${d.toplam}…`;
       dugme.disabled = true;
-      dugme.title = 'Belgeler sırayla onaylanıyor; durum her belgenin kartının altında';
+      dugme.title = 'Belgeler sırayla onaylanıyor; durum her belgenin satırında';
       return;
     }
     dugme.textContent = 'Toplu onay → Drive';
@@ -492,7 +541,7 @@
       dugme.setAttribute('aria-disabled', 'true');
       dugme.title = n;
     } else {
-      dugme.title = `Bütün belgelerin PDF'i üretilip Drive'a yüklenir (aynı adlı PDF yerinde değişir):\n${hedefKlasor(m)}\nTek belgeyi güncellemek için kartın altındaki düğme`;
+      dugme.title = `Bütün belgelerin PDF'i üretilip Drive'a yüklenir (aynı adlı PDF yerinde değişir):\n${hedefKlasor(m)}\nTek belgeyi güncellemek için o belgenin satırındaki düğme`;
     }
   }
 
@@ -511,7 +560,9 @@
     if (n) { B.bildir(n); return; }
     const belgeler = onaylanabilirler(m).filter((b) => !calisan.has(b.id));
     if (!belgeler.length) return;
-    if (!window.confirm(`${belgeler.length} belgenin PDF'i üretilip Drive'a yüklenecek:\n${hedefKlasor(m)}\n\nDrive'da aynı adlı PDF'ler yerinde değişir. Birkaç dakika sürebilir; sayfadan ayrılmayın.\nDevam edilsin mi?`)) return;
+    const acik = celiskiler(m, null);
+    const uyari = acik.length ? `DİKKAT: belgeler arasında ${acik.length} açık çelişki var:\n${maddele(acik)}\n\n` : '';
+    if (!window.confirm(`${uyari}${belgeler.length} belgenin PDF'i üretilip Drive'a yüklenecek:\n${hedefKlasor(m)}\n\nDrive'da aynı adlı PDF'ler yerinde değişir. Birkaç dakika sürebilir; sayfadan ayrılmayın.\nDevam edilsin mi?`)) return;
     const T = window.DocxMakineCekirdek.TUR;
     const d = { sira: 0, toplam: belgeler.length };
     topluDurum.set(m.seri, d);
@@ -542,7 +593,8 @@
     const parca = [`Toplu onay: ${tamam.length}/${belgeler.length} belge Drive'da`];
     if (hatali.length) parca.push(`onaylanamadı: ${hatali.join(', ')}`);
     if (atlanan.length) parca.push(`atlandı: ${atlanan.join(', ')}`);
-    B.bildir(`${parca.join(' · ')}${hatali.length || atlanan.length ? ' (nedeni kartların altında)' : '.'}`);
+    const eksik = hatali.length + atlanan.length;
+    B.bildir(`${parca.join(' · ')}${eksik ? ' (nedeni belgelerin satırında)' : '.'}`, !eksik);
   }
 
   /** Makine sayfasının başındaki "Toplu onay → Drive" düğmesi (PDF'i olan belge yoksa null) */
@@ -563,11 +615,19 @@
 
   window.DocxOnay = {
     /** Makine sayfası bağlamı verir: { ortakDepo, gh, depoKoku, depoBayt, base64, yerelBekliyor, yerelBayt,
-        klasorDosyalari, tazele, taramaNo, bildir } */
+        klasorDosyalari, uretilemez, sonKayit, tazele, taramaNo, bildir, celiskiler, degisti } */
     baglan(baglam) { B = baglam; },
     satir,
     topluDugme,
     durumlarAl,
+    /** Onaylı belgenin Drive'daki PDF'i; onaylı değilse ya da kaydı henüz okunmadıysa '' */
+    driveAdresi(id) {
+      for (const k of kayitlar.values()) {
+        const g = k.sonuc && k.sonuc.kayit.belgeler[id];
+        if (g) return g.drive && driveMi(g.drive.url) ? g.drive.url : '';
+      }
+      return '';
+    },
     dosyaKimligi,
     kopru,
     ayar,

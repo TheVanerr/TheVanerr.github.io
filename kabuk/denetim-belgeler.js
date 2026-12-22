@@ -1065,9 +1065,24 @@
     return t;
   }
 
+  /* ─── Makine kaydı: kimliğin sahibi (docx-veri/docx/makineler/<seri>.json) ── */
+
+  async function kayitOku(b, ok) {
+    const dosya = b.dosyalar[0].yol;
+    const j = jsonOku(await ok.oku(b, dosya));
+    if (!j) throw new Error('makine kaydı okunamadı');
+    const t = toplayici(b);
+    t.konum({ dosya, json: ['seri'] }).kimlik('seri', j.seri, 'Seri no');
+    t.konum({ dosya, json: ['model'] }).kimlik('model', j.model, 'Model');
+    t.konum({ dosya, json: ['musteri'] }).kimlik('musteri', j.musteri, 'Müşteri');
+    if (j.yil) t.konum({ dosya, json: ['yil'] }).etiket('Üretim yılı', String(j.yil), 'Üretim yılı');
+    return t;
+  }
+
   /* ─── Makine ────────────────────────────────────────────── */
 
   const OKUYUCULAR = {
+    kayit: kayitOku,
     bom: bomOku, pid: pidOku, pnomatik: pnomatikOku, kodlar: kodlarOku, risk: riskOku, lvd: lvdOku,
     kilavuz: kilavuzOku, pano: panoOku, layout: layoutOku, garanti: garantiOku, ce: ceOku
   };
@@ -1080,8 +1095,8 @@
   const ATLANAN = { etiket: 'Buton / lamba yerleşim etiketi; teknik değer içermiyor', sema: 'PDF; içeriği okunmuyor' };
 
   /**
-   * Makinenin belgelerini okur, karşılaştırır.
-   * @param makine { seri, belgeler } (makine sayfasının topla() çıktısı)
+   * Makinenin belgelerini okur, karşılaştırır. Makine kaydı varsa karşılaştırmaya katılır (kimliğin sahibidir).
+   * @param makine { seri, belgeler, kayitBelgesi } (makine sayfasının topla() çıktısı)
    * @param okuyucu { oku(belge, yol), liste(belge, klasor) }
    * @param secenek { ilerleme(okunan, toplam) }
    * @returns { bulgular, olgular, belgeler: [{ belge, durum: 'okundu' | 'okunamadi' | 'atlandi', neden, olgu }] }
@@ -1091,7 +1106,8 @@
     const olgular = [];
     const icBulgular = [];
     const belgeler = [];
-    const okunacak = makine.belgeler.filter((b) => OKUYUCULAR[b.tur]);
+    const hepsi = makine.kayitBelgesi ? [makine.kayitBelgesi, ...makine.belgeler] : makine.belgeler;
+    const okunacak = hepsi.filter((b) => OKUYUCULAR[b.tur]);
     let biten = 0;
     ilerleme(0, okunacak.length);
     for (const b of makine.belgeler) if (!OKUYUCULAR[b.tur]) belgeler.push({ belge: b.id, durum: 'atlandi', neden: ATLANAN[b.tur] || 'Bu belge türü karşılaştırılmıyor' });
@@ -1108,7 +1124,7 @@
         ilerleme(biten, okunacak.length);
       }
     }));
-    const sira = new Map(makine.belgeler.map((b, i) => [b.id, i]));
+    const sira = new Map(hepsi.map((b, i) => [b.id, i]));
     const s = (id) => sira.get(anaBelge(id)) * 2 + (id.includes('::') ? 1 : 0);
     belgeler.sort((a, b) => s(a.belge) - s(b.belge));
     olgular.sort((a, b) => s(a.belge) - s(b.belge));

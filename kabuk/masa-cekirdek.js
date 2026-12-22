@@ -129,12 +129,14 @@
     ekle('gonderilmedi', say.gonderilmedi, `${say.gonderilmedi} gönderilmedi`, 'Değişiklik yalnız bu bilgisayarda: uygulaması açıkken kendiliğinden gönderilir (kılavuz docx-veri klasöründen git ile)');
     ekle('degisti', say.degisti, `${say.degisti} değişti`, 'Belge onaydan sonra değişti: Drive\'daki PDF eski');
     const celiski = denetim ? denetim.celiski || 0 : 0;
-    ekle('celiski', celiski, `${celiski} çelişki`, 'Belgeler birbiriyle uyuşmuyor (makine sayfası > Tutarlılık denetimi)');
+    ekle('celiski', celiski, `${celiski} çelişki`, 'Belgeler birbiriyle uyuşmuyor (makine sayfası > Denetim)');
     const onayGoren = say.onayli + say.belirsiz + say.degisti;
     ekle('onaysiz', say.onaysiz, onayGoren ? `${say.onaysiz} onaysız` : 'onay yok', onayGoren ? 'PDF\'i hiç onaylanmamış belgeler' : 'Bu makinenin hiçbir belgesi onaylanıp Drive\'a gönderilmedi');
     if (!out.length && onayGoren && denetim) out.push({ tur: 'tamam', n: 0, metin: 'tamam', ipucu: 'Bütün belgeler onaylı, çelişki yok' });
     return out;
   }
+
+  const BELGESIZ = { tur: 'belgesiz', n: 0, metin: 'belge yok', ipucu: 'Makinenin kaydı açıldı, henüz belgesi yok: makine sayfasından başlatın' };
 
   const bosSay = () => ({ gonderilmedi: 0, degisti: 0, onaysiz: 0, var: 0, belirsiz: 0, onayli: 0 });
 
@@ -162,6 +164,9 @@
       const d = bilgi.son(b);
       if (d.zaman > son.zaman) son = { zaman: d.zaman, tur: b.tur, mesaj: mesajTemizle(d.mesaj, m.seri) };
     }
+    // Yeni açılmış makine: yalnız kaydı var (kabuk/kayit.js)
+    const belgesiz = !m.belgeler.length;
+    if (belgesiz) son = { zaman: C.kayitZamani(m.kayit), tur: C.KAYIT.id, mesaj: '' };
     const denetim = bilgi.denetim(m);
     return {
       seri: m.seri,
@@ -170,7 +175,7 @@
       son,
       say,
       celiski: denetim ? denetim.celiski || 0 : null,
-      isler: isler(say, denetim),
+      isler: belgesiz ? [BELGESIZ] : isler(say, denetim),
       hucreler: C.TURLER.filter((t) => hucreler.has(t.id)).map((t) => hucreler.get(t.id))
     };
   }
@@ -199,6 +204,8 @@
     const yeni = new Map(satirlar.map((s) => [s.seri, s]));
     for (const e of onceki.satirlar) {
       const kayip = e.hucreler.filter((h) => eksik.includes((C.TUR.get(h.tur) || {}).uygulama));
+      // Yalnız kaydı olan makine, kayıtlar okunamayınca listeden düşmez
+      if (!e.hucreler.length && eksik.includes(C.KAYIT.uygulama) && !yeni.has(e.seri)) satirlar.push(e);
       if (!kayip.length) continue;
       // Makinenin okunabilen belgesi kalmamış olsa da okunamayanlar durur (okunabilen uygulamadan silinen gelmez)
       const s = yeni.get(e.seri) || Object.assign({}, e, { hucreler: [], say: bosSay() });
@@ -212,6 +219,88 @@
       s.isler = isler(s.say, s.celiski === null ? null : { celiski: s.celiski });
       if (e.son.zaman > s.son.zaman && eklenen.some((h) => h.tur === e.son.tur)) s.son = e.son;
     }
+  }
+
+  /* ─── Makine listesinin süzgeçleri (kabuk/makine.js) ────── */
+
+  const SUZGECLER = [
+    { id: '', ad: 'Hepsi' },
+    { id: 'gonderilmedi', ad: 'Gönderilmedi' },
+    { id: 'degisti', ad: 'Onaydan sonra değişti' },
+    { id: 'celiski', ad: 'Çelişki' },
+    { id: 'onaysiz', ad: 'Onaysız belge' },
+    { id: 'tamam', ad: 'Tamam' }
+  ];
+  /** Satır süzgece giriyor mu (makinede o iş var mı; '' hepsi) */
+  const suz = (s, id) => !id || s.isler.some((i) => i.tur === id);
+  /** Süzgeç → makine sayısı */
+  function suzgecSayilari(satirlar) {
+    const out = {};
+    for (const x of SUZGECLER) if (x.id) out[x.id] = satirlar.filter((s) => suz(s, x.id)).length;
+    return out;
+  }
+
+  /* ─── Belgenin geçmişi ─────────────────────────────────── */
+
+  /** GitHub'ın commit listesi (/commits?path=…) → [{ zaman, mesaj, adres }]; mesaj '' : uygulamanın kendiliğinden kaydı.
+      Aynı günün art arda gelen kendiliğinden kayıtları tek satıra iner (uygulama her düzenlemede kaydeder) */
+  function gecmis(liste, seri) {
+    const out = [];
+    for (const x of Array.isArray(liste) ? liste : []) {
+      const c = x && x.commit;
+      const zaman = c ? Date.parse((c.author || c.committer || {}).date) || 0 : 0;
+      if (!zaman) continue;
+      const mesaj = mesajTemizle(c.message, seri);
+      const onceki = out[out.length - 1];
+      if (!mesaj && onceki && !onceki.mesaj && new Date(onceki.zaman).toDateString() === new Date(zaman).toDateString()) continue;
+      out.push({ zaman, mesaj, adres: /^https:\/\/github\.com\//.test(x.html_url || '') ? x.html_url : '' });
+    }
+    return out;
+  }
+
+  /* ─── Görev metni: makinede kalan işler, Claude'a verilecek yazı ── */
+
+  const EN_BULGU = 40;
+  /**
+   * Düz yazı: makine, çelişkiler (belge › yer: değer, dosya), onay ve gönderme durumu, olmayan belgeler. Yalnız ekrandaki
+   * bilgiler; hiçbir şey okunmaz.
+   * g: { seri, model, firma, kapsam: 'hepsi' | 'denetim', belgeler: [{ ad, durum }],
+   *      bulgular: [{ seviye, baslik, aciklama, kayitlar: [{ belge, yer, deger, ayrik, dosya, satir }] }] ya da null (denetlenmedi),
+   *      eksikTurler: [ad], kilavuz: { doldur, farkli, belirsiz } }
+   */
+  function gorevMetni(g) {
+    const out = [`Makine ${[g.seri, g.model, g.firma].filter(Boolean).join(' · ')}: ${g.kapsam === 'denetim' ? 'belgeler arasındaki çelişkiler' : 'kalan işler'}.`,
+      'Belgeler docx-veri deposunda; kurallar docx-veri/CLAUDE.md dosyasında.'];
+    const BASLIK = { celiski: 'Çelişki', fark: 'Küçük fark', eksik: 'Eksik' };
+    const bulgular = (g.bulgular || []).slice(0, EN_BULGU);
+    if (bulgular.length) {
+      out.push('', 'Tutarlılık denetiminin bulguları:');
+      bulgular.forEach((b, i) => {
+        out.push(`${i + 1}. ${BASLIK[b.seviye] || b.seviye}: ${tek(b.baslik).replace(/\.$/, '')}.${b.aciklama ? ` ${tek(b.aciklama)}` : ''}`);
+        for (const k of b.kayitlar) {
+          const deger = tek(k.deger);
+          out.push(`   - ${[k.belge, tek(k.yer)].filter(Boolean).join(' › ')}: ${deger.length > 200 ? `${deger.slice(0, 197)}…` : deger || '—'}${k.dosya ? ` [${k.dosya}${k.satir ? `:${k.satir}` : ''}]` : ''}${k.ayrik ? ' ← uyuşmayan' : ''}`);
+        }
+      });
+      if (g.bulgular.length > bulgular.length) out.push(`   … ve ${g.bulgular.length - bulgular.length} bulgu daha.`);
+    } else if (g.bulgular) out.push('', 'Tutarlılık denetimi: çelişki yok.');
+    else out.push('', 'Tutarlılık denetimi henüz yapılmadı.');
+    if (g.kapsam !== 'denetim') {
+      const adlar = (d) => g.belgeler.filter((b) => b.durum === d).map((b) => b.ad).join(', ');
+      const satir = (yazi, liste) => { if (liste) out.push(`- ${yazi}: ${liste}`); };
+      out.push('', 'Belgelerin durumu:');
+      satir('Depoya gönderilmedi (değişiklik yalnız bu bilgisayarda)', adlar('gonderilmedi'));
+      satir('Onaydan sonra değişti (Drive\'daki PDF eski, iş bitince makine sayfasından yeniden onaylanacak)', adlar('degisti'));
+      satir('Hiç onaylanmadı', adlar('onaysiz'));
+      satir('Onaylı', [adlar('onayli'), adlar('belirsiz')].filter(Boolean).join(', '));
+      satir('Bu makinede olmayan belge türleri', (g.eksikTurler || []).join(', '));
+      const kl = g.kilavuz || {};
+      const parca = [kl.doldur && `${kl.doldur} boş değer öbür belgelerden doldurulabilir`, kl.farkli && `${kl.farkli} değer belgelerle farklı`, kl.belirsiz && `${kl.belirsiz} değerde kaynaklar tutmuyor`].filter(Boolean);
+      satir('Kılavuzun DATA dosyası', parca.join(', '));
+    }
+    out.push('', 'Çelişkide doğru değeri, değerin sahibi olan belgeden al (docx/kabuk/denetim-cekirdek.js > SAHIPLER). Belgelerde olmayan değeri uydurma, bana sor.',
+      `Bitince denetimi yeniden çalıştır: node docx/araclar/denetim.mjs ${g.seri}`);
+    return out.join('\n');
   }
 
   /** Önceki tablodaki onay durumları (onay kayıtları okunamadığında kullanılır): Map belge kimliği → { durum } */
@@ -272,7 +361,7 @@
 
     const makineBul = [];
     for (const m of makineler) {
-      const yazi = ` ${sade(`${m.seri} ${m.model} ${m.firma}`)} `;
+      const yazi = ` ${sade(`${m.seri} ${m.model} ${m.firma} ${m.musteri || ''}`)} `;
       // Rakam ve en az 3 harf adın içinde de aranır ("069"); kısa harf yalnız sözcük başında
       const makinede = parcalar.filter((p) => (/\d/.test(p) || p.length > 2 ? yazi.includes(p) : yazi.includes(` ${p}`)));
       const mSon = m.belgeler.reduce((n, b) => Math.max(n, zaman(b)), 0);
@@ -306,13 +395,17 @@
 
   /**
    * anahtar: { var, bitis (ms ya da null) } · kaynaklar: [{ uygulama, ad, hata, klasor: 'izin' | 'var' | '' }]
-   * @returns [{ sinif: 'hata' | 'uyari', metin, dugme, eylem: 'anahtar' | 'yenile' | 'izin', uygulama }]
+   * google: 'giris' (anahtarlar Google hesabından alınabilir) | 'bekle' (hesap okunuyor) | ''
+   * @returns [{ sinif: 'hata' | 'uyari' | 'bilgi', metin, dugme ('' ise yalnız yazı), eylem: 'anahtar' | 'google' | 'yenile' | 'izin', uygulama }]
    */
-  function uyarilar({ anahtar, kaynaklar, simdi }) {
+  function uyarilar({ anahtar, kaynaklar, simdi, google }) {
     const out = [];
     const t = simdi === undefined ? Date.now() : simdi;
-    if (!anahtar || !anahtar.var) {
-      out.push({ sinif: 'hata', metin: 'GitHub anahtarı yok: belgeler depodan okunamıyor, değişiklikler yalnız bu tarayıcıda kalıyor.', dugme: 'Anahtarı gir', eylem: 'anahtar' });
+    if (google === 'bekle' && (!anahtar || !anahtar.var)) {
+      out.push({ sinif: 'bilgi', metin: 'Anahtarlar Google hesabınızdan alınıyor…', dugme: '', eylem: '' });
+    } else if (!anahtar || !anahtar.var) {
+      out.push({ sinif: 'hata', metin: 'GitHub anahtarı yok: belgeler depodan okunamıyor, değişiklikler yalnız bu tarayıcıda kalıyor.',
+        dugme: google === 'giris' ? 'Google ile giriş yap' : 'Anahtarı gir', eylem: google === 'giris' ? 'google' : 'anahtar' });
     } else if (anahtar.bitis) {
       const gun = Math.ceil((anahtar.bitis - t) / GUN);
       if (gun <= 0) out.push({ sinif: 'hata', metin: 'GitHub anahtarının süresi doldu: uygulamalar depoya bağlanamıyor.', dugme: 'Yeni anahtar gir', eylem: 'anahtar' });
@@ -340,6 +433,6 @@
 
   return {
     SURUM, EN_MAKINE, EN_SON, UYARI_GUN, DURUM_ADI, kisaOzet, degisimYolu, degisimImzasi, mesajTemizle, sonDegisim, tarihKisa,
-    belgeDurumu, isler, satir, masa, oncekiOnay, sonaEkle, sade, bul, uyarilar
+    belgeDurumu, isler, satir, masa, oncekiOnay, SUZGECLER, suz, suzgecSayilari, gecmis, gorevMetni, sonaEkle, sade, bul, uyarilar
   };
 });

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DOCX</title>
   <meta name="description" content="Dolfin makine dokümantasyonu uygulamaları tek pencerede.">
-  <meta name="theme-color" content="#1b1e25">
+  <meta name="theme-color" content="#0a0c10">
   <script>
     // Manifest yalnız web adresinde (http/https): dosyadan açılışta tarayıcı okuyamaz, konsola hata düşer
     if (/^https?:$/.test(location.protocol)) {
@@ -78,6 +78,7 @@
           <div class="ms-bas">
             <h2 id="msBaslik">Son çalışılan makineler</h2>
             <span class="ms-durum" id="msDurum" role="status"></span>
+            <button type="button" class="btn btn-sm ms-yeni" id="msYeni" title="Makine kaydı aç: seri no, müşteri ve model bir kez yazılır, yeni belgelere kendiliğinden gelir">Yeni makine</button>
             <a class="ms-hepsi" id="msHepsi" href="#makine">Bütün makineler</a>
           </div>
           <div id="msTablo"></div>
@@ -90,35 +91,53 @@
         <details class="ms-veri" id="veriBaglantisi">
         <summary><h2>Veri bağlantısı</h2><span class="ms-veri-ozet" id="anOzet"></span></summary>
         <div class="panel an-panel">
-          <p class="an-aciklama">Tek GitHub anahtarı bütün uygulamalara yeter: buraya bir kez girin, bütün uygulamalar bununla bağlanır (uygulamalarda ayrı anahtar yok).
-            <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Anahtar oluştur</a>
-            (Fine-grained · Repository access: yalnız docx-veri · Permissions: Contents → Read and write).
-            Anahtar yalnız bu tarayıcıda durur.</p>
-          <div class="an-satir">
-            <input type="password" id="anGiris" class="an-giris" placeholder="github_pat_…" autocomplete="off" spellcheck="false" aria-label="GitHub anahtarı">
-            <label class="an-tarih-etiket">Bitiş
-              <input type="date" id="anBitis" class="an-tarih" title="GitHub'da anahtarı oluştururken seçtiğiniz bitiş tarihi (süre dolmadan uyarı için)" aria-label="Anahtarın bitiş tarihi">
-            </label>
-            <button type="button" class="btn btn-primary btn-sm" id="anKaydet">Kaydet</button>
-            <button type="button" class="btn btn-sm" id="anSil" hidden>Sil</button>
+          <!-- Google hesabı (kabuk/google.js): anahtarlar hesapta durur, öbür cihazlara oradan gelir -->
+          <div class="an-hesap" id="gHesap">
+            <div class="an-hesap-metin">
+              <h3>Google hesabı</h3>
+              <div class="an-durum" id="gDurum" role="status"></div>
+            </div>
+            <button type="button" class="btn btn-primary" id="gGiris">Google ile giriş yap</button>
+            <button type="button" class="btn btn-sm" id="gCikis" hidden>Çıkış yap</button>
           </div>
+
+          <h3 class="an-alt-baslik">GitHub anahtarı</h3>
           <div class="an-durum" id="anDurum" role="status"></div>
           <div class="an-not" id="anNot"></div>
+          <details class="an-elle" id="anElle">
+            <summary id="anElleAd">Anahtarı elle gir</summary>
+            <p class="an-aciklama">Tek anahtar bütün uygulamalara yeter (uygulamalarda ayrı anahtar yok).
+              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Anahtar oluştur</a>
+              (Fine-grained · Repository access: yalnız docx-veri · Permissions: Contents → Read and write).</p>
+            <div class="an-satir">
+              <input type="password" id="anGiris" class="an-giris" placeholder="github_pat_…" autocomplete="off" spellcheck="false" aria-label="GitHub anahtarı">
+              <label class="an-tarih-etiket">Bitiş
+                <input type="date" id="anBitis" class="an-tarih" title="GitHub'da anahtarı oluştururken seçtiğiniz bitiş tarihi (süre dolmadan uyarı için)" aria-label="Anahtarın bitiş tarihi">
+              </label>
+              <button type="button" class="btn btn-primary btn-sm" id="anKaydet">Kaydet</button>
+              <button type="button" class="btn btn-sm" id="anSil" hidden>Sil</button>
+            </div>
+          </details>
 
           <h3 class="an-alt-baslik">Drive bağlantısı</h3>
-          <p class="an-aciklama">Makine sayfasındaki "Onayla → Drive" onaylanan belgenin PDF'ini KaliteX arşiv hesabının Drive'ına
-            ("Machine Documents" klasörü) Apps Script köprüsüyle yükler. Köprü adresini ve köprüdeki <code>docxKurulum</code>'un verdiği
-            DOCX şifresini buraya bir kez girin; ikisi de yalnız bu tarayıcıda durur (veri deposuna girmez).</p>
-          <div class="an-satir">
-            <input type="url" id="drUrl" class="an-giris" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false" aria-label="Köprü adresi">
-          </div>
-          <div class="an-satir an-satir-alt">
-            <input type="password" id="drSifre" class="an-giris" placeholder="DOCX şifresi (SIFRE_DOCX)" autocomplete="off" spellcheck="false" aria-label="DOCX şifresi">
-            <button type="button" class="btn btn-primary btn-sm" id="drKaydet">Kaydet</button>
+          <div class="an-satir an-durum-satiri">
+            <div class="an-durum" id="drDurum" role="status"></div>
             <button type="button" class="btn btn-sm" id="drTest">Test</button>
-            <button type="button" class="btn btn-sm" id="drSil" hidden>Sil</button>
           </div>
-          <div class="an-durum" id="drDurum" role="status"></div>
+          <details class="an-elle" id="drElle">
+            <summary id="drElleAd">Bağlantıyı elle gir</summary>
+            <p class="an-aciklama">Makine sayfasındaki "Onayla → Drive" onaylanan belgenin PDF'ini KaliteX arşiv hesabının Drive'ına
+              ("Machine Documents" klasörü) Apps Script köprüsüyle yükler. Köprü adresini ve köprüdeki <code>docxKurulum</code>'un verdiği
+              DOCX şifresini girin (veri deposuna girmezler).</p>
+            <div class="an-satir">
+              <input type="url" id="drUrl" class="an-giris" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false" aria-label="Köprü adresi">
+            </div>
+            <div class="an-satir an-satir-alt">
+              <input type="password" id="drSifre" class="an-giris" placeholder="DOCX şifresi (SIFRE_DOCX)" autocomplete="off" spellcheck="false" aria-label="DOCX şifresi">
+              <button type="button" class="btn btn-primary btn-sm" id="drKaydet">Kaydet</button>
+              <button type="button" class="btn btn-sm" id="drSil" hidden>Sil</button>
+            </div>
+          </details>
         </div>
         </details>
       </main>
@@ -126,23 +145,30 @@
 
     <section id="makine" aria-label="Makineler" hidden>
       <main>
+        <div class="ms-uyarilar" id="mkUyarilar" role="status"></div>
         <div id="mkListeAlani">
-          <h1>Makineler</h1>
-          <p class="alt">Seri numarasıyla kaydedilen belgeler makineye göre toplanır: BOM, P&amp;ID, pnömatik, pano, layout, risk analizi, LVD, kılavuz, garanti, CE. Makineye tıklayınca belgeleri, belgeye tıklayınca uygulaması açılır.</p>
+          <div class="mk-liste-bas">
+            <h1>Makineler</h1>
+            <span class="mk-sayi" id="mkSayi" role="status"></span>
+            <span class="ms-durum" id="mkDurum"></span>
+            <button type="button" class="btn btn-primary btn-sm mk-yeni" id="mkYeni" title="Makine kaydı aç: seri no, müşteri ve model bir kez yazılır, yeni belgelere kendiliğinden gelir">Yeni makine</button>
+          </div>
           <div class="mk-arac">
-            <div class="mk-grup" id="mkGrup" role="group" aria-label="Gösterim">
-              <button type="button" data-grup="" aria-pressed="true">Makineler</button><button type="button" data-grup="firma" aria-pressed="false" title="Firma kartları; firmaya basınca o firmanın makineleri">Firmaya göre</button><button type="button" data-grup="model" aria-pressed="false" title="Model kartları; modele basınca o modeldeki makineler">Modele göre</button>
-            </div>
             <input type="search" id="mkAra" class="mk-ara" placeholder="Seri no, model ya da firma ara…" aria-label="Makine ara" autocomplete="off" spellcheck="false">
+            <div class="mk-grup" id="mkGrup" role="group" aria-label="Gruplama">
+              <button type="button" data-grup="" aria-pressed="true">Hepsi</button><button type="button" data-grup="firma" aria-pressed="false">Firmaya göre</button><button type="button" data-grup="model" aria-pressed="false">Modele göre</button>
+            </div>
             <select id="mkSira" class="mk-sira" aria-label="Sıralama">
               <option value="son">Son değişen önce</option>
               <option value="seri">Seri numarasına göre</option>
             </select>
-            <span class="mk-sayi" id="mkSayi"></span>
-            <button type="button" class="btn btn-sm" id="mkYenile" title="Bu cihazdaki kopyaları ve depoları yeniden oku">Yenile</button>
+            <div class="mk-grup mk-gorunum" id="mkGorunum" role="group" aria-label="Görünüm">
+              <button type="button" data-gorunum="tablo" aria-pressed="true" title="Makine × belge tablosu: durumlar ve açık işler">Tablo</button><button type="button" data-gorunum="kart" aria-pressed="false" title="Resimli makine kartları">Kartlar</button>
+            </div>
           </div>
-          <div class="mk-kaynaklar" id="mkKaynaklar" aria-label="Kaynaklar"></div>
+          <div class="mk-suz" id="mkSuz" role="group" aria-label="Açık işe göre süz" hidden></div>
           <div id="mkListe"></div>
+          <div class="mk-kaynaklar" id="mkKaynaklar"></div>
         </div>
         <div id="mkDetay" hidden></div>
       </main>
@@ -163,6 +189,8 @@
   </div>
   </div>
 
+  <!-- Google girişi: ilk betik, Google'dan dönüşteki jetonu adresten hemen alır (ekranı kabuk/anahtar.js) -->
+  <script src="kabuk/google.js"></script>
   <!-- Simge ailesi ve gezinme (üst çubuktaki iz) -->
   <script src="kabuk/simgeler.js"></script>
   <script src="kabuk/gezinti.js"></script>
@@ -183,6 +211,9 @@
   <!-- Belge onayı: Onayla → Drive (PDF Drive'a, onay kaydı docx-veri'ye) -->
   <script src="kabuk/onay-cekirdek.js"></script>
   <script src="kabuk/onay.js"></script>
+  <!-- Tek makine kaydı: "Yeni makine" penceresi, belge başlatma, uygulamalardaki "Yeni…" pencerelerinin dolması -->
+  <script src="kabuk/kayit-cekirdek.js"></script>
+  <script src="kabuk/kayit.js"></script>
   <script src="kabuk/makine.js"></script>
   <!-- Ana ekran: iş masası ve arama (Ctrl+K) -->
   <script src="kabuk/masa.js"></script>

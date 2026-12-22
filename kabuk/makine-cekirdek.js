@@ -2,6 +2,7 @@
    makineye göre toplar. Tarayıcıya bağlı değildir; Node testi aynı kodu çalıştırır (araclar/makine-test.js).
    Makine = 7 haneli seri numarası. Uygulamalar proje klasörünü "<seri>-<FİRMA>-<MODEL>" diye adlandırır; seri yalnız
    dosya adındaysa (garanti, CE, makine kodları) model ve firma dosyanın içinden okunur (yalnız bu cihazdaki kopyadan).
+   Makine kaydı (docx-veri/docx/makineler/<seri>.json) varsa kimlik oradan gelir; kayıt belge sayılmaz (aşağıda KAYIT).
    Yeni belge türü: TURLER + KURALLAR. Açılış biçimi (ac) kabuk/kabuk.js > belgeAc'ta uygulanır:
      arama: uygulama adresine eklenen sorgu (?…) · hash: eklenen adres parçası (#…)
      dx: DocumentX kılavuzu (son açılan kılavuz olarak yazılır) · pdf: dosya yeni sekmede açılır */
@@ -52,16 +53,19 @@
      adYok: adda yalnız seri var, makinenin adı (model, firma) bu belgeden okunmaz.
      icerik: dosyanın içinde model ve firma yazar (bu cihazdaki kopyadan okunur).
      seriIcerik: klasör adında seri yoksa seri (ve adIcerik ile model, firma) dosyanın içinden okunur.
-     sonEk: klasör adının sonundaki sıra eki (-01) model değildir. */
+     sonEk: klasör adının sonundaki sıra eki (-01) model değildir.
+     yan: belgenin PDF'e giren yan dosyası (ilk grup yine belgenin adı). Değişince belge değişmiş olur ama tek başına belge
+     değildir: yalnız belgesi varsa dosyalarına eklenir. */
 
   const enc = encodeURIComponent;
   const KURALLAR = [
     { uygulama: 'bomx', tur: 'bom', desen: /^BOM\/projeler\/([^/]+)\/proje\.json$/,
       ac: (ad) => ({ arama: `?proje=${enc(ad)}` }) },
     // P&PX giriş ekranı adres parçasındaki #ac=… ile programa geçer (apps/ppx/ortak/ppx-boot.js; web sürümünde de)
-    { uygulama: 'ppx', tur: 'pid', desen: /^P&ID\/projects\/([^/]+)\/pid\/cizim\.json$/,
+    // Antet (kontrol, onay, revizyon, tarih) çizimin yanındaki proje.json'dadır
+    { uygulama: 'ppx', tur: 'pid', desen: /^P&ID\/projects\/([^/]+)\/pid\/cizim\.json$/, yan: /^P&ID\/projects\/([^/]+)\/proje\.json$/,
       ac: (ad) => ({ hash: `#ac=pid&proje=${enc(ad)}` }) },
-    { uygulama: 'ppx', tur: 'pnomatik', desen: /^PNOMATIK\/projects\/([^/]+)\/pnomatik\/cizim\.json$/,
+    { uygulama: 'ppx', tur: 'pnomatik', desen: /^PNOMATIK\/projects\/([^/]+)\/pnomatik\/cizim\.json$/, yan: /^PNOMATIK\/projects\/([^/]+)\/proje\.json$/,
       ac: (ad) => ({ hash: `#ac=pnomatik&proje=${enc(ad)}` }) },
     { uygulama: 'ppx', tur: 'kodlar', desen: /^ML\/kayitlar\/([^/]+)\.json$/, adYok: true, icerik: true,
       ac: (ad) => ({ hash: `#ac=pid&makine=${enc(ad)}` }) },
@@ -140,13 +144,18 @@
   const metinOf = (v) => (typeof v === 'string' ? bosluk(v) : '');
 
   /** Uygulamanın yolu bir belgeyse { tur, ad, anahtar, seri, firma, model, adYok, icerik, ac }; değilse null.
-      icerik: dosyanın içi (JSON); adında seri olmayan seriIcerik kuralında seri buradan okunur */
+      icerik: dosyanın içi (JSON); adında seri olmayan seriIcerik kuralında seri buradan okunur.
+      Belgenin yan dosyasıysa { tur, ad, anahtar, yan: true } */
   function eslestir(uygulama, yol, icerik) {
     const kurallar = UYGULAMA_KURALLARI.get(uygulama);
     if (!kurallar || typeof yol !== 'string') return null;
     for (const k of kurallar) {
       const m = yol.match(k.desen);
-      if (!m) continue;
+      if (!m) {
+        const y = k.yan && yol.match(k.yan);
+        if (y) return { uygulama, tur: k.tur, ad: y[1], anahtar: y[1], yan: true };
+        continue;
+      }
       const c = k.coz ? k.coz(m) : { ad: m[1], anahtar: m[1] };
       let seri = seriBul(c.ad);
       let isim = null;
@@ -174,6 +183,9 @@
     return null;
   }
 
+  /** Yol bir belgenin yan dosyası mı (P&ID'nin anteti) */
+  const yanMi = (uygulama, yol) => !!(eslestir(uygulama, yol) || {}).yan;
+
   /** Yolun adında seri yok ama seri dosyanın içinden okunabilir (seriIcerik kuralı): içerik okunmadan belge sayılamaz */
   function seriIcerikGerekir(uygulama, yol) {
     const kurallar = UYGULAMA_KURALLARI.get(uygulama);
@@ -192,6 +204,86 @@
     if (seriIcerikGerekir(uygulama, yol)) return true;
     const e = eslestir(uygulama, yol);
     return !!(e && e.icerik);
+  }
+
+  /* ─── Makine kaydı: makinenin kimliği tek yerde ───────────
+     docx-veri/docx/makineler/<seri>.json; "Yeni makine" ve Künye sekmesi yazar (kabuk/kayit.js). Yalnız kimlik bilgisi:
+     elektrik, ölçü gibi değerlerin sahibi kendi belgesidir. Kayıt belge değildir (makine.belgeler'e girmez, sayılmaz,
+     onaylanmaz) ama denetimde kimliğin sahibidir. Kaydı olmayan makine belgelerinden okunur; kaydı olup belgesi olmayan
+     makine de listededir. */
+  const KAYIT = { id: 'kayit', ad: 'Makine kaydı', kisa: 'Kayıt', uygulama: 'docx', grup: '' };
+  TUR.set(KAYIT.id, Object.assign({ sira: -1 }, KAYIT));
+  const KAYIT_SURUM = 1;
+  const KAYIT_DESENI = /^makineler\/([0-9]{7})\.json$/;
+  const KAYIT_ALANLARI = ['musteri', 'firma', 'model', 'tamAd', 'yil', 'teslim'];
+  const kayitYolu = (seri) => `makineler/${seri}.json`;
+  /** Yol bir makine kaydıysa seri numarası, değilse null */
+  function kayitSerisi(uygulama, yol) {
+    const m = uygulama === KAYIT.uygulama ? KAYIT_DESENI.exec(String(yol || '')) : null;
+    return m ? m[1] : null;
+  }
+  const tarihMi = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+  /** Dosyanın içi (JSON nesnesi) → { seri, musteri, firma, model, tamAd, yil, teslim, guncelleme }; kayıt değilse null.
+      seri dosya adından; firma kodu kurala göre düzelir (yazılmamışsa müşteri adından) */
+  function kayitCoz(veri, seri) {
+    if (!veri || typeof veri !== 'object' || Array.isArray(veri)) return null;
+    const al = (a) => bosluk(typeof veri[a] === 'string' || typeof veri[a] === 'number' ? veri[a] : '');
+    const k = { seri: String(seri || al('seri')) };
+    for (const a of KAYIT_ALANLARI) k[a] = al(a);
+    k.firma = firmaKodu(k.firma || k.musteri);
+    if (!/^\d{4}$/.test(k.yil)) k.yil = '';
+    if (!tarihMi(k.teslim)) k.teslim = '';
+    k.guncelleme = al('guncelleme');
+    return k;
+  }
+
+  /** Kaydın dosyadaki hâli: alan sırası sabit, satır sonu LF (git'te yalnız değişen satır görünür) */
+  function kayitMetni(kayit) {
+    const k = kayitCoz(kayit, kayit.seri);
+    return `${JSON.stringify(Object.assign({ surum: KAYIT_SURUM }, k), null, 2)}\n`;
+  }
+
+  /** Kaydedilemeyecek alanlar: { alan: neden }; boşsa kayıt tamam */
+  function kayitHatalari(kayit) {
+    const k = kayit || {};
+    const h = {};
+    if (!/^[0-9]{7}$/.test(String(k.seri || ''))) h.seri = 'Seri numarası 7 rakamdır.';
+    if (!bosluk(k.musteri)) h.musteri = 'Müşteri adını yazın.';
+    else if (!firmaKodu(k.firma || k.musteri)) h.firma = 'Firma kodu en az bir harf ya da rakam olmalı.';
+    if (!bosluk(k.model)) h.model = 'Modeli yazın.';
+    else if (/[\\/:*?"<>|]/.test(k.model)) h.model = 'Model klasör adına girer: \\ / : * ? " < > | kullanılamaz.';
+    if (bosluk(k.yil) && !/^(19|20)\d{2}$/.test(bosluk(k.yil))) h.yil = 'Yıl 4 rakamdır.';
+    if (bosluk(k.teslim) && !tarihMi(bosluk(k.teslim))) h.teslim = 'Tarih okunamadı.';
+    return h;
+  }
+
+  /** Müşterinin tam adı, belgelerdeki yazımlardan: firma koduna uyanların en çok yazılanı. Yalnız kod biliniyorsa ''
+      (kod, belgeye yazılacak ad değildir) */
+  function tamAdSec(adlar, firma) {
+    return oyla(adlar.map(bosluk).filter((a) => a && a !== firma && (!firma || firmaKodu(a) === firma)));
+  }
+
+  /**
+   * Makinenin kimliği: kaydı varsa kayıt; yoksa belgelerinden çıkan bilgi (kayıt penceresi ve uygulamaların "Yeni…"
+   * pencereleri bununla dolar). olgular: denetimin olguları (kabuk/denetim-belgeler.js), verilmezse yalnız listedeki bilgi.
+   * @returns kayıtla aynı alanlar; bilinmeyen alan ''
+   */
+  function kimlik(m, olgular) {
+    if (m.kayit) return Object.assign({}, m.kayit);
+    const l = (konu) => (olgular || []).filter((o) => o.konu === konu && !(o.kaynak && o.kaynak.klasor) && !String(o.belge).includes('::'));
+    const yillar = l('yil').filter((o) => Array.isArray(o.degerler) && o.degerler.length);
+    const yil = ['ce', 'garanti', 'risk'].map((t) => yillar.find((o) => String(o.belge).split('|')[1] === t)).find(Boolean) || yillar[0];
+    return {
+      seri: m.seri,
+      musteri: m.musteri || tamAdSec(l('musteri').map((o) => o.metin), m.firma),
+      firma: m.firma || '',
+      model: m.model || '',
+      tamAd: '',
+      yil: yil ? String(yil.degerler[0].min) : '',
+      teslim: '',
+      guncelleme: ''
+    };
   }
 
   /* ─── Yerel + depo birleştirme ──────────────────────────── */
@@ -258,15 +350,29 @@
 
   /**
    * kayitlar (birlestir çıktısı, bütün uygulamalar) → makineler
-   * @returns [{ seri, model, firma, belgeler: [belge], turler: [tur id], son }]
+   * @returns [{ seri, model, firma, musteri, belgeler: [belge], turler: [tur id], son, kayit, kayitBelgesi, kayitBozuk }]
    *   belge: { id, uygulama, tur, ad, anahtar, seri, ac, yerel, uzak, bekliyor, zaman, dosyalar: [{ yol, sha, boyut }] }
+   *   musteri: müşterinin tam adı (biliniyorsa) · kayit: makine kaydı ya da null · kayitBelgesi: kaydın dosyası, belge
+   *   biçiminde (denetim ve karşılaştırma ekranı okur, düzeltir) · kayitBozuk: kayıt dosyası var ama okunamıyor
    */
   function topla(kayitlar) {
     const belgeler = new Map();
+    const yanlar = []; // [belge kimliği, dosya]: belgeler bittikten sonra eklenir (sıra önemsiz, ilk dosya belgenin kendisidir)
+    const kayitDosyalari = new Map(); // seri → { kayit, belge }
     for (const k of kayitlar) {
+      const kayitli = kayitSerisi(k.uygulama, k.yol);
+      if (kayitli) {
+        kayitDosyalari.set(kayitli, {
+          kayit: kayitCoz(k.icerik, kayitli),
+          belge: { id: `${KAYIT.uygulama}|${KAYIT.id}|${kayitli}`, uygulama: KAYIT.uygulama, tur: KAYIT.id, ad: kayitli, anahtar: kayitli, seri: kayitli, ac: {},
+            yerel: !!k.yerel, uzak: !!k.uzak, bekliyor: false, zaman: 0, dosyalar: [{ yol: k.yol, sha: k.sha || null, boyut: k.boyut || 0 }] }
+        });
+        continue;
+      }
       const e = eslestir(k.uygulama, k.yol, k.icerik);
       if (!e) continue;
       const id = `${k.uygulama}|${e.tur}|${e.anahtar}`;
+      if (e.yan) { yanlar.push([id, k]); continue; }
       let b = belgeler.get(id);
       if (!b) {
         b = Object.assign({}, e, { id, dosyalar: [], yerel: false, uzak: false, bekliyor: false, zaman: 0, icerikAd: null });
@@ -279,12 +385,20 @@
       b.zaman = Math.max(b.zaman, k.zaman || 0);
       if (k.icerik) b.icerikAd = icerikCoz(k.icerik) || b.icerikAd;
     }
+    for (const [id, k] of yanlar) {
+      const b = belgeler.get(id);
+      if (!b) continue;
+      b.dosyalar.push({ yol: k.yol, sha: k.sha || null, boyut: k.boyut || 0 });
+      b.bekliyor = b.bekliyor || !!k.bekliyor;
+      b.zaman = Math.max(b.zaman, k.zaman || 0);
+    }
 
     const makineler = new Map();
     for (const b of belgeler.values()) {
       if (!makineler.has(b.seri)) makineler.set(b.seri, { seri: b.seri, belgeler: [] });
       makineler.get(b.seri).belgeler.push(b);
     }
+    for (const [seri, k] of kayitDosyalari) if (k.kayit && !makineler.has(seri)) makineler.set(seri, { seri, belgeler: [] });
 
     const out = [];
     for (const m of makineler.values()) {
@@ -303,18 +417,38 @@
         if (!firmalar.length && b.icerikAd.firma) firmalar.push(b.icerikAd.firma);
       }
       const turler = [...new Set(m.belgeler.map((b) => b.tur))];
+      const dosya = kayitDosyalari.get(m.seri) || null;
+      const kayit = dosya ? dosya.kayit : null;
+      const firma = (kayit && kayit.firma) || oyla(firmalar.map(firmaKodu)); // eski yazımlar (ORNEKFIRMA, Ornekf) aynı koda düşer
       out.push({
         seri: m.seri,
-        model: oyla(modeller),
-        firma: oyla(firmalar.map(firmaKodu)), // eski yazımlar (ORNEKFIRMA, Ornekf) aynı koda düşer
+        model: (kayit && kayit.model) || oyla(modeller),
+        firma,
+        musteri: (kayit && kayit.musteri) || tamAdSec(adlar.map((b) => (b.icerikAd ? b.icerikAd.firma : '')), firma),
         belgeler: m.belgeler,
         turler,
         bekleyen: m.belgeler.filter((b) => b.bekliyor).length,
-        son: m.belgeler.reduce((n, b) => Math.max(n, b.zaman || 0), 0)
+        son: m.belgeler.reduce((n, b) => Math.max(n, b.zaman || 0), 0) || kayitZamani(kayit),
+        kayit,
+        kayitBelgesi: kayit ? dosya.belge : null,
+        kayitBozuk: !!dosya && !kayit
       });
     }
     return out;
   }
+
+  /** Belge kimliği ("…::plaka" gibi alt kaynağı da olabilir) → makinenin belgesi ya da kaydının dosyası; yoksa null */
+  function belgeBul(m, id) {
+    const ana = String(id == null ? '' : id).split('::')[0];
+    return denetlenenler(m || { belgeler: [] }).find((b) => b.id === ana) || null;
+  }
+  /** Denetimin okuduğu dosyalar: makine kaydı (varsa, önce) ve belgeler */
+  const denetlenenler = (m) => (m.kayitBelgesi ? [m.kayitBelgesi, ...m.belgeler] : m.belgeler);
+  /** Kimlik makine kaydının mı (belge sayılarına girmez) */
+  const kayitMi = (id) => String(id == null ? '' : id).startsWith(`${KAYIT.uygulama}|${KAYIT.id}|`);
+
+  /** Kaydın yazıldığı zaman (ms); yoksa 0. Belgesi olmayan makinenin son değişikliği budur */
+  const kayitZamani = (kayit) => (kayit && Date.parse(kayit.guncelleme)) || 0;
 
   /** Sıralama: 'son' (son değişen önce; zamanı bilinmeyenler seri numarasıyla sonda) ya da 'seri' */
   function sirala(makineler, bicim) {
@@ -322,12 +456,12 @@
     return makineler.slice().sort(bicim === 'seri' ? seri : (a, b) => (b.son || 0) - (a.son || 0) || seri(a, b));
   }
 
-  /** Arama: seri, model, firma ve belge adlarında; boşlukla ayrılan her parça geçmeli */
+  /** Arama: seri, model, firma, müşteri ve belge adlarında; boşlukla ayrılan her parça geçmeli */
   function ara(makineler, metin) {
     const parcalar = bosluk(metin).toLocaleUpperCase('tr').split(' ').filter(Boolean);
     if (!parcalar.length) return makineler;
     return makineler.filter((m) => {
-      const yazi = [m.seri, m.model, m.firma, ...m.belgeler.map((b) => `${b.ad} ${TUR.get(b.tur).ad}`)].join(' ').toLocaleUpperCase('tr');
+      const yazi = [m.seri, m.model, m.firma, m.musteri, ...m.belgeler.map((b) => `${b.ad} ${TUR.get(b.tur).ad}`)].join(' ').toLocaleUpperCase('tr');
       return parcalar.every((p) => yazi.includes(p));
     });
   }
@@ -471,7 +605,7 @@
     return bosluk(String(s == null ? '' : s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')).replace(/[. ]+$/, '');
   }
 
-  /** Makinenin adı: "<seri>-<FİRMA>-<MODEL>" (proje klasör adlarından; boş olan atlanır) */
+  /** Makinenin adı: "<seri>-<FİRMA>-<MODEL>" (makine kaydından, kaydı yoksa proje klasör adlarından; boş olan atlanır) */
   function makineAdi(m) {
     return dosyaTemizle([m.seri, m.firma, m.model].filter(Boolean).join('-'));
   }
@@ -501,7 +635,8 @@
   }
 
   return {
-    GRUPLAR, TURLER, TUR, KURALLAR, seriBul, adCoz, icerikCoz, eslestir, seriIcerikGerekir, icerikOkunur, birlestir, topla, sirala, ara, oyla,
-    dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan, firmaKodu, FIRMA_EN, modelGrubu, grupla, gorunumMu, gorunumYolu, kartResimleri
+    GRUPLAR, TURLER, TUR, KURALLAR, seriBul, adCoz, icerikCoz, eslestir, yanMi, seriIcerikGerekir, icerikOkunur, birlestir, topla, sirala, ara, oyla,
+    dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan, firmaKodu, FIRMA_EN, modelGrubu, grupla, gorunumMu, gorunumYolu, kartResimleri,
+    KAYIT, kayitYolu, kayitSerisi, kayitCoz, kayitMetni, kayitHatalari, kayitZamani, kimlik, belgeBul, denetlenenler, kayitMi
   };
 });

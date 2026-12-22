@@ -5,29 +5,64 @@
 }
 
 :root {
+  /* ORTAK-RENK ▼ üretilir: ortak-kod/tema (node araclar/ortak-yaz.mjs) */
+  --bg-2: #0a0c10;
+  --bg: #0e1014;
+  --panel: #15181e;
+  --panel-2: #1b1f27;
+  --panel-3: #252a34;
+  --panel-4: #313845;
+  --line: #232934;
+  --line-2: #343c4a;
+  --line-3: #4c5668;
+  --text: #eceff4;
+  --text-2: #c6ccd7;
+  --muted: #9ba4b4;
+  --faint: #838c9d;
+  --dolfin: #f0323a;
+  --dolfin-deep: #cc1f28;
+  --dolfin-text: #ff8a90;
+  --dolfin-soft: rgba(240, 50, 58, 0.13);
+  --dolfin-line: #64292f;
+  --canvas: #262a33;
+  --select: #3b82f6;
+  --warn: #f0b24a;
+  --warn-text: #f7cf83;
+  --warn-soft: rgba(240, 178, 74, 0.13);
+  --warn-line: #5f4a1e;
+  --info: #6ea8ff;
+  --info-soft: rgba(110, 168, 255, 0.14);
+  --info-line: #2a4672;
+  --ok: #4cc38a;
+  --ok-text: #8adfb3;
+  --ok-soft: rgba(76, 195, 138, 0.14);
+  --ok-line: #28573f;
+  --link: #9cc2ff;
+  --radius: 8px;
+  --golge: 0 10px 30px rgba(0, 0, 0, 0.42);
+  --bg-primary: #0e1014;
+  --bg-secondary: #15181e;
+  --bg-tertiary: #1b1f27;
+  --bg-card: #252a34;
+  --accent: #cc1f28;
+  --accent-hover: #f0323a;
+  --accent-soft: rgba(240, 50, 58, 0.13);
+  --text-primary: #eceff4;
+  --text-secondary: #9ba4b4;
+  --text-muted: #838c9d;
+  --border: #232934;
+  --border-light: #343c4a;
+  --success: #4cc38a;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+  /* ORTAK-RENK ▲ */
   /* Arayüz renkleri: DOCX ortak teması (ortak/tema.css ile aynı değerler; koyu grafit, Dolfin kırmızısı).
      Yalnız arayüzü boyar; basılan / dışa aktarılan kılavuz bu değişkenleri kullanmaz. */
-  --bg-primary: #14161b;
-  --bg-secondary: #1b1e25;
-  --bg-tertiary: #23272f;
-  --bg-card: #2b3039;
-  --accent: #d40000;
-  --accent-hover: #ff0000;
-  --accent-soft: rgba(255, 0, 0, 0.14);
-  --text-primary: #e8eaef;
-  --text-secondary: #aab0bc;
-  --text-muted: #8e96a6;
-  --border: #2f343e;
-  --border-light: #3a404b;
-  --success: #3fb56f;
   --danger: #e53e3e;
   /* Kılavuzun kendi vurgu rengi (içindekiler numarası, başlık çizgisi, alıntı, bağlantı): PDF ve önizlemede değişmez */
   --doc-accent: #4a7cf7;
   --navbar-h: 56px;
   --titlebar-h: 32px;
-  --radius: 8px;
   --radius-lg: 12px;
-  --shadow: 0 4px 24px rgba(0,0,0,0.4);
 }
 
 html, body {
@@ -75,7 +110,8 @@ html, body {
 .navbar {
   height: var(--navbar-h);
   background: var(--bg-secondary);
-  border-bottom: 2px solid var(--accent-hover);
+  border-bottom: 2px solid;
+  border-image: linear-gradient(90deg, var(--accent-hover), rgba(240, 50, 58, 0.3) 34%, var(--border) 76%) 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -138,9 +174,9 @@ html, body {
 }
 
 .view-btn.active {
-  background: var(--accent);
+  background: var(--panel-4);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(212, 0, 0, 0.35);
+  box-shadow: inset 0 -2px 0 var(--accent-hover);
 }
 
 .select-label {
@@ -295,9 +331,9 @@ html, body {
 }
 
 .lang-btn.active {
-  background: var(--accent);
+  background: var(--panel-4);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(212, 0, 0, 0.35);
+  box-shadow: inset 0 -2px 0 var(--accent-hover);
 }
 
 .lang-btn.lang-disabled {
@@ -348,7 +384,7 @@ html, body {
   background: var(--bg-tertiary, #1f2530); color: var(--text-secondary, #8a92a6);
   border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
 }
-.tr-lang-btn.active { background: var(--accent, #4a7cf7); color: #fff; border-color: transparent; }
+.tr-lang-btn.active { background: var(--panel-4); color: #fff; border-color: transparent; box-shadow: inset 0 -2px 0 var(--accent-hover); }
 .tr-close {
   background: transparent; border: none; color: var(--text-secondary, #8a92a6);
   font-size: 16px; cursor: pointer; padding: 4px 8px; border-radius: 6px;
@@ -370,7 +406,7 @@ html, body {
   color: var(--text-primary, #e6e9ef); font-size: 12px; font-family: inherit;
 }
 .tr-key-status { font-size: 11px; font-weight: 600; }
-.tr-key-status.ok { color: #46c98b; }
+.tr-key-status.ok { color: var(--ok); }
 .tr-key-status.bad { color: #ff6b6b; }
 .tr-tree { flex: 1; overflow-y: auto; padding: 8px 10px; }
 .tr-dir { margin: 2px 0; }
@@ -389,8 +425,8 @@ html, body {
 .tr-dot {
   display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: middle;
 }
-.s-guncel { background: #46c98b; }
-.s-eskimis { background: #f5b942; }
+.s-guncel { background: var(--ok); }
+.s-eskimis { background: var(--warn); }
 .s-placeholder { background: #7c8698; }
 .s-yok { background: #ff6b6b; }
 .tr-foot {
@@ -409,9 +445,9 @@ html, body {
   max-height: 120px; overflow-y: auto; padding: 0 16px;
   font-size: 11px; font-family: ui-monospace, monospace; color: var(--text-secondary, #8a92a6);
 }
-.tr-progress .row-ok { color: #46c98b; }
+.tr-progress .row-ok { color: var(--ok); }
 .tr-progress .row-err { color: #ff6b6b; }
-.tr-progress .row-run { color: #f5b942; }
+.tr-progress .row-run { color: var(--warn); }
 
 /* ── YENİ PROJE BUTONU + MODAL ── */
 .np-btn {
@@ -593,7 +629,7 @@ html, body {
 .html-btn:hover {
   background: rgba(56, 161, 105, 0.16);
   border-color: #38a169;
-  color: #68d391;
+  color: var(--ok-text);
 }
 
 /* ── CONTENT AREA ── */
