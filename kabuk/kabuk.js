@@ -1,6 +1,6 @@
 /* DOCX kabuğu: bütün uygulamalar tek pencerede. Solda uygulama çubuğu, sağda uygulamalar.
    Her uygulama kendi çerçevesinde (iframe) açılır ve açık kalır: uygulamalar arasında geçince durum kaybolmaz.
-   Adres: #<uygulama> (ör. #bomx); #ana ya da boş: ana ekran; #makine: makine kartları, #makine/<seri>: makinenin
+   Adres: #<uygulama> (ör. #bomx); #ana ya da boş: ana ekran (iş masası ve arama, kabuk/masa.js); #makine: makine kartları, #makine/<seri>: makinenin
    belgeleri (kabuk/makine.js). Geri / ileri tuşları çalışır. Üst çubukta bulunulan yerin izi (kabuk/gezinti.js) ve
    geri / ileri düğmeleri; simgeler kabuğun tek simge ailesinden (kabuk/simgeler.js), uygulamaların kendi simgeleri kullanılmaz.
    Yollar depo kökünden; yayın sitesi de aynı düzendedir (araclar/site-hazirla.mjs), bu yüzden aynı dosya
@@ -101,36 +101,36 @@
     }
   }
 
-  function kart(u) {
+  /** Ana ekrandaki uygulama karosu: ad ve ne işe yaradığı tek sözcükle, açıklaması ipucunda */
+  function uygulamaKarosu(u) {
     const a = document.createElement('a');
-    a.className = 'kart';
+    a.className = 'uy';
     a.href = `#${u.id}`;
+    a.title = u.aciklama;
     a.appendChild(karo(u.id));
-    const m = document.createElement('div');
-    const b = document.createElement('strong');
+    const m = document.createElement('span');
+    m.className = 'uy-metin';
+    const b = document.createElement('b');
     b.textContent = u.ad;
-    const p = document.createElement('span');
-    p.textContent = u.aciklama;
-    m.append(b, p);
-    if (u.klasor) {
-      const e = document.createElement('em');
-      e.textContent = 'Bilgisayardaki klasörle çalışır';
-      m.appendChild(e);
-    }
+    const k = document.createElement('small');
+    k.textContent = u.kisa;
+    m.append(b, k);
     a.appendChild(m);
     return a;
   }
 
+  /** Ana ekranın uygulamalar bölümü, grup grup (masanın kendisi: kabuk/masa.js) */
   function anaEkraniCiz() {
-    const kap = $('gruplar');
-    for (const [grup, liste] of [['Makine', [MAKINE]], ...GRUPLAR.map((g) => [g, UYGULAMALAR.filter((x) => x.grup === g)])]) {
-      const h = document.createElement('h2');
-      h.textContent = grup;
-      kap.appendChild(h);
-      const izgara = document.createElement('div');
-      izgara.className = 'kartlar';
-      for (const u of liste) izgara.appendChild(kart(u));
-      kap.appendChild(izgara);
+    for (const g of GRUPLAR) {
+      const kap = document.createElement('div');
+      kap.className = 'uy-grup';
+      const h = document.createElement('h3');
+      h.textContent = g;
+      const liste = document.createElement('div');
+      liste.className = 'uy-liste';
+      for (const u of UYGULAMALAR.filter((x) => x.grup === g)) liste.appendChild(uygulamaKarosu(u));
+      kap.append(h, liste);
+      $('gruplar').appendChild(kap);
     }
     $('dosyaNotu').hidden = !DOSYADAN;
   }
@@ -146,6 +146,8 @@
       bekleyenAdres.delete(u.id);
       // Aynı köken: kamera ve mikrofon zaten açık; açıkça yazıldı (KaliteX fotoğraf çeker, sesle yazdırır)
       f.setAttribute('allow', 'clipboard-read; clipboard-write; fullscreen; camera; microphone');
+      // Ctrl+K araması uygulamanın içindeyken de açılır (sayfa her yüklendiğinde yeniden bağlanır)
+      f.addEventListener('load', () => window.DocxMasa.tusBagla(f));
       $('sahne').appendChild(f);
       cerceveler.set(u.id, f);
     }
@@ -176,17 +178,18 @@
       if (a.dataset.uygulama === acik) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
-    // Makine sayfasında yenile düğmesi belgeleri yeniden okur
-    const yenileMetni = makine ? 'Makineleri ve belgeleri yeniden oku' : 'Açık uygulamayı yeniden yükle';
+    // Makine sayfasında ve ana ekranda yenile düğmesi belgeleri yeniden okur
+    const yenileMetni = u ? 'Açık uygulamayı yeniden yükle' : 'Makineleri ve belgeleri yeniden oku';
     $('yenile').title = yenileMetni;
     $('yenile').setAttribute('aria-label', yenileMetni);
-    $('yenile').disabled = !makine && (!u || klasorUyarisi);
+    $('yenile').disabled = klasorUyarisi;
     $('ayri').disabled = !u;
     document.title = u ? `${u.ad} · DOCX` : 'DOCX';
     try { localStorage.setItem(SON_ANAHTARI, acik); } catch { /* yok sayılır */ }
 
     yer = makine ? { tur: 'makine', seri: alt || '', id: MAKINE.id } : u ? { tur: 'uygulama', seri: '', id: u.id } : { tur: 'ana', seri: '', id: 'ana' };
     if (makine) window.DocxMakine.goster(alt || '', onceki !== MAKINE.id);
+    else if (!u) window.DocxMasa.goster();
     izCiz();
     const f = u ? cerceveler.get(u.id) : null;
     if (f && !klasorUyarisi) { try { f.focus(); } catch { /* odak verilemedi */ } }
@@ -377,6 +380,10 @@
       window.DocxMakine.yenile();
       return;
     }
+    if (acik === 'ana') {
+      window.DocxMasa.yenile();
+      return;
+    }
     const f = cerceveler.get(acik);
     if (!f) return;
     try { f.contentWindow.location.reload(); } catch { cerceveGotur(f, adresi(BUL.get(acik))); }
@@ -401,6 +408,7 @@
     // Makine sayfası makineleri okuyunca (model adı belli olunca) iz yenilenir
     izGuncelle: () => izCiz()
   });
+  window.DocxMasa.kur({ uygulamalar: UYGULAMALAR });
   $('geri').addEventListener('click', geriGit);
   $('ileri').addEventListener('click', ileriGit);
   if (NAV) NAV.addEventListener('currententrychange', gezinmeDugmeleri);

@@ -122,6 +122,45 @@ test('onaydan sonra değişti: kaynakların kimlikleri karşılaştırılır', (
   assert.strictEqual(O.onayDurumu(giris, []).durum, 'degisti', 'kaynaklar gitti');
 });
 
+test('kılavuzun onayı: klasördeki PDF\'e girmeyen dosyalar sayılmaz', () => {
+  const K = 'projects/1234567-ORNEKF-MAKINE 1/';
+  for (const y of ['01-introduction/01-intro/intro.tr.md', 'assets/kapak/foto.jpg', '1234567-ORNEKF-MAKINE 1 DATA', 'DATA', 'project.yaml', 'sozluk.yaml']) {
+    assert.ok(O.kaynakGirer('kilavuz', K + y), y);
+  }
+  for (const y of ['MAKINE.STEP', '1234567-ORNEKF-MAKINE 1 ELECTRICAL SCHEMATIC.pdf', 'SORULAR.md', 'photos/IMG_1.jpg', 'kaynak/DATA', 'model.html']) {
+    assert.ok(!O.kaynakGirer('kilavuz', K + y), y);
+  }
+  assert.ok(O.kaynakGirer('risk', 'projects/x/notlar.md') && O.kaynakGirer('bom', 'BOM/projeler/x/proje.json'), 'öbür türlerde süzgeç yok');
+  // Eski kayıtta STEP ve PDF de var: silinmeleri, değişmeleri ya da yeni not eklenmesi onayı bozmaz
+  const giris = { zaman: '2026-12-01T08:00:00.000Z', tur: 'kilavuz', kaynak: [
+    { yol: `${K}01-introduction/a.md`, sha: SHA('1') }, { yol: `${K}MAKINE.STEP`, sha: SHA('2') }, { yol: `${K}BOM.pdf`, sha: SHA('3') }] };
+  const d = O.onayDurumu(giris, [{ yol: `${K}01-introduction/a.md`, sha: SHA('1') }, { yol: `${K}MAKINE.STEP`, sha: SHA('9') }, { yol: `${K}SORULAR.md`, sha: SHA('4') }]);
+  assert.deepStrictEqual(d, { durum: 'onayli', degisen: [], eklenen: [], silinen: [] });
+  const e = O.onayDurumu(giris, [{ yol: `${K}01-introduction/a.md`, sha: SHA('1') }, { yol: `${K}assets/yeni.png`, sha: SHA('4') }]);
+  assert.deepStrictEqual([e.durum, e.eklenen], ['degisti', [`${K}assets/yeni.png`]], 'kılavuzun kendi dosyası yine sayılır');
+});
+
+test('satır sonu farkı değişiklik değildir: CRLF kopya, LF depo, eski kayıt', () => {
+  const blob = (b) => crypto.createHash('sha1').update(Buffer.concat([Buffer.from(O.gitBlobBasligi(b.length)), Buffer.from(b)])).digest('hex');
+  const lf = Buffer.from('# Başlık\nsatır\tiki\n');
+  const crlf = Buffer.from('# Başlık\r\nsatır\tiki\r\n');
+  assert.deepStrictEqual(Buffer.from(O.lfHali(crlf)), lf);
+  assert.strictEqual(O.lfHali(lf), null, 'CRLF yoksa dönüşüm yok');
+  assert.strictEqual(O.lfHali(Buffer.from([0x89, 0x50, 13, 10, 0, 1])), null, 'ikili dosya (NUL)');
+  assert.strictEqual(O.lfHali(Buffer.from('a\rb\r\n')), null, 'tek başına CR: git de dönüştürmez');
+  assert.strictEqual(O.lfHali(Buffer.concat([Buffer.alloc(40, 1), Buffer.from('a\r\n')])), null, 'basılamayan karakter çok');
+  assert.strictEqual(O.lfHali(Buffer.alloc(0)), null);
+  const simdi = [{ yol: 'a.md', sha: blob(lf), ham: blob(crlf) }];
+  const giris = (sha) => ({ zaman: '2026-12-01T08:00:00.000Z', kaynak: [{ yol: 'a.md', sha }] });
+  assert.strictEqual(O.onayDurumu(giris(blob(lf)), simdi).durum, 'onayli', 'yeni kayıt (depodaki kimlik)');
+  assert.strictEqual(O.onayDurumu(giris(blob(crlf)), simdi).durum, 'onayli', 'eski kayıt (bilgisayardaki baytların kimliği)');
+  assert.strictEqual(O.onayDurumu(giris(blob(lf)), [{ yol: 'a.md', sha: blob(lf) }]).durum, 'onayli', 'depodaki dosyayla karşılaştırma');
+  assert.strictEqual(O.onayDurumu(giris(blob(Buffer.from('başka\n'))), simdi).durum, 'degisti');
+  // Kayda yalnız depodaki kimlik yazılır
+  const k = O.kayitBirlestir(null, '1234567', 'documentx|kilavuz|x', { zaman: 'z', tur: 'kilavuz', kaynak: simdi });
+  assert.deepStrictEqual(k.belgeler['documentx|kilavuz|x'].kaynak, [{ yol: 'a.md', sha: blob(lf) }]);
+});
+
 test('git dosya kimliği: başlık + içerik = git hash-object', () => {
   const icerik = Buffer.from('hello\n');
   const sha = crypto.createHash('sha1').update(Buffer.concat([Buffer.from(O.gitBlobBasligi(icerik.length)), icerik])).digest('hex');

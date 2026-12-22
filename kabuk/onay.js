@@ -62,7 +62,8 @@
 
   /* ─── Onay kaydı (docx-veri: docx/onaylar/<seri>.json) ────── */
 
-  const kayitlar = new Map(); // seri → { zaman, soz: Promise<{ kayit, sha }>, sonuc, hata }
+  const kayitlar = new Map(); // seri → { zaman, soz: Promise<{ kayit, sha }>, sonuc, hata[, yazildi] }
+  const YENI_KAYIT_MS = 60000; // az önce yazılan kayıt bu süre listeden gelen eski hâliyle değiştirilmez
 
   function base64Metin(b64) {
     const ikili = atob(String(b64 || '').replace(/\s/g, ''));
@@ -91,6 +92,59 @@
       kayitlar.set(seri, k);
     }
     return k;
+  }
+
+  let kayitListesi = null; // { zaman, soz }
+  /** Bütün onay kayıtları (ana ekran): klasör tek istekte listelenir, yalnız yeni ya da değişen kayıt indirilir.
+      Döner: kaydı olan seriler. taze: liste yeniden istenir */
+  function kayitlariOku(taze) {
+    if (kayitListesi && !taze && Date.now() - kayitListesi.zaman < KAYIT_ESKIME_MS) return kayitListesi.soz;
+    const is = { zaman: Date.now(), soz: null };
+    is.soz = (async () => {
+      const dep = B.ortakDepo();
+      if (!dep) throw new Error('GitHub anahtarı yok');
+      const agac = await B.gh(`${B.depoKoku(dep)}/git/trees/HEAD:${yolKodla(O.KAYIT_KLASORU)}`, dep.token, true);
+      const seriler = new Map();
+      for (const e of (agac && agac.tree) || []) {
+        const k = /^([0-9]{7})\.json$/.exec(e.path);
+        if (k && e.type === 'blob') seriler.set(k[1], e.sha);
+      }
+      await Promise.all([...seriler].map(async ([seri, sha]) => {
+        const k = kayitlar.get(seri);
+        if (k && k.sonuc && (k.sonuc.sha === sha || (k.yazildi && Date.now() - k.yazildi < YENI_KAYIT_MS))) { k.zaman = Date.now(); return; }
+        const sonuc = { kayit: O.kayitCoz(new TextDecoder().decode(await B.depoBayt(dep, sha)), seri), sha };
+        kayitlar.set(seri, { zaman: Date.now(), soz: Promise.resolve(sonuc), sonuc, hata: '' });
+      }));
+      return seriler;
+    })();
+    is.soz.catch(() => { if (kayitListesi === is) kayitListesi = null; }); // hata saklanmaz: bir sonraki istekte yeniden denenir
+    kayitListesi = is;
+    return is.soz;
+  }
+
+  /** Ana ekran: makinelerin belgelerinin onay durumu. Döner: Map belge kimliği → { durum: 'yok' | 'onayli' | 'degisti' |
+      'bilinmiyor', zaman }. Kayıtlar okunamazsa (anahtar yok, bağlantı yok) hata fırlatır */
+  async function durumlarAl(makineler, taze) {
+    const seriler = await kayitlariOku(taze);
+    const out = new Map();
+    await Promise.all(makineler.flatMap((m) => {
+      let k = kayitlar.get(m.seri);
+      if (!seriler.has(m.seri) && !(k && k.yazildi && Date.now() - k.yazildi < YENI_KAYIT_MS)) {
+        // Kaydı olmayan makine: makine sayfası da yeniden sormasın
+        const sonuc = { kayit: O.kayitCoz(null, m.seri), sha: null };
+        k = { zaman: Date.now(), soz: Promise.resolve(sonuc), sonuc, hata: '' };
+        kayitlar.set(m.seri, k);
+      }
+      const belgeler = k && k.sonuc ? k.sonuc.kayit.belgeler : {};
+      return m.belgeler.map(async (b) => {
+        const giris = belgeler[b.id];
+        if (!giris) { out.set(b.id, { durum: 'yok', zaman: '' }); return; }
+        const d = onayDurumuHesapla({ m, b }, giris);
+        await d.soz;
+        out.set(b.id, { durum: d.sonuc ? d.sonuc.durum : 'bilinmiyor', zaman: giris.zaman });
+      });
+    }));
+    return out;
   }
 
   /** Onay kayda yazılır: şimdiki hâli okunur, belge eklenir, dosya kimliğiyle yazılır (arada değiştiyse yeniden denenir) */
@@ -124,7 +178,7 @@
       if (!res.ok) throw new Error(`GitHub hatası ${res.status}`);
       const j = await res.json().catch(() => ({}));
       const sonuc = { kayit: yeni, sha: (j.content && j.content.sha) || null };
-      kayitlar.set(seri, { zaman: Date.now(), soz: Promise.resolve(sonuc), sonuc, hata: '' });
+      kayitlar.set(seri, { zaman: Date.now(), soz: Promise.resolve(sonuc), sonuc, hata: '', yazildi: Date.now() });
       return sonuc;
     }
     throw new Error('Onay kaydı bu arada başka yerden değişti; yeniden deneyin');
@@ -132,7 +186,35 @@
 
   /* ─── Kaynakların şimdiki kimlikleri (git blob SHA) ─────── */
 
-  const shaOnbellek = new Map(); // '<uygulama>|<yol>|<boyut>|<zaman>' → sha (klasördeki dosyalar)
+  const shaOnbellek = new Map(); // '<uygulama>|<yol>|<boyut>|<zaman>' → { sha, ham } (klasördeki dosyalar)
+
+  /* Klasördeki dosyaların kimlikleri oturumlar arasında da saklanır (Cache API): boyutu ve zamanı değişmeyen dosya yeniden
+     okunmaz. Kılavuz klasörü OneDrive'da durabilir; okumak, buluttaki dosyayı indirtir. Saklanamazsa yalnız yeniden okunur. */
+  const KIMLIK_ONBELLEK = 'docx-kimlik-v1';
+  const KIMLIK_ADRES = 'https://docx-kimlik.invalid/klasor';
+  let kimlikYukleme = null;
+  let kimlikSaklama = 0;
+  function kimlikleriYukle() {
+    if (!kimlikYukleme) {
+      kimlikYukleme = (async () => {
+        try {
+          if (!window.caches) return;
+          const r = await (await window.caches.open(KIMLIK_ONBELLEK)).match(KIMLIK_ADRES);
+          for (const [anahtar, sha, ham] of r ? await r.json() : []) if (!shaOnbellek.has(anahtar)) shaOnbellek.set(anahtar, { sha, ham: ham || sha });
+        } catch (e) { /* saklanan kimlik okunamadı */ }
+      })();
+    }
+    return kimlikYukleme;
+  }
+  async function kimlikleriSakla() {
+    if (!window.caches) return;
+    // Her dosyanın yalnız son kimliği (anahtarın sonundaki boyut ve zaman atılınca aynı kalan)
+    const son = new Map();
+    for (const [anahtar, k] of shaOnbellek) son.set(anahtar.replace(/\|[0-9.]+\|[0-9.]+$/, ''), k.ham && k.ham !== k.sha ? [anahtar, k.sha, k.ham] : [anahtar, k.sha]);
+    try {
+      await (await window.caches.open(KIMLIK_ONBELLEK)).put(KIMLIK_ADRES, new Response(JSON.stringify([...son.values()]), { headers: { 'Content-Type': 'application/json' } }));
+    } catch (e) { /* saklanamadı: bir sonraki oturumda yeniden okunur */ }
+  }
 
   async function shaHesapla(bayt) {
     const bas = O.gitBlobBasligi(bayt.length);
@@ -143,19 +225,33 @@
     return Array.from(h, (x) => x.toString(16).padStart(2, '0')).join('');
   }
 
+  /** Klasördeki dosyanın kimlikleri: sha depodaki (metinde LF hâlinin), ham bilgisayardaki baytların. Saklıysa okunmaz */
+  async function dosyaKimligi(uygulama, yol, dosya) {
+    await kimlikleriYukle();
+    const anahtar = `${uygulama}|${yol}|${dosya.size}|${dosya.lastModified}`;
+    let k = shaOnbellek.get(anahtar);
+    if (!k) {
+      const bayt = new Uint8Array(await dosya.arrayBuffer());
+      const ham = await shaHesapla(bayt);
+      const lf = O.lfHali(bayt);
+      k = { sha: lf ? await shaHesapla(lf) : ham, ham };
+      clearTimeout(kimlikSaklama);
+      kimlikSaklama = setTimeout(kimlikleriSakla, 500);
+    }
+    shaOnbellek.delete(anahtar); // kullanılan sona geçer: saklanırken dosyanın son hâli kalır
+    shaOnbellek.set(anahtar, k);
+    return k;
+  }
+
   /** Belgenin kaynak dosyaları ve şimdiki kimlikleri: depodaki kimlik (bu cihazda gönderilmemiş değişiklik yoksa), yoksa bu
-      cihazdaki kopyadan hesaplanır; klasör belgesinde (DocumentX) klasördeki bütün dosyalar */
+      cihazdaki kopyadan hesaplanır; klasör belgesinde (DocumentX) klasörün PDF'e giren dosyaları (onay-cekirdek > kaynakGirer) */
   async function guncelKaynak(b) {
     const out = [];
     for (const d of b.dosyalar || []) {
       if (d.yol.endsWith('/')) {
-        const liste = await B.klasorDosyalari(b, d.yol).catch(() => null);
-        if (!liste) { out.push({ yol: d.yol, sha: null }); continue; }
-        for (const f of liste) {
-          const anahtar = `${b.uygulama}|${f.yol}|${f.dosya.size}|${f.dosya.lastModified}`;
-          if (!shaOnbellek.has(anahtar)) shaOnbellek.set(anahtar, await shaHesapla(new Uint8Array(await f.dosya.arrayBuffer())));
-          out.push({ yol: f.yol, sha: shaOnbellek.get(anahtar) });
-        }
+        const liste = await B.klasorDosyalari(b, d.yol, (yol) => O.kaynakGirer(b.tur, yol));
+        if (!liste) throw new Error('Belgenin klasörü bu tarayıcıda açık değil');
+        for (const f of liste) out.push(Object.assign({ yol: f.yol }, await dosyaKimligi(b.uygulama, f.yol, f.dosya)));
         continue;
       }
       if (d.sha && !B.yerelBekliyor(b, d.yol)) { out.push({ yol: d.yol, sha: d.sha }); continue; }
@@ -183,12 +279,15 @@
 
   function onayDurumuHesapla(s, giris) {
     const { b } = s;
-    const imza = JSON.stringify([giris && giris.zaman, (b.dosyalar || []).map((f) => [f.yol, f.sha]), b.bekliyor, b.zaman]);
-    let d = durumlar.get(b.id);
-    if (d && d.imza === imza) return d;
-    d = { imza, sonuc: null };
+    // Klasör belgesinin (kılavuz) dosyaları listede görünmez: klasör her yeniden tarandığında yeniden bakılır (değişmeyen
+    // dosyanın özeti saklıdır); yeni sonuç gelene kadar eskisi gösterilir
+    const klasorde = (b.dosyalar || []).some((f) => f.yol.endsWith('/'));
+    const imza = JSON.stringify([giris && giris.zaman, (b.dosyalar || []).map((f) => [f.yol, f.sha]), b.bekliyor, b.zaman, klasorde && B.taramaNo ? B.taramaNo(b.uygulama) : 0]);
+    const eski = durumlar.get(b.id);
+    if (eski && eski.imza === imza) return eski;
+    const d = { imza, sonuc: eski && eski.zaman === (giris && giris.zaman) ? eski.sonuc : null, zaman: giris && giris.zaman };
     durumlar.set(b.id, d);
-    guncelKaynak(b).then((guncel) => { d.sonuc = O.onayDurumu(giris, guncel); }, () => { d.sonuc = { durum: 'bilinmiyor', degisen: [], eklenen: [], silinen: [] }; })
+    d.soz = guncelKaynak(b).then((guncel) => { d.sonuc = O.onayDurumu(giris, guncel); }, () => { d.sonuc = { durum: 'bilinmiyor', degisen: [], eklenen: [], silinen: [] }; })
       .then(() => yenidenCiz(s.m.seri));
     return d;
   }
@@ -308,8 +407,11 @@
     asama('Kaynaklar okunuyor…');
     let yuklenen = null;
     try {
-      // Onaylanan içerik: tıklama anındaki kaynaklar
-      const kaynak = await guncelKaynak(b);
+      // Onaylanan içerik: tıklama anındaki kaynaklar. Önce belgenin uygulaması yeniden okunur: az önce uygulamada kaydedilen
+      // belge, sayfanın birkaç dakika önceki listesindeki eski kimlikle onaylanıp hemen "değişti" görünmesin
+      const simdi = B.tazele ? await B.tazele(b) : b;
+      if (!simdi) throw new Error('belge artık listede yok, sayfayı yenileyin');
+      const kaynak = await guncelKaynak(simdi);
       asama('PDF üretiliyor…');
       const bayt = (await window.DocxTopluPdf.pdfUret(p.toplu)).bayt;
       if (bayt.length > O.PDF_EN) throw new Error(`PDF çok büyük (${Math.round(bayt.length / 1048576)} MB; en çok ${O.PDF_EN / 1048576} MB)`);
@@ -461,10 +563,12 @@
 
   window.DocxOnay = {
     /** Makine sayfası bağlamı verir: { ortakDepo, gh, depoKoku, depoBayt, base64, yerelBekliyor, yerelBayt,
-        klasorDosyalari, bildir } */
+        klasorDosyalari, tazele, taramaNo, bildir } */
     baglan(baglam) { B = baglam; },
     satir,
     topluDugme,
+    durumlarAl,
+    dosyaKimligi,
     kopru,
     ayar,
     // Testler için

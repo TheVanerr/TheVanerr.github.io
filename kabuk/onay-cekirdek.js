@@ -5,7 +5,9 @@
      Machine Documents/<FİRMA>/<seri>-<FİRMA>-<MODEL>/<seri>-<FİRMA>-<MODEL> <BELGE ADI>.pdf
    Aynı adlı dosya varsa yerinde değişir (dosya kimliği ve bağlantısı aynı kalır). Onay kaydı docx-veri'de
    docx/onaylar/<seri>.json: belge kimliği → zaman, PDF adı, Drive dosyası, onaydaki kaynak dosyaların yolları ve git
-   dosya kimlikleri (blob SHA). Kaynaklardan biri sonra değişirse belge "Onaydan sonra değişti" görünür. */
+   dosya kimlikleri (blob SHA). Kaynaklardan biri sonra değişirse belge "Onaydan sonra değişti" görünür.
+   Uyarı yalnız PDF'e giren dosyadan ve gerçek içerik farkından doğar: klasör belgesinde kılavuz dışı dosyalar sayılmaz
+   (kaynakGirer), satır sonu farkı (Windows'taki git kopyası CRLF, depo LF) değişiklik değildir (lfHali). */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory(require('./makine-cekirdek.js'));
   else root.DocxOnayCekirdek = factory(root.DocxMakineCekirdek);
@@ -49,12 +51,28 @@
 
   const kayitYolu = (seri) => `${KAYIT_KLASORU}/${String(seri)}.json`;
 
-  /** Kaynak listesi: yola göre sıralı, tekrarsız [{ yol, sha }] (sha bilinmiyorsa null) */
+  /* Klasör belgesinde (DocumentX projesi) PDF'e yalnız kılavuzun kendisi girer: bölüm klasörleri (01-…), assets, DATA ve
+     yaml dosyaları (DocumentX'in kendi kuralı: apps/documentx/codes/web/backend.js > copyTemplateTree, findProjectYaml).
+     Aynı klasörde duran STEP modeli, başka belgelerin PDF'leri, çalışma notları ve ham fotoğraflar onayın kaynağı değildir. */
+  const KAYNAK_DESENI = { kilavuz: /^projects\/[^/]+\/(?:(?:assets|\d{2}-[^/]+)\/.+|(?:[^/]*\s)?DATA|[^/]+\.ya?ml)$/i };
+  /** tur: belge türü (makine-cekirdek > TURLER); deseni olmayan türde bütün dosyalar girer */
+  function kaynakGirer(tur, yol) {
+    const d = KAYNAK_DESENI[tur];
+    return !d || d.test(String(yol || ''));
+  }
+
+  const kimlikNormal = (s) => (typeof s === 'string' && /^[0-9a-f]{40,64}$/i.test(s) ? s.toLowerCase() : null);
+
+  /** Kaynak listesi: yola göre sıralı, tekrarsız [{ yol, sha[, ham] }] (sha bilinmiyorsa null).
+      sha: depodaki kimlik (metin dosyasında LF hâlinin) · ham: dosyanın bu bilgisayardaki baytlarının kimliği (farklıysa) */
   function kaynakNormal(liste) {
     const harita = new Map();
     for (const k of liste || []) {
       if (!k || typeof k.yol !== 'string' || !k.yol) continue;
-      harita.set(k.yol, { yol: k.yol, sha: typeof k.sha === 'string' && /^[0-9a-f]{40,64}$/i.test(k.sha) ? k.sha.toLowerCase() : null });
+      const o = { yol: k.yol, sha: kimlikNormal(k.sha) };
+      const ham = kimlikNormal(k.ham);
+      if (ham && ham !== o.sha) o.ham = ham;
+      harita.set(k.yol, o);
     }
     return [...harita.values()].sort((a, b) => (a.yol < b.yol ? -1 : a.yol > b.yol ? 1 : 0));
   }
@@ -84,7 +102,8 @@
       pdf: giris.pdf || '',
       boyut: Number(giris.boyut) || 0,
       drive: { id: String((giris.drive && giris.drive.id) || ''), url: String((giris.drive && giris.drive.url) || '') },
-      kaynak: kaynakNormal(giris.kaynak)
+      // Kayda yalnız depodaki kimlik girer: bilgisayara özgü bayt kimliği (ham) başka cihazda anlamsızdır
+      kaynak: kaynakNormal(giris.kaynak).map((k) => ({ yol: k.yol, sha: k.sha }))
     };
     const belgeler = Object.assign({}, k.belgeler, { [belgeId]: g });
     // Kimliğe göre sıralı: kaydın farkı commit'te okunur kalsın
@@ -99,17 +118,20 @@
    * Onay durumu: giris (kayıttaki onay ya da yok), guncel (belgenin kaynaklarının şimdiki [{ yol, sha }]).
    * @returns { durum: 'yok' | 'onayli' | 'degisti' | 'bilinmiyor', degisen: [yol], eklenen: [yol], silinen: [yol] }
    *   bilinmiyor: kaynakların şimdiki kimliği okunamadı (değişmiş olabilir)
+   * PDF'e girmeyen dosyalar iki yanda da sayılmaz (22.12.2026'dan önceki kayıtlarda STEP, not ve fotoğraflar da yazılıdır).
+   * O kayıtlarda metin dosyasının kimliği bilgisayardaki baytların (CRLF) olabilir: ikisinden biri tutuyorsa aynıdır.
    */
   function onayDurumu(giris, guncel) {
     const out = { durum: 'yok', degisen: [], eklenen: [], silinen: [] };
     if (!giris || !giris.zaman) return out;
-    const once = new Map(kaynakNormal(giris.kaynak).map((k) => [k.yol, k.sha]));
-    const simdi = kaynakNormal(guncel);
+    const girer = (k) => kaynakGirer(giris.tur, k.yol);
+    const once = new Map(kaynakNormal(giris.kaynak).filter(girer).map((k) => [k.yol, k.sha]));
+    const simdi = kaynakNormal(guncel).filter(girer);
     let bilinmeyen = false;
     for (const k of simdi) {
       if (!once.has(k.yol)) out.eklenen.push(k.yol);
       else if (!k.sha || !once.get(k.yol)) bilinmeyen = true;
-      else if (k.sha !== once.get(k.yol)) out.degisen.push(k.yol);
+      else if (once.get(k.yol) !== k.sha && once.get(k.yol) !== k.ham) out.degisen.push(k.yol);
     }
     const simdiYollar = new Set(simdi.map((k) => k.yol));
     for (const y of once.keys()) if (!simdiYollar.has(y)) out.silinen.push(y);
@@ -123,6 +145,31 @@
     const s = `blob ${Number(n) || 0}\u0000`;
     const out = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i += 1) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  /** Metin dosyasının satır sonları LF olan hâli; içinde CRLF yoksa ya da dosya ikiliyse null. Karar git'inkidir
+      (core.autocrlf; convert.c: NUL, tek başına CR ya da çok sayıda basılamayan karakter varsa ikilidir): depodaki
+      kimlik bu hâlinkidir, bilgisayardaki kopya CRLF'li olsa da. */
+  function lfHali(bayt) {
+    const n = bayt.length;
+    let crlf = 0;
+    let basilan = 0;
+    let basilmayan = 0;
+    for (let i = 0; i < n; i += 1) {
+      const c = bayt[i];
+      if (c === 0) return null;
+      if (c === 13) {
+        if (bayt[i + 1] !== 10) return null;
+        crlf += 1;
+      } else if (c === 127 || (c < 32 && c !== 8 && c !== 9 && c !== 10 && c !== 12 && c !== 27)) basilmayan += 1;
+      else if (c !== 10) basilan += 1;
+    }
+    if (n && bayt[n - 1] === 26) basilmayan -= 1; // sondaki EOF işareti sayılmaz
+    if (!crlf || basilan >> 7 < basilmayan) return null;
+    const out = new Uint8Array(n - crlf);
+    let j = 0;
+    for (let i = 0; i < n; i += 1) if (bayt[i] !== 13) { out[j] = bayt[i]; j += 1; }
     return out;
   }
 
@@ -167,7 +214,7 @@
 
   return {
     KOK_KLASOR, KAYIT_KLASORU, AYAR_ANAHTARI, AD_EN, PDF_EN,
-    adGecerli, plan, kayitYolu, kaynakNormal, kayitCoz, kayitBirlestir, kayitMetni, onayDurumu, gitBlobBasligi,
+    adGecerli, plan, kayitYolu, kaynakGirer, kaynakNormal, kayitCoz, kayitBirlestir, kayitMetni, onayDurumu, gitBlobBasligi, lfHali,
     urlNormal, sifreNormal, ayarCoz, yanitCoz
   };
 });

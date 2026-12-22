@@ -477,12 +477,28 @@ export async function veriKaynagi({ dizin, depo, ref, getir = true, yenilemeMs =
       const c = await commitBilgisi(k[1].toLowerCase());
       return c ? tamam(c) : yok();
     }
+    const commitYaniti = (c) => ({ sha: c.sha, node_id: '', url: '', html_url: '', parents: c.parents,
+      commit: { author: c.author, committer: c.committer, message: c.message, tree: c.tree, url: '', comment_count: 0, verification: c.verification } });
     if ((k = /^\/commits\/([^/]+)$/.exec(alt))) {
       const sha = await commitCoz(dec(k[1]));
       const c = sha ? await commitBilgisi(sha) : null;
-      if (!c) return yok();
-      return tamam({ sha: c.sha, node_id: '', url: '', html_url: '', parents: c.parents, files: [],
-        commit: { author: c.author, committer: c.committer, message: c.message, tree: c.tree, url: '', comment_count: 0, verification: c.verification } });
+      return c ? tamam(Object.assign(commitYaniti(c), { files: [] })) : yok();
+    }
+    // Bir yolun kayıtları, yenisi önce (ana ekran: belgenin son değişikliği); olmayan yolda GitHub da boş liste verir
+    if (alt === '/commits') {
+      const bastan = await commitCoz(url.searchParams.get('sha') || dal);
+      if (!bastan) return yok();
+      const adet = Math.min(100, Math.max(1, Number(url.searchParams.get('per_page')) || 30));
+      const sayfa = Math.max(1, Number(url.searchParams.get('page')) || 1);
+      const yolu = (url.searchParams.get('path') || '').replace(/^\/+|\/+$/g, '');
+      const cikti = await git(dizin, ['log', `--max-count=${adet}`, `--skip=${(sayfa - 1) * adet}`, '--format=%H', bastan,
+        ...(yolu ? ['--', `:(literal)${yolu}`] : [])], { ortam, zaman: 60000 });
+      const liste = [];
+      for (const sha of cikti.split('\n').filter(Boolean)) {
+        const c = await commitBilgisi(sha);
+        if (c) liste.push(commitYaniti(c));
+      }
+      return tamam(liste);
     }
     if ((k = /^\/git\/trees\/(.+)$/.exec(alt))) {
       const c = await agacCoz(dec(k[1]));

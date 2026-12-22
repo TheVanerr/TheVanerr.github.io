@@ -32,6 +32,8 @@ jobs:
           python-version: '3.11'
       - name: Kabuk (Makine sayfası kuralları)
         run: node araclar/makine-test.js
+      - name: Kabuk (ana ekran, iş masası ve arama)
+        run: node araclar/masa-test.js
       - name: Kabuk (belge doğrudan açılır, bekleme perdesi)
         run: node araclar/belge-bekle-test.js
       - name: Kabuk (belge onayı, Onayla → Drive)

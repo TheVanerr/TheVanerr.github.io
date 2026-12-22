@@ -4,7 +4,8 @@
    Anahtar yalnız bu tarayıcıda durur, hiçbir yere gönderilmez (yalnız GitHub API'sine).
    Bitiş tarihi: GitHub anahtarın bitişini veren başlığı (github-authentication-token-expiration) tarayıcıya açmaz
    (Access-Control-Expose-Headers'ta yok); tarih kullanıcıdan alınır, başlık okunabilirse o kullanılır.
-   Drive bağlantısı (aynı panelde): belge onayının Apps Script köprüsü, localStorage 'docx_drive' (aşağıda driveKur). */
+   Drive bağlantısı (aynı panelde): belge onayının Apps Script köprüsü, localStorage 'docx_drive' (aşağıda driveKur).
+   Bölüm kapalı durur, başlığında özeti yazar; anahtar yoksa ya da süresi dolduysa açık gelir (ozetCiz). */
 (function () {
   'use strict';
 
@@ -68,7 +69,22 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
+  /** Bölüm başlığındaki özet: GitHub ve Drive bağlantısı var mı, anahtar kaç gün geçerli */
+  function ozetCiz() {
+    const o = $('anOzet');
+    if (!o) return;
+    const s = oku();
+    const gun = s.bitis ? Math.ceil((s.bitis - Date.now()) / 86400000) : null;
+    const bitti = gun !== null && gun <= 0;
+    o.textContent = `${!s.token ? 'GitHub anahtarı yok' : bitti ? 'GitHub anahtarının süresi doldu' : `GitHub bağlı${gun === null ? '' : ` (${gun} gün)`}`} · ${driveOku().tamam ? 'Drive bağlı' : 'Drive bağlantısı yok'}`;
+    if ((!s.token || bitti) && $('veriBaglantisi')) $('veriBaglantisi').open = true;
+  }
+
+  /** Ana ekran yeni anahtarla yeniden okur (kabuk/masa.js) */
+  const anahtarDegisti = () => { if (window.DocxMasa) window.DocxMasa.anahtarDegisti(); };
+
   function ciz(ileti, sinif) {
+    ozetCiz();
     const s = oku();
     const durum = $('anDurum');
     durum.className = 'an-durum';
@@ -108,6 +124,7 @@
       localStorage.setItem(ANAHTAR, JSON.stringify(Object.assign({}, s, { bitis })));
       ciz();
       $('anNot').textContent = 'Bitiş tarihi kaydedildi.';
+      anahtarDegisti();
       return;
     }
     $('anKaydet').disabled = true;
@@ -120,7 +137,8 @@
       ciz();
       if ($('anBitis')) $('anBitis').value = kutuya(oku().bitis);
       const ek = r.veri === 'yok' ? ` Not: anahtarın ${VERI_DEPOSU} deposuna erişimi yok.` : r.veri === 'okuma' ? ` Not: anahtar ${VERI_DEPOSU} deposuna yazamıyor (Contents: Read and write gerekli).` : '';
-      $('anNot').textContent = `Kaydedildi. Açık uygulamaları yenileyin (soldaki ↻), yeni anahtarı açılışta okurlar.${ek}`;
+      $('anNot').textContent = `Kaydedildi. Açık uygulamaları yenileyin (üst çubuktaki ↻), yeni anahtarı açılışta okurlar.${ek}`;
+      anahtarDegisti();
     } catch (e) {
       ciz(e.message || String(e), 'hata');
     } finally {
@@ -134,6 +152,7 @@
     if ($('anBitis')) $('anBitis').value = '';
     $('anNot').textContent = 'Silindi. Açık uygulamaları yenileyin.';
     ciz();
+    anahtarDegisti();
   }
 
   /* ─── Drive bağlantısı (makine sayfası > Onayla → Drive; kabuk/onay.js) ───
@@ -148,6 +167,7 @@
 
   let driveDeneniyor = false;
   function driveCiz(ileti, sinif) {
+    ozetCiz();
     const durum = $('drDurum');
     durum.className = 'an-durum';
     const s = driveOku();

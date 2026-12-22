@@ -6,6 +6,8 @@
    - R&AX: GitHub deposu ya da bilgisayardaki klasör (uygulamanın seçtiği klasör; tarayıcı izin isteyebilir).
    - DocumentX: bilgisayardaki DocumentX klasörü (projects/ altındaki proje klasörleri; izin gerekebilir).
    Uygulamaların veritabanına yazılmaz; var olmayan veritabanı oluşturulmaz. Yol kuralları: kabuk/makine-cekirdek.js
+   Belgenin zamanı depodaki son kaydıdır (commit; degisimleriOku), gönderilmemiş değişiklik varsa onun zamanı. Ana ekran
+   (kabuk/masa.js) aynı makineleri buradan okur, kendi taraması yoktur.
    Makinenin sayfasında belgelerin altında tutarlılık denetimi: belgeler aynı kaynaklardan okunur, belgeler arası çelişkiler
    madde madde sıralanır (kabuk/denetim-cekirdek.js, kabuk/denetim-belgeler.js). Bulguya tıklayınca karşılaştırma ekranı
    açılır (kabuk/karsilastir.js); kullanıcı onaylarsa düzeltme belgenin dosyasına yazılır: depoya bağlı uygulamada GitHub'a
@@ -14,6 +16,7 @@
   'use strict';
 
   const C = window.DocxMakineCekirdek;
+  const MC = window.DocxMasaCekirdek || null; // son değişiklik kuralları (ana ekranla ortak)
   const $ = (id) => document.getElementById(id);
   const DEPO_ESKIME_MS = 2 * 60 * 1000; // sayfaya dönüldüğünde depo en çok bu sıklıkla yeniden okunur
   const ZAMAN_ASIMI_MS = 30000;
@@ -45,6 +48,7 @@
     kok: null, // okunabilen klasörün veri kökü (DocumentX: projects/'in bulunduğu klasör)
     secilen: null, // uygulamanın seçtiği klasör (yazma izni bunun için istenir)
     hata: '',
+    taramaNo: 0, // kaçıncı okunuş
     okunuyor: false
   }]));
 
@@ -337,10 +341,31 @@
     for (const [ad, c] of await icindekiler(projects, 'directory')) {
       const yol = `projects/${ad}/`;
       if (ad.toLowerCase() === 'backup' || !C.eslestir('documentx', yol)) continue;
-      const yaml = (await icindekiler(c, 'file')).some(([n]) => /\.ya?ml$/i.test(n));
-      if (yaml) yerel.set(yol, { tabanli: false });
+      const dosyalar = await icindekiler(c, 'file');
+      if (!dosyalar.some(([n]) => /\.ya?ml$/i.test(n))) continue;
+      // Zamanı DATA dosyasınınki: denetim onu okur, değişince makine yeniden denetlenir (klasörün depo kimliği yoktur)
+      const veri = dosyalar.find(([n]) => DATA_DOSYASI.test(n));
+      const f = veri ? await veri[1].getFile().catch(() => null) : null;
+      yerel.set(yol, { tabanli: false, zaman: f ? f.lastModified : 0, kimlik: f ? await kilavuzKimligi(`${yol}${veri[0]}`, f) : null });
     }
+    kilavuzlariSakla(yerel);
     return { yerel, kok };
+  }
+
+  /* Tarayıcı klasör iznini yeniden isteyene kadar (ör. yeni oturum) kılavuzlar son okunan listeden gösterilir: makinenin
+     kılavuzu yokmuş gibi görünmez. İçerik okunamaz; kılavuza tıklayınca DocumentX izni kendisi ister. */
+  const DATA_DOSYASI = /(^|\s)DATA$/;
+  const KILAVUZ_LISTESI = 'docx_kilavuz_listesi'; // [[yol, DATA'nın zamanı, DATA'nın kimliği], …]
+  function kilavuzlariSakla(yerel) {
+    try { localStorage.setItem(KILAVUZ_LISTESI, JSON.stringify([...yerel].map(([yol, y]) => [yol, y.zaman, y.kimlik]))); } catch (e) { /* saklanamadı */ }
+  }
+  function sakliKilavuzlar() {
+    const v = ayarOku(KILAVUZ_LISTESI);
+    return Array.isArray(v) ? new Map(v.map(([yol, zaman, kimlik]) => [yol, { tabanli: false, zaman: zaman || 0, kimlik: kimlik || null }])) : null;
+  }
+  /** DATA dosyasının depodaki kimliği gibi hesaplanan kimliği (satır sonları LF); hesaplanamazsa null */
+  async function kilavuzKimligi(yol, dosya) {
+    try { return (await window.DocxOnay.dosyaKimligi('documentx', yol, dosya)).sha; } catch (e) { return null; }
   }
 
   /** R&AX klasörü: projects/<proje>, lvd/<rapor>, models/<aile>/(<model>/)raporlar/<rapor> (app/js/app.js > scan) */
@@ -392,7 +417,7 @@
     if (!h) return out;
     let izin = 'prompt';
     try { izin = await h.queryPermission({ mode: 'read' }); } catch (e) { /* desteklenmiyor */ }
-    if (izin !== 'granted') return Object.assign(out, { klasor: 'izin', tutamak: h });
+    if (izin !== 'granted') return Object.assign(out, { klasor: 'izin', tutamak: h, yerel: k.uygulama === 'documentx' ? sakliKilavuzlar() : null });
     try {
       if (k.uygulama === 'documentx') Object.assign(out, await documentxTara(h));
       else Object.assign(out, { yerel: await raxTara(h), kok: h });
@@ -438,7 +463,7 @@
           Object.assign(yeni, { hata: e.message || String(e), hataYeri: 'depo' });
         }
       }
-      Object.assign(d, yeni, { depo: dep ? dep.repo + (dep.klasor ? `/${dep.klasor}` : '') : '', ayar: dep, uzak, uzakZaman, uzakDepo: depoKimligi(dep) });
+      Object.assign(d, yeni, { taramaNo: d.taramaNo + 1, depo: dep ? dep.repo + (dep.klasor ? `/${dep.klasor}` : '') : '', ayar: dep, uzak, uzakZaman, uzakDepo: depoKimligi(dep) });
     } finally {
       d.okunuyor = false;
       hesapla();
@@ -453,11 +478,104 @@
       kayitlar.push(...C.birlestir(k.uygulama, d.yerel, d.uzak));
     }
     makineler = C.topla(kayitlar);
+    if (!MC) return;
+    for (const m of makineler) {
+      for (const b of m.belgeler) {
+        const z = depodakiDegisim(b);
+        b.klasorde = klasorFarki(b, z);
+        b.degisim = MC.sonDegisim(b, z);
+      }
+      m.son = m.belgeler.reduce((n, b) => Math.max(n, b.degisim.zaman), 0);
+    }
+  }
+
+  /* ─── Belgenin son değişikliği ─────────────────────────── */
+  /* Uygulamanın bu cihazdaki kopyası indirdiği dosyaya indirme anını yazar, R&AX'in hiç zamanı yoktur; gerçek zaman depodaki
+     son kayıttır (commit). Belge başına bir istek; dosya kimlikleriyle saklanır, belge değişmedikçe yeniden sorulmaz.
+     Kılavuz bilgisayardaki klasördedir (docx-veri'nin kopyası): imzası klasörün depodaki ağaç kimliğidir. DATA'sı
+     depodakinden farklıysa kılavuz ya gönderilmemiştir ya da bu bilgisayardaki kopya eskidir. */
+  const ZAMAN_ANAHTARI = 'docx_zamanlar'; // { belge kimliği: [imza, zaman, mesaj, kılavuz DATA'sının depodaki kimliği] }
+  const KILAVUZ = 'documentx';
+  let zamanlar = null;
+  let kilavuzKlasorleri = null; // Map proje klasörü → depodaki ağaç kimliği (null: okunmadı)
+  let kilavuzOkuma = 0;
+  let degisimIsi = null;
+
+  /** Belgenin depodaki yeri; kılavuzun uygulaması depoya bağlanmaz, klasörü ortak depodadır */
+  function belgeDeposu(b) {
+    if (b.uygulama !== KILAVUZ) return durumlar.get(b.uygulama).ayar;
+    const token = ortakAnahtar();
+    return token ? { repo: ORTAK_DEPO, token, klasor: KILAVUZ, api: apiAdresi(KAYNAK.get(KILAVUZ), null) } : null;
+  }
+  const degisimImzasi = (b) => (b.uygulama === KILAVUZ ? (kilavuzKlasorleri && kilavuzKlasorleri.get(b.ad)) || '' : MC.degisimImzasi(b));
+
+  /** Belgenin depodaki son kaydı { zaman, mesaj, veri }; bilinmiyorsa null. Depo okunmadıysa son bilinen geçerlidir */
+  function depodakiDegisim(b) {
+    if (!zamanlar) zamanlar = ayarOku(ZAMAN_ANAHTARI);
+    const k = zamanlar[b.id];
+    if (!Array.isArray(k)) return null;
+    const imza = degisimImzasi(b);
+    return imza && k[0] !== imza ? null : { zaman: k[1] || 0, mesaj: k[2] || '', veri: k[3] || '' };
+  }
+
+  /** Kılavuz klasörü depodakiyle aynı mı: 'yeni' (yalnız bu bilgisayarda, gönderilmedi) · 'eski' (depoda daha yenisi var) · '' */
+  function klasorFarki(b, z) {
+    if (b.uygulama !== KILAVUZ || !kilavuzKlasorleri) return '';
+    const yerel = durumlar.get(KILAVUZ).yerel;
+    const y = yerel && yerel.get(b.dosyalar[0].yol);
+    if (!y || !y.kimlik) return '';
+    if (!kilavuzKlasorleri.has(b.ad)) return 'yeni';
+    if (!z || !z.veri || z.veri === y.kimlik) return '';
+    return y.zaman > z.zaman ? 'yeni' : 'eski';
+  }
+
+  async function degisimleriTara() {
+    if (!ortakAnahtar()) return;
+    const belgeler = makineler.flatMap((m) => m.belgeler);
+    if (belgeler.some((b) => b.uygulama === KILAVUZ) && (!kilavuzKlasorleri || Date.now() - kilavuzOkuma > DEPO_ESKIME_MS)) {
+      const dep = belgeDeposu({ uygulama: KILAVUZ });
+      const v = await gh(`${depoKoku(dep)}/git/trees/HEAD:${KILAVUZ}/projects`, dep.token, true);
+      kilavuzKlasorleri = new Map(((v && v.tree) || []).filter((e) => e.type === 'tree').map((e) => [e.path, e.sha]));
+      kilavuzOkuma = Date.now();
+    }
+    await Promise.all(belgeler.map(async (b) => {
+      const imza = degisimImzasi(b);
+      const dep = belgeDeposu(b);
+      if (!imza || !dep || depodakiDegisim(b)) return;
+      try {
+        const yol = b.uygulama === KILAVUZ ? `projects/${b.ad}` : MC.degisimYolu(b);
+        const v = await sinirli(() => gh(`${depoKoku(dep)}/commits?path=${encodeURIComponent(`${dep.klasor ? `${dep.klasor}/` : ''}${yol}`)}&per_page=1`, dep.token));
+        const c = Array.isArray(v) && v[0] ? v[0].commit : null;
+        let veri = '';
+        if (b.uygulama === KILAVUZ) {
+          const a = await sinirli(() => gh(`${depoKoku(dep)}/git/trees/${imza}`, dep.token));
+          const d = ((a && a.tree) || []).find((e) => e.type === 'blob' && DATA_DOSYASI.test(e.path));
+          veri = d ? d.sha : '';
+        }
+        zamanlar[b.id] = [imza, c ? Date.parse((c.author || c.committer || {}).date) || 0 : 0, c ? MC.mesajTemizle(c.message, b.seri) : '', veri];
+      } catch (e) { /* okunamadı: bir sonraki taramada yeniden denenir */ }
+    }));
+    // Artık olmayan belgelerin kaydı atılır (bir kaynak okunamadıysa belge yok sayılmaz)
+    if (taranmis && [...durumlar.values()].every((d) => !d.hata)) {
+      const var_ = new Set(makineler.flatMap((m) => m.belgeler.map((b) => b.id)));
+      for (const id of Object.keys(zamanlar)) if (!var_.has(id)) delete zamanlar[id];
+    }
+    try { localStorage.setItem(ZAMAN_ANAHTARI, JSON.stringify(zamanlar)); } catch (e) { /* saklanamadı: yeniden sorulur */ }
+    hesapla();
+    ciz();
+  }
+
+  /** Zamanı bilinmeyen belgelerin son kaydı depodan okunur (arkada; bitince liste yenilenir) */
+  function degisimleriOku() {
+    if (!MC) return Promise.resolve();
+    if (!degisimIsi) degisimIsi = degisimleriTara().catch(() => {}).then(() => { degisimIsi = null; });
+    return degisimIsi;
   }
 
   /** depoda: depolar yeniden okunur (Yenile); değilse yalnız eskimişse */
   function tara(depoda) {
     if (tarama) return tarama;
+    if (depoda) kilavuzOkuma = 0; // Yenile: az önce git ile gönderilen kılavuz da depodaki hâliyle karşılaştırılsın
     tarama = Promise.all(KAYNAKLAR.map((k) => kaynakTara(k, depoda).catch(() => {}))).then(() => {
       taranmis = true;
       tarama = null;
@@ -466,6 +584,7 @@
       const m = gorunen && makineler.find((x) => x.seri === gorunen);
       if (m) denetimBaslat(m);
       else if (gorunen) denetimCiz(gorunen);
+      degisimleriOku();
     });
     ciz();
     return tarama;
@@ -675,8 +794,8 @@
     const alt = el('div', 'mk-kart-alt', `${m.belgeler.length} belge`);
     if (m.bekleyen) alt.appendChild(el('span', 'mk-bekleyen', ` · ${m.bekleyen} gönderilmedi`));
     // Son denetimin sonucu (belgeler o zamandan beri değişmediyse)
-    const oz = DB && ozetler()[m.seri];
-    if (oz && oz.imza === denetimImzasi(m) && (oz.celiski || oz.fark || oz.eksik)) {
+    const oz = denetimOzeti(m);
+    if (oz && (oz.celiski || oz.fark || oz.eksik)) {
       const s = el('span', `mk-kart-denetim ${oz.celiski ? 'hata' : 'uyari'}`, oz.celiski ? `${oz.celiski} çelişki` : `${oz.fark + oz.eksik} fark`);
       s.title = 'Son tutarlılık denetimi: ' + [oz.celiski && `${oz.celiski} çelişki`, oz.fark && `${oz.fark} küçük fark`, oz.eksik && `${oz.eksik} eksik`].filter(Boolean).join(' · ');
       alt.appendChild(s);
@@ -803,8 +922,19 @@
       const c = el('em', 'cip', 'Bu cihaza inmedi');
       c.title = 'Depoda var; uygulama açılınca bu cihaza iner.';
       durum.appendChild(c);
+    } else if (b.klasorde) {
+      const yeni = b.klasorde === 'yeni';
+      const c = el('em', yeni ? 'cip uyari' : 'cip', yeni ? 'Depoya gönderilmedi' : 'Bu bilgisayardaki kopya eski');
+      c.title = yeni ? 'Kılavuzun değişikliği yalnız bu bilgisayardaki klasörde; docx-veri\'ye git ile gönderilir.'
+        : 'docx-veri\'de kılavuzun daha yeni hâli var; guncelle.cmd bu bilgisayara indirir.';
+      durum.appendChild(c);
     }
-    if (b.zaman) durum.appendChild(el('span', 'mk-zaman', tarihYaz(b.zaman)));
+    const son = b.degisim || { zaman: b.zaman, mesaj: '' };
+    if (son.zaman) {
+      const z = el('span', 'mk-zaman', tarihYaz(son.zaman));
+      z.title = `Son değişiklik${son.mesaj ? `: ${son.mesaj}` : ''}`;
+      durum.appendChild(z);
+    }
     if (b.ac.pdf) durum.appendChild(el('span', 'mk-ipucu', 'PDF yeni sekmede açılır'));
     if (durum.childNodes.length) m.appendChild(durum);
     k.appendChild(m);
@@ -886,7 +1016,8 @@
     const gorunumImza = [lx.uzak && lx.uzak.gorunumler ? [...lx.uzak.gorunumler.values()].map((v) => v.sha) : [],
       lx.yerel && lx.yerel.gorunumler ? [...lx.yerel.gorunumler] : []];
     const imza = JSON.stringify([gorunen, tercih.ara, tercih.sira, tercih.grup, tercih.secili, gorunumImza, bos && taranmis && !tarama,
-      makineler.map((x) => [x.seri, x.model, x.firma, x.son, x.belgeler.map((b) => [b.id, b.bekliyor, b.yerel, b.uzak, b.zaman])])]);
+      durumlar.get('documentx').klasor,
+      makineler.map((x) => [x.seri, x.model, x.firma, x.son, x.belgeler.map((b) => [b.id, b.bekliyor, b.yerel, b.uzak, b.klasorde, b.degisim || b.zaman])])]);
     if (imza !== sonImza) {
       sonImza = imza;
       if (gorunen === null) listeyiCiz();
@@ -1159,13 +1290,29 @@
         const h = await klasorDizini(d.kok, parcalar.slice(0, -1).join('/'));
         return new Uint8Array(await (await (await h.getFileHandle(parcalar[parcalar.length - 1])).getFile()).arrayBuffer());
       },
-      /** Klasör belgesinin (DocumentX projesi) bütün dosyaları: [{ yol, dosya: File }]; klasör açık değilse null */
-      klasorDosyalari: async (b, klasor) => {
+      /** Onaydan önce belgenin uygulaması yeniden okunur (bu cihazdaki kopya + depo). Döner: belgenin şimdiki hâli, listeden
+          çıktıysa null */
+      tazele: async (b) => {
+        const k = KAYNAK.get(b.uygulama);
+        if (k) await kaynakTara(k, true);
+        for (const m of makineler) {
+          const x = m.belgeler.find((y) => y.id === b.id);
+          if (x) return x;
+        }
+        return null;
+      },
+      /** Kaynağın kaçıncı okunuşu: klasör belgelerinin değişip değişmediğine her okumada yeniden bakılır */
+      taramaNo: (uygulama) => { const d = durumlar.get(uygulama); return d ? d.taramaNo : 0; },
+      /** Klasör belgesinin (DocumentX projesi) dosyaları: [{ yol, dosya: File }]; klasör açık değilse null.
+          girer(yol): yalnız bu dosyalar açılır (öbürleri okunmaz) */
+      klasorDosyalari: async (b, klasor, girer) => {
         const d = durumlar.get(b.uygulama);
         if (!d || !d.kok) return null;
         const out = [];
         const gez = async (h, onek) => {
-          for (const [ad, c] of await icindekiler(h, 'file')) out.push({ yol: `${onek}${ad}`, dosya: await c.getFile() });
+          for (const [ad, c] of await icindekiler(h, 'file')) {
+            if (!girer || girer(`${onek}${ad}`)) out.push({ yol: `${onek}${ad}`, dosya: await c.getFile() });
+          }
           for (const [ad, c] of await icindekiler(h, 'directory')) await gez(c, `${onek}${ad}/`);
         };
         await gez(await klasorDizini(d.kok, klasor), klasor.endsWith('/') ? klasor : `${klasor}/`);
@@ -1174,7 +1321,7 @@
     });
   }
 
-  const denetimImzasi =(m) => JSON.stringify(m.belgeler.map((b) => [b.id, b.zaman, b.bekliyor, b.dosyalar.map((f) => f.sha || '')]));
+  const denetimImzasi = (m) => JSON.stringify(m.belgeler.map((b) => [b.id, b.zaman, b.bekliyor, b.dosyalar.map((f) => f.sha || '')]));
 
   function ozetler() {
     const v = ayarOku(OZET_ANAHTARI);
@@ -1182,6 +1329,7 @@
   }
 
   function ozetKaydet(seri, imza, r) {
+    if (r.belgeler.some((x) => x.durum === 'okunamadi')) return; // okunamayan belgeyle çıkan sayı saklanmaz (eksik olabilir)
     try {
       const o = ozetler();
       const say = (s) => r.bulgular.filter((x) => x.seviye === s).length;
@@ -1190,15 +1338,34 @@
     } catch (e) { /* tarayıcı depolaması kapalı: kartta sayı görünmez */ }
   }
 
+  /** Makinenin son denetiminin sayıları { celiski, fark, eksik }; belgeler o zamandan beri değiştiyse null */
+  function denetimOzeti(m) {
+    const o = DB && ozetler()[m.seri];
+    return o && o.imza === denetimImzasi(m) ? o : null;
+  }
+
+  /** Ana ekran: özeti geçersiz makine arkada denetlenir, yalnız sayıları saklanır. Döner: özet (denetlenemediyse null) */
+  async function ozetDenetle(m) {
+    const o = denetimOzeti(m);
+    if (o || !DB || tarama || !taranmis) return o;
+    const imza = denetimImzasi(m);
+    ozetKaydet(m.seri, imza, await DB.denetle(m, okuyucu));
+    return denetimOzeti(m);
+  }
+
+  // Kılavuz klasörü izin bekliyorken yapılan denetim, izin gelince geçersizdir (belgeler değişmese de)
+  const klasorAcik = (m) => m.belgeler.some((b) => b.uygulama === 'documentx') && !!durumlar.get('documentx').kok;
+
   /** Belgeler bulunduktan sonra çağrılır; aynı belgeler için sonuç zaten varsa yeniden okunmaz (zorla: Yeniden denetle).
       Döner: denetimin bitişi (sonuç ya da hata; başlamadıysa null) */
   function denetimBaslat(m, zorla) {
     if (!DB || !m || tarama || !taranmis) return null;
     const imza = denetimImzasi(m);
     const eski = denetimler.get(m.seri);
-    if (eski && eski.imza === imza && (eski.durum === 'okunuyor' || (!zorla && eski.durum === 'bitti'))) return eski.soz || null;
+    const klasor = klasorAcik(m);
+    if (eski && eski.imza === imza && eski.klasor === klasor && (eski.durum === 'okunuyor' || (!zorla && eski.durum === 'bitti'))) return eski.soz || null;
     if (zorla) blobOnbellek.clear();
-    const durum = { imza, durum: 'okunuyor', ilerleme: [0, 0], sonuc: null, hata: '', soz: null };
+    const durum = { imza, klasor, durum: 'okunuyor', ilerleme: [0, 0], sonuc: null, hata: '', soz: null };
     denetimler.set(m.seri, durum);
     denetimCiz(m.seri);
     durum.soz = DB.denetle(m, okuyucu, { ilerleme: (a, t) => { durum.ilerleme = [a, t]; denetimCiz(m.seri); } })
@@ -1945,15 +2112,18 @@
     if (d) d.uzakZaman = 0;
   }
 
-  function belgeyiAc(b) {
+  /** b: listedeki belge ya da { id, uygulama, tur, ad, ac } (ana ekran, son açılanlar). baglam: listede henüz yoksa makinesi */
+  function belgeyiAc(b, baglam) {
     if (b.ac.pdf) {
       pdfAc(b);
       return;
     }
+    const bag = belgeBaglami(b) || baglam || null;
+    if (window.DocxMasa) window.DocxMasa.acildi(b, bag);
     depoEskit(b.uygulama);
     // DocumentX açılışta son kılavuzu açar (codes/state.js > prefGet('lastGuide'))
     if (b.ac.dx) { try { localStorage.setItem('dx.lastGuide', JSON.stringify(b.ac.dx)); } catch (e) { /* yok */ } }
-    if (kabuk) kabuk.belgeAc(b.uygulama, b.ac, belgeBaglami(b));
+    if (kabuk) kabuk.belgeAc(b.uygulama, b.ac, bag);
   }
 
   /** Kabuğun üst çubuğundaki iz için: belge hangi makineden açıldı (Makineler › seri · model › belge türü) */
@@ -2015,6 +2185,17 @@
     yenile,
     /** Kabuğun izi için: makinenin seri, model ve firması (okunmadıysa null) */
     bilgi: (seri) => { const m = makineler.find((x) => x.seri === seri); return m ? { seri: m.seri, model: m.model || '', firma: m.firma || '' } : null; },
+    // Ana ekran (kabuk/masa.js): makineler burada okunur, orada gösterilir
+    tara: (depoda) => tara(!!depoda),
+    degisimler: degisimleriOku,
+    kaynaklar: () => KAYNAKLAR.map((k) => {
+      const d = durumlar.get(k.uygulama);
+      return { uygulama: k.uygulama, ad: uygulamaBilgisi(k.uygulama).ad, hata: d.hata, klasor: d.klasor };
+    }),
+    izinIste: (uygulama) => izinIste(KAYNAK.get(uygulama)),
+    belgeAc: belgeyiAc,
+    denetimOzeti,
+    ozetDenetle,
     // Testler için
     durum: () => ({ makineler, durumlar, taranmis, taraniyor: !!tarama }),
     denetim: (seri) => denetimler.get(seri) || null,

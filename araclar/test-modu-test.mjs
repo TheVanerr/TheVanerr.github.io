@@ -229,6 +229,14 @@ test('GitHub okuma uçları depodakiyle birebir', async () => {
   assert.equal(c.message, 'ilk');
   assert.deepEqual(c.parents, []);
   assert.equal((await json(`${A}/commits/main`)).govde.sha, bas);
+  // Yolun son kaydı (ana ekran: belgenin son değişikliği); adı & ve boşluk içeren yol da olur, olmayan yol boş liste
+  const son = (yol) => json(`${A}/commits?path=${encodeURIComponent(yol)}&per_page=1`).then((x) => x.govde);
+  const [k] = await son('ppx/P&ID/projects/ornek-a ş/cizim.json');
+  assert.equal(k.sha, bas);
+  assert.equal(k.commit.message, 'ilk');
+  assert.match(k.commit.author.date, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
+  assert.equal((await son('ppx/P&ID/projects')).length, 1, 'klasör de olur');
+  assert.deepEqual(await son('ppx/yok*'), []);
 
   // Klasör ağacı tek istekte (<kimlik>:<klasör>), yollar klasöre göre
   const e = (await json(`${A}/git/trees/${bas}:electricx?recursive=1`)).govde;
@@ -306,6 +314,9 @@ test('GitHub\'a yeni commit gelince dal başı ilerler; veri kopyasında hiçbir
     const sha = agac.tree.find((x) => x.path === 'belgeler/0000002.json').sha;
     const b = (await json(`${A}/git/blobs/${sha}`)).govde;
     assert.equal(Buffer.from(b.content, 'base64').toString('utf8'), '{"seriNo":"0000002"}\n');
+    const mesajlar = async (yol) => (await json(`${A}/commits?path=${encodeURIComponent(yol)}`)).govde.map((c) => c.commit.message);
+    assert.deepEqual(await mesajlar('warrantyx/belgeler/0000002.json'), ['ikinci'], 'yolun kayıtları: yalnız o dosyayı değiştirenler');
+    assert.deepEqual(await mesajlar('warrantyx/belgeler'), ['ikinci', 'ilk'], 'yenisi önce');
 
     // Yeni nesneler geçici klasöre indi: kopyanın dalı, uzak dal kaydı, FETCH_HEAD ve nesneleri olduğu gibi
     assert.equal(git(VERI, 'rev-parse', 'HEAD'), ilkBas);

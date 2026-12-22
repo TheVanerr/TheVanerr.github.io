@@ -53,7 +53,7 @@ function oge(etiket) {
 
 const KOPRU = 'https://script.google.com/macros/s/ORNEK_KOPRU/exec';
 
-function sayfa({ onay = true, driveVar = true, pdfHata = null } = {}) {
+function sayfa({ onay = true, driveVar = true, pdfHata = null, baglam = {}, caches = null } = {}) {
   const depo = new Map();
   if (driveVar) depo.set(O.AYAR_ANAHTARI, JSON.stringify({ url: KOPRU, sifre: 'a'.repeat(64), kayit: 1 }));
   const kopruIstekleri = [];
@@ -64,7 +64,7 @@ function sayfa({ onay = true, driveVar = true, pdfHata = null } = {}) {
   let kayitSha = null;
   const ortam = {
     console, setTimeout, clearTimeout, Date, JSON, Math, Error, String, Number, Promise, Map, Set, Array, Object, Uint8Array,
-    TextEncoder, TextDecoder, AbortController, atob, btoa, crypto: globalThis.crypto,
+    TextEncoder, TextDecoder, AbortController, atob, btoa, crypto: globalThis.crypto, Response: globalThis.Response,
     document: { createElement: oge },
     localStorage: { getItem: (k) => (depo.has(k) ? depo.get(k) : null), setItem: (k, v) => depo.set(k, String(v)) },
     fetch: async (url, init = {}) => {
@@ -87,6 +87,7 @@ function sayfa({ onay = true, driveVar = true, pdfHata = null } = {}) {
   ortam.window = {
     DocxOnayCekirdek: O,
     DocxMakineCekirdek: C,
+    caches,
     confirm: (s) => { sorular.push(s); return onay; },
     DocxTopluPdf: {
       pdfUret: async (p) => {
@@ -99,7 +100,7 @@ function sayfa({ onay = true, driveVar = true, pdfHata = null } = {}) {
   vm.createContext(ortam);
   vm.runInContext(KOD, ortam);
   const D = ortam.window.DocxOnay;
-  D.baglan({
+  D.baglan(Object.assign({
     ortakDepo: () => ({ repo: 'ornek/veri', token: 'x', klasor: '', api: 'https://api.github.com' }),
     gh: async () => (onayKaydi == null ? null : { sha: kayitSha, encoding: 'base64', content: Buffer.from(onayKaydi).toString('base64') }),
     depoKoku: () => 'https://api.github.com/repos/ornek/veri',
@@ -109,7 +110,7 @@ function sayfa({ onay = true, driveVar = true, pdfHata = null } = {}) {
     yerelBekliyor: () => false,
     yerelBayt: async () => null,
     klasorDosyalari: async () => null
-  });
+  }, baglam));
   return { D, kopruIstekleri, pdfIstekleri, bildirimler, sorular, kayit: () => (onayKaydi ? JSON.parse(onayKaydi) : null) };
 }
 
@@ -243,6 +244,141 @@ test('tek belge düğmesi toplu onaydan sonra yalnız o belgeyi günceller', asy
   await bekle(() => s.bildirimler.some((b) => / onaylandı: .*BILL OF MATERIALS/.test(b)), 'tek onay');
   assert.equal(s.kopruIstekleri.length, once + 1);
   assert.match(s.kopruIstekleri[once].ad, /BILL OF MATERIALS\.pdf$/);
+});
+
+test('onaydan önce kaynak yeniden okunur: az önce kaydedilen belgenin yeni kimliği yazılır', async () => {
+  const m = makine();
+  const bom = m.belgeler.find((b) => b.tur === 'bom');
+  const okunan = [];
+  // Sayfadaki liste eski (a…); uygulama bu arada kaydetti, depodaki kimlik artık f…
+  const s = sayfa({ baglam: { tazele: async (b) => { okunan.push(b.id); return Object.assign({}, b, { dosyalar: b.dosyalar.map((f) => ({ ...f, sha: SHA('f') })) }); } } });
+  const { satirlar } = ciz(s, m);
+  dugmesi(satirlar.find((x) => x.dataset.belge === bom.id)).tikla();
+  await bekle(() => s.bildirimler.some((b) => / onaylandı: /.test(b)), 'onay');
+  assert.deepEqual(okunan, [bom.id]);
+  assert.deepEqual(s.kayit().belgeler[bom.id].kaynak.map((k) => k.sha), [SHA('f')]);
+});
+
+test('listeden çıkan belge ve açık olmayan klasör onaylanmaz, nedeni yazılır', async () => {
+  const s = sayfa({ baglam: { tazele: async () => null } });
+  const m = makine();
+  const { satirlar } = ciz(s, m);
+  dugmesi(satirlar[0]).tikla();
+  await bekle(() => s.bildirimler.some((b) => /Onaylanamadı: belge artık listede yok/.test(b)), 'neden');
+  assert.equal(s.kopruIstekleri.length, 0);
+  assert.equal(s.kayit(), null);
+});
+
+test('kılavuz: klasörde yalnız PDF\'e giren dosyalar okunur, CRLF kopyanın kimliği depodaki gibi yazılır', async () => {
+  const m = C.topla([{ uygulama: 'documentx', yol: 'projects/1234567-ORNEKF-MAKINE 1/', yerel: true }])[0];
+  const K = 'projects/1234567-ORNEKF-MAKINE 1/';
+  const okunan = [];
+  const dosya = (yol, metin) => ({ yol, dosya: { size: metin.length, lastModified: 1, arrayBuffer: async () => { okunan.push(yol); return new TextEncoder().encode(metin).buffer; } } });
+  const hepsi = [dosya(`${K}01-introduction/a.md`, 'bir\r\niki\r\n'), dosya(`${K}MAKINE.STEP`, 'x'), dosya(`${K}SORULAR.md`, 'y')];
+  const s = sayfa({ baglam: { klasorDosyalari: async (b, klasor, girer) => hepsi.filter((f) => !girer || girer(f.yol)) } });
+  const { satirlar } = ciz(s, m);
+  dugmesi(satirlar[0]).tikla();
+  await bekle(() => s.bildirimler.some((b) => / onaylandı: /.test(b)), 'onay');
+  assert.deepEqual([...new Set(okunan)], [`${K}01-introduction/a.md`]);
+  const lf = Buffer.from('bir\niki\n');
+  const sha = require('node:crypto').createHash('sha1').update(`blob ${lf.length}\0`).update(lf).digest('hex');
+  assert.deepEqual(s.kayit().belgeler[m.belgeler[0].id].kaynak, [{ yol: `${K}01-introduction/a.md`, sha }]);
+});
+
+/* ─── Ana ekran: bütün makinelerin onayı (durumlarAl) ── */
+
+/** docx/onaylar/ klasörü sahte depoda: kayitlar = { seri: kayıt }; istekler sayılır */
+function onayDeposu(kayitlar) {
+  const istek = { liste: 0, kayit: 0 };
+  const icerik = new Map();
+  const koy = (seri, k) => { const sha = SHA((icerik.size % 10).toString()); icerik.set(sha, JSON.stringify(k)); kayitlar[seri] = sha; };
+  for (const [seri, k] of Object.entries(kayitlar)) koy(seri, k);
+  return {
+    istek,
+    koy,
+    baglam: {
+      gh: async (url) => {
+        assert.match(url, /\/git\/trees\/HEAD:docx\/onaylar$/);
+        istek.liste += 1;
+        return { tree: Object.entries(kayitlar).map(([seri, sha]) => ({ path: `${seri}.json`, type: 'blob', sha })).concat({ path: 'not.txt', type: 'blob', sha: SHA('9') }) };
+      },
+      depoBayt: async (dep, sha) => { istek.kayit += 1; return new TextEncoder().encode(icerik.get(sha)); }
+    }
+  };
+}
+const giris = (tur, kaynak) => ({ zaman: '2026-01-02T03:04:05.000Z', tur, pdf: 'x.pdf', drive: { id: '1', url: '' }, kaynak });
+
+test('ana ekran: kayıtlar tek listeden okunur, her belgenin durumu ayrı; liste eskimeden yeniden istenmez', async () => {
+  const m = makine();
+  const kodlar = C.topla([kayit('ppx', 'ML/kayitlar/7654321.json', SHA('e'))])[0];
+  const [bom, risk, layout] = ['bom', 'risk', 'layout'].map((t) => m.belgeler.find((b) => b.tur === t));
+  const d = onayDeposu({ 1234567: { seri: '1234567', belgeler: {
+    [bom.id]: giris('bom', [{ yol: bom.dosyalar[0].yol, sha: SHA('a') }]),
+    [risk.id]: giris('risk', [{ yol: risk.dosyalar[0].yol, sha: SHA('0') }])
+  } } });
+  const s = sayfa({ baglam: d.baglam });
+  const r = await s.D.durumlarAl([m, kodlar]);
+  assert.equal(r.get(bom.id).durum, 'onayli');
+  assert.equal(r.get(risk.id).durum, 'degisti', 'kaynağı değişen belge');
+  assert.equal(r.get(layout.id).durum, 'yok');
+  assert.equal(r.get(kodlar.belgeler[0].id).durum, 'yok', 'kaydı olmayan makine');
+  assert.deepEqual(d.istek, { liste: 1, kayit: 1 });
+  await s.D.durumlarAl([m, kodlar]);
+  assert.deepEqual(d.istek, { liste: 1, kayit: 1 }, 'iki dakika içinde yeniden okunmaz');
+  await s.D.durumlarAl([m, kodlar], true);
+  assert.deepEqual(d.istek, { liste: 2, kayit: 1 }, 'Yenile: liste yeniden, değişmeyen kayıt indirilmez');
+  d.koy('1234567', { seri: '1234567', belgeler: {} });
+  assert.equal((await s.D.durumlarAl([m], true)).get(bom.id).durum, 'yok');
+  assert.deepEqual(d.istek, { liste: 3, kayit: 2 });
+});
+
+test('ana ekran: anahtar yoksa hata (durum uydurulmaz), hata saklanmaz', async () => {
+  const d = onayDeposu({});
+  let anahtar = false;
+  const s = sayfa({ baglam: Object.assign({}, d.baglam, { ortakDepo: () => (anahtar ? { repo: 'ornek/veri', token: 'x', klasor: '', api: '' } : null) }) });
+  await assert.rejects(s.D.durumlarAl([makine()]), /GitHub anahtarı yok/);
+  anahtar = true;
+  assert.equal((await s.D.durumlarAl([makine()])).size, makine().belgeler.length);
+});
+
+test('ana ekran: az önce verilen onay, GitHub listesi eski kaydı gösterse de kaybolmaz', async () => {
+  const m = makine();
+  const bom = m.belgeler.find((b) => b.tur === 'bom');
+  let liste = [];
+  const s = sayfa();
+  const asil = s.D;
+  const { satirlar } = ciz(s, m);
+  dugmesi(satirlar.find((x) => x.dataset.belge === bom.id)).tikla();
+  await bekle(() => s.bildirimler.some((b) => / onaylandı: /.test(b)), 'onay');
+  asil.baglan({ ortakDepo: () => ({ repo: 'ornek/veri', token: 'x' }), depoKoku: () => 'https://api.github.com/repos/ornek/veri', gh: async () => ({ tree: liste }),
+    depoBayt: async () => new TextEncoder().encode('{"seri":"1234567","belgeler":{}}'), yerelBekliyor: () => false, yerelBayt: async () => null, klasorDosyalari: async () => null });
+  assert.equal((await asil.durumlarAl([m])).get(bom.id).durum, 'onayli', 'liste henüz boş');
+  liste = [{ path: '1234567.json', type: 'blob', sha: SHA('1') }];
+  assert.equal((await asil.durumlarAl([m], true)).get(bom.id).durum, 'onayli', 'listede eski kayıt');
+});
+
+test('kılavuz: değişmeyen dosya yeni oturumda yeniden okunmaz, değişen okunur', async () => {
+  const saklanan = new Map();
+  const caches = { open: async () => ({ match: async (a) => (saklanan.has(a) ? new Response(saklanan.get(a)) : undefined), put: async (a, r) => { saklanan.set(a, await r.text()); } }) };
+  const K = 'projects/1234567-ORNEKF-MAKINE 1/';
+  const m = C.topla([{ uygulama: 'documentx', yol: K, yerel: true }])[0];
+  const id = m.belgeler[0].id;
+  const okunan = [];
+  const dosya = (ad, metin, zaman) => ({ yol: `${K}${ad}`, dosya: { size: metin.length, lastModified: zaman, arrayBuffer: async () => { okunan.push(ad); return new TextEncoder().encode(metin).buffer; } } });
+  const sha = (metin) => require('node:crypto').createHash('sha1').update(`blob ${metin.length}\0${metin}`).digest('hex');
+  const d = onayDeposu({ 1234567: { seri: '1234567', belgeler: { [id]: giris('kilavuz', [{ yol: `${K}01-a/a.md`, sha: sha('bir') }, { yol: `${K}01-a/b.md`, sha: sha('iki') }]) } } });
+  const oturum = async (dosyalar) => {
+    okunan.length = 0;
+    const s = sayfa({ caches, baglam: Object.assign({}, d.baglam, { klasorDosyalari: async (b, klasor, girer) => dosyalar.filter((f) => girer(f.yol)) }) });
+    const r = (await s.D.durumlarAl([m])).get(id).durum;
+    const once = [...saklanan.values()][0];
+    if (okunan.length) await bekle(() => [...saklanan.values()][0] !== once, 'kimlikler arkada saklanır');
+    return [r, okunan.slice()];
+  };
+  assert.deepEqual(await oturum([dosya('01-a/a.md', 'bir', 1), dosya('01-a/b.md', 'iki', 1)]), ['onayli', ['01-a/a.md', '01-a/b.md']]);
+  assert.deepEqual(await oturum([dosya('01-a/a.md', 'bir', 1), dosya('01-a/b.md', 'iki', 1)]), ['onayli', []], 'yeni oturum: hiçbir dosya okunmaz');
+  assert.deepEqual(await oturum([dosya('01-a/a.md', 'bir', 1), dosya('01-a/b.md', 'uc!', 2)]), ['degisti', ['01-a/b.md']], 'yalnız değişen okunur');
+  assert.equal(JSON.parse([...saklanan.values()][0]).length, 2, 'dosyanın eski kimliği saklanmaz');
 });
 
 (async () => {
