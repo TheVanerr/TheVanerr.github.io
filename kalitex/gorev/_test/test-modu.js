@@ -4,7 +4,8 @@
  *
  * Ne yapar:
  * - KaliteX'in gerçek formları Supabase'den yalnızca OKUNUR (yöneticinin makine önerileri ve "sık çıkan
- *   hatalar" için). Sahte giriş jetonu dışarı gönderilmez.
+ *   hatalar" için). Sahte giriş jetonu dışarı gönderilmez. Girişsiz okuma kapalıysa (supabase-okuma-kapat.sql) formlar
+ *   bilgisayardaki arşiv kopyasından gelir (_test-ortak/arsiv.mjs).
  * - Görev tabloları ve işlevleri (supabase-gorev.sql) ile KaliteX Ekip'in PIN işlevleri (ekip_liste, ekip_giris,
  *   ekip_ben, ekip_cikis) bu tarayıcıda TAKLİT edilir: görevler, şablonlar ve PIN oturumları yalnızca bu
  *   tarayıcıda (IndexedDB) tutulur. Böylece SQL çalıştırılmadan uygulama baştan sona denenebilir.
@@ -554,7 +555,7 @@
         T.okuma++;
         if (jeton !== JETON) jetonsuz(decodeURIComponent(yol.slice(9)));
         h.delete('Authorization');
-        return gercekFetch(url.href, Object.assign({}, init, { headers: h }));
+        return __kxTestOku(url.href, Object.assign({}, init, { headers: h }), jeton === JETON && yetki());
       }
       return engelle(method, yol);
     }

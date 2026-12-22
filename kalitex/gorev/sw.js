@@ -8,7 +8,7 @@
 //     (KaliteX'in önbelleği 'kalitex-vNN', Ekip'inki 'kalitex-ekip-vN', Pano'nunki 'kalitex-pano-vN')
 //   • yalnızca kendi klasöründeki (/kalitex-gorev/) dosyalara karışır; /KaliteX/ isteklerine dokunmaz
 //   • önbellekten okurken yalnızca kendi önbelleğine bakar
-const CACHE = 'kalitex-gorev-v1'; // index.html içindeki GOREV_SURUM ile AYNI olmalı — her yayında ikisi birlikte artırılır
+const CACHE = 'kalitex-gorev-v2'; // index.html içindeki GOREV_SURUM ile AYNI olmalı — her yayında ikisi birlikte artırılır
 const ON_EK = 'kalitex-gorev-';
 const DOSYALAR = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 const FONT = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap';

@@ -16,6 +16,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { exec } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { arsivIstegi, ANAHTAR } from '../../_test-ortak/arsiv.mjs'; // formlar girişsiz okunamıyorsa arşiv kopyasından
 
 const TEST = path.dirname(fileURLToPath(import.meta.url));
 const KOK = path.resolve(TEST, '..');
@@ -32,7 +33,7 @@ const surum = () => Math.round(fs.statSync(path.join(KOK, 'index.html')).mtimeMs
 
 // Test betiği uygulamanın betiğinden ÖNCE çalışmalı (fetch'i sarmalar).
 function enjekte(html) {
-  const ek = `\n<script>window.__KXP_TEST_SURUM=${surum()};</script>\n<script src="/__test/test-modu.js"></script>\n`;
+  const ek = `\n<script>window.__KXP_TEST_SURUM=${surum()};</script>\n<script src="/__test/arsiv.js"></script>\n<script src="/__test/test-modu.js"></script>\n`;
   const m = /<meta\s+charset=[^>]*>/i.exec(html) || /<head[^>]*>/i.exec(html);
   if (!m) return null;
   const i = m.index + m[0].length;
@@ -64,6 +65,7 @@ const sunucu = http.createServer((req, res) => {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') return gonder(res, 405, METIN, 'Test sunucusu yalnızca okur.');
     const u = new URL(req.url, 'http://yerel');
+    if (arsivIstegi(req, res, u)) return;
     const yol = decodeURIComponent(u.pathname);
     if (yol === '/' || yol === '/kalitex-pano' || yol === '/index.html') return gonder(res, 302, METIN, '', { Location: UYGULAMA + u.search });
     if (yol === '/__test/test-modu.js') return gonder(res, 200, TURLER['.js'], fs.readFileSync(path.join(TEST, 'test-modu.js')));
@@ -120,7 +122,7 @@ function baslat(port, deneme = 0) {
     console.log('  Fotoğraflar yerine örnek resim gösterilir. Supabase\'e hiçbir şey yazılmaz.');
     console.log('');
     console.log('  Bu bilgisayarda:  ' + url);
-    for (const ip of yerelAdresler()) console.log(`  Telefonda (aynı Wi-Fi):  http://${ip}:${port}${UYGULAMA}`);
+    for (const ip of yerelAdresler()) console.log(`  Telefonda (aynı Wi-Fi):  http://${ip}:${port}/?test=${ANAHTAR}`);
     console.log('');
     console.log('  Windows güvenlik duvarı izin isterse "Özel ağlar"a izin ver (yalnızca telefon için gerekir).');
     console.log('  Kapatmak için bu pencereyi kapat ya da Ctrl+C.');

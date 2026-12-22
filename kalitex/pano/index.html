@@ -426,7 +426,7 @@
   //   • dönem toplamları, madde / grup / model tabloları ve "Ne değişti?" → arşivdeki dönem raporu (donemler.mjs)
   //   • hata sorumluluğu ve personel → KaliteX kxFormSorumlu / _prOzet (personel raporu)
   // ═══════════════════════════════════════════════════════════════════════════
-  const PANO_SURUM = 'kalitex-pano-v2'; // sw.js içindeki CACHE ile AYNI olmalı
+  const PANO_SURUM = 'kalitex-pano-v3'; // sw.js içindeki CACHE ile AYNI olmalı
   const SB_URL = 'https://rhrhueocmcjtntkyyack.supabase.co';
   const KALITEX_HTML = '/KaliteX/kalite.html';
   const FOTO_KOVA = 'kf-photos';
@@ -654,7 +654,11 @@
   function girisYap() {
     if (!SB_KEY) { toast('KaliteX bağlantı bilgisi okunamadı. İnterneti kontrol edip sayfayı yenileyin.', 4500); return; }
     const donus = location.origin + location.pathname;
-    location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(donus);
+    // _top: Google'ın giriş sayfası çerçevede (DOCX'in içinde) açılmaz; tek başına açıkken aynı pencerede gider
+    const a = document.createElement('a');
+    a.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(donus);
+    a.target = '_top';
+    a.click();
   }
   async function girisDonusu() {
     const h = location.hash || '';

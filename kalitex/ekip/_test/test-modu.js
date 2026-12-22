@@ -3,7 +3,9 @@
  * Bu dosyayı yalnızca yerel test sunucusu (_test/sunucu.mjs) sayfaya ekler. Yayındaki uygulamada yoktur.
  *
  * Ne yapar:
- * - KaliteX'in gerçek formları ve ayarları Supabase'den yalnızca OKUNUR.
+ * - KaliteX'in gerçek formları ve ayarları Supabase'den yalnızca OKUNUR. Girişsiz okuma kapalıysa formlar bilgisayardaki
+ *   arşiv kopyasından gelir (_test-ortak/arsiv.mjs). Ekip üyesinin okuma işlevleri (ekip_veri, ekip_formlar:
+ *   kalite/supabase-okuma-kapat.sql) bu formlardan aynı kurallarla taklit edilir.
  * - Ekip tabloları ve işlevleri (supabase-ekip.sql) bu tarayıcıda TAKLİT edilir: PIN verme, PIN'le giriş,
  *   kişiyi açma / kapatma ve ayarlar yalnızca bu tarayıcıda (IndexedDB) tutulur.
  *   Böylece supabase-ekip.sql çalıştırılmadan da uygulama baştan sona denenebilir.
@@ -118,6 +120,22 @@
     return u;
   }
 
+  // ── supabase-okuma-kapat.sql: ekip üyesi yalnızca kendi makinelerini ve kendisini ilgilendiren satırları okur ──
+  const KUCUK = 'abcçdefgğhıijklmnoöpqrsştuüvwxyzÇĞİÖŞÜâîûÂÎÛ', BUYUK = 'ABCCDEFGGHIIJKLMNOOPQRSSTUUVWXYZCGIOSUAIUAIU';
+  const sade = s => Array.from(String(s == null ? '' : s)).map(c => { const i = KUCUK.indexOf(c); return i < 0 ? c : BUYUK[i]; }).join('').replace(/[^A-Z0-9]/g, '');
+  const satirlari = d => Array.isArray(d) ? d : d && String(d._v) === '2' && Array.isArray(d.rows) ? d.rows : [];
+  const kisiSatiri = r => /^ *k901[12] *$/i.test(String((r || [])[0]));
+  const hayirSatiri = r => String((r || [])[7]).trim().toUpperCase() === 'T' && (sade(r[3]) === 'HAYIR' || sade(r[5]).includes('HAYIR'));
+  let _formlar = null; // { an, liste }: art arda gelen istekler formları bir kez okusun
+  async function kendiFormlari(u, c) {
+    if (!_formlar || Date.now() - _formlar.an > 15000) {
+      const r = await __kxTestOku(c.url.origin + '/rest/v1/kf_forms?select=*&order=id.asc', { headers: { apikey: c.apikey } }, true);
+      if (!r.ok) throw new TypeError('formlar okunamadı');
+      _formlar = { an: Date.now(), liste: await r.json() };
+    }
+    return _formlar.liste.filter(f => satirlari(f.data).some(r => kisiSatiri(r) && sade(r[3]) === sade(u.anahtar)));
+  }
+
   // ── supabase-ekip.sql işlevlerinin taklidi (aynı kurallar, aynı yanıtlar) ──
   const YONETICI_ISLER = new Set(['ekip_yonetici_mi', 'ekip_yonetici_uyeler', 'ekip_pin_ata', 'ekip_uye_aktif', 'ekip_ayar_yaz']);
   const ISLER = {
@@ -136,6 +154,19 @@
       u.hatali = 0; u.kilit_bitis = null; u.son_giris = simdi();
       kaydet(); tut('PIN ile giriş');
       return { ok: true, jeton: j, anahtar: u.anahtar, ad: u.ad };
+    },
+    ekip_veri: async ({ p_jeton }, c) => {
+      const u = oturumKisi(p_jeton); if (!u) return { ok: false, hata: 'oturum' };
+      const a = await __kxTestOku(c.url.origin + '/rest/v1/kx_ayarlar?select=deger&anahtar=eq.sorumluluk', { headers: { apikey: c.apikey } }, true);
+      return { ok: true, formlar: (await kendiFormlari(u, c)).map(f => ({ id: f.id, updated_at: f.updated_at })),
+        sorumluluk: a.ok ? ((await a.json())[0] || { deger: null }).deger : null, baslangic: DB.ayarlar.baslangic ? DB.ayarlar.baslangic.deger : null };
+    },
+    ekip_formlar: async ({ p_jeton, p_idler }, c) => {
+      const u = oturumKisi(p_jeton); if (!u) return { ok: false, hata: 'oturum' };
+      const idler = (p_idler || []).slice(0, 50).map(String);
+      return { ok: true, formlar: (await kendiFormlari(u, c)).filter(f => idler.includes(String(f.id))).map(f => ({
+        id: f.id, name: f.name, model_id: f.model_id, model_label: f.model_label, saved_at: f.saved_at, updated_at: f.updated_at,
+        data: { _v: 2, rows: satirlari(f.data).filter(r => kisiSatiri(r) || hayirSatiri(r)) } })) };
     },
     ekip_ben: ({ p_jeton }) => { const u = oturumKisi(p_jeton); return u ? { anahtar: u.anahtar, ad: u.ad } : null; },
     ekip_cikis: ({ p_jeton }) => { if (DB.oturumlar[p_jeton]) { delete DB.oturumlar[p_jeton]; kaydet(); tut('Çıkış'); } return undefined; },
@@ -241,7 +272,7 @@
       // KaliteX verisi (kf_forms, kx_ayarlar…): yalnızca okunur; sahte jeton dışarı gitmez
       if (okuma) {
         if ((h.get('Authorization') || '').indexOf(SAHTE_YONETICI) >= 0) h.delete('Authorization');
-        return gercekFetch(url.href, Object.assign({}, init, { headers: h }));
+        return __kxTestOku(url.href, Object.assign({}, init, { headers: h }), yon);
       }
       return engelle(method, url.pathname);
     }

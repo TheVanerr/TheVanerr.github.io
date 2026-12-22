@@ -202,7 +202,9 @@
   //
   // KaliteX'ten BAĞIMSIZ ayrı bir uygulamadır; KaliteX'in koduna, tablolarına ve telefondaki kayıtlarına
   // dokunmaz. KaliteX'ten yalnızca OKUR:
-  //   • kf_forms (formlar), kx_ayarlar 'sorumluluk' ve 'personel' satırları (Supabase)
+  //   • kf_forms (formlar), kx_ayarlar 'sorumluluk' ve 'personel' satırları (Supabase). Yönetici bunları kendi hesabıyla
+  //     okur; ekip üyesi yalnızca KENDİ makinelerini, PIN oturumuyla iki işlevden okur: ekip_veri, ekip_formlar
+  //     (kalite/supabase-okuma-kapat.sql)
   //   • /KaliteX/kalite.html → KX-SORUMLU işaretleri arasındaki hata sorumluluğu listesi, model → seri
   //     eşleşmesi ve varsayılan personel listesi. Böylece "hata kime yazılır" kuralı KaliteX'in personel
   //     raporuyla (kxFormSorumlu) birebir aynı kalır; KaliteX'te kural değişince burası da kendiliğinden uyar.
@@ -211,7 +213,7 @@
   // Ekip maddeleri yalnızca GÖRÜR, hiçbir madde hakkında bir şey yazmaz. Madde, kalite makineyi kontrol edip
   // KaliteX'te HAYIR'ı EVET'e çevirince "Giderildi" olur (KaliteX kxGiderildi ile aynı: giderildiMi).
   // ═══════════════════════════════════════════════════════════════════════════
-  const EKIP_SURUM = 'kalitex-ekip-v4'; // sw.js içindeki CACHE ile AYNI olmalı
+  const EKIP_SURUM = 'kalitex-ekip-v5'; // sw.js içindeki CACHE ile AYNI olmalı
   const SB_URL = 'https://rhrhueocmcjtntkyyack.supabase.co';
   const SB_KEY = 'sb_publishable_T0ZpujhmI_kBuuT4M6U1Gw_BCdweMf-'; // KaliteX'teki herkese açık (publishable) anahtarın aynısı
   const KALITEX_HTML = '/KaliteX/kalite.html';
@@ -282,11 +284,18 @@
     return metin ? JSON.parse(metin) : null;
   }
   const rpc = (ad, arg, o) => sb('rpc/' + ad, Object.assign({ method: 'POST', govde: arg || {} }, o || {}));
+  // Ekip üyesinin okuma işlevleri: oturum sunucuda bitmişse (süresi dolmuş, kapatılmış, PIN değişmiş) { ok: false } döner
+  async function ekipOku(ad, jeton, arg) {
+    const v = await rpc(ad, Object.assign({ p_jeton: jeton }, arg));
+    if (!v || v.ok !== true) throw new SbHata(401, 'ekip-oturum');
+    return v;
+  }
+  const oturumBitti = e => e instanceof SbHata && e.govde === 'ekip-oturum';
   // Supabase bir okumada en çok 1000 satır verir: sayfa sayfa hepsini oku (sıra sabit olsun diye 'sira' ile)
-  async function sbHepsi(yol, sira) {
+  async function sbHepsi(yol, sira, o) {
     const out = [];
     for (let ofs = 0; ; ofs += 1000) {
-      const p = await sb(yol + '&order=' + sira + '&limit=1000&offset=' + ofs);
+      const p = await sb(yol + '&order=' + sira + '&limit=1000&offset=' + ofs, o);
       out.push(...(p || []));
       if (!p || p.length < 1000) return out;
     }
@@ -296,7 +305,11 @@
   let YONETICI = lsJson(LS.yonetici); // { token, refresh_token, email, expires_at }
   function yoneticiGiris() {
     const donus = location.origin + location.pathname;
-    location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(donus);
+    // _top: Google'ın giriş sayfası çerçevede (DOCX'in içinde) açılmaz; tek başına açıkken aynı pencerede gider
+    const a = document.createElement('a');
+    a.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(donus);
+    a.target = '_top';
+    a.click();
   }
   async function yoneticiDonusu() {
     if (!location.hash.includes('access_token=')) return;
@@ -321,23 +334,32 @@
       lsYaz(LS.yonetici, YONETICI);
     } catch (e) { toast('Yönetici girişi tamamlanamadı', 3500); }
   }
+  let _jetonIstegi = null; // aynı anda gelen istekler tek yenilemeyi bekler (yenileme anahtarı bir kez kullanılır)
   async function yoneticiJeton() {
     if (!YONETICI) return null;
     if (YONETICI.expires_at > Date.now() / 1000 + 90) return YONETICI.token;
     if (!YONETICI.refresh_token) return null;
+    return _jetonIstegi || (_jetonIstegi = jetonYenile().finally(() => { _jetonIstegi = null; }));
+  }
+  async function jetonYenile() {
     try {
       const r = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
         method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: YONETICI.refresh_token })
       });
-      if (!r.ok) { if (r.status === 400 || r.status === 401) yoneticiCikis(true); return null; }
+      if ([400, 401, 403].includes(r.status)) { yoneticiCikis(true); return null; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
+      if (!YONETICI) return null; // bu arada çıkış yapıldı
       YONETICI = Object.assign({}, YONETICI, {
         token: d.access_token, refresh_token: d.refresh_token || YONETICI.refresh_token,
         expires_at: Math.floor(Date.now() / 1000) + (d.expires_in || 3600)
       });
       lsYaz(LS.yonetici, YONETICI);
       return YONETICI.token;
-    } catch (e) { return YONETICI.expires_at > Date.now() / 1000 ? YONETICI.token : null; }
+    } catch (e) {
+      if (YONETICI && YONETICI.expires_at > Date.now() / 1000) return YONETICI.token;
+      throw e; // bağlantı yok: oturum silinmez, internet gelince yenilenir
+    }
   }
   function yoneticiCikis(sessiz) {
     YONETICI = null; lsYaz(LS.yonetici, null); D.uyeler = null;
@@ -441,15 +463,17 @@
     if (d && typeof d === 'object' && !Array.isArray(d) && d._v === 2) return Array.isArray(d.rows) ? d.rows : [];
     return Array.isArray(d) ? d : [];
   }
-  async function formlariEsitle() {
-    const liste = await sbHepsi('kf_forms?select=id,updated_at', 'id.asc');
+  // veri: ekip_veri'nin yanıtı (kişinin kendi makineleri); yoksa tablodan okunur
+  async function formlariEsitle(veri, jeton, o) {
+    const liste = veri ? veri.formlar : await sbHepsi('kf_forms?select=id,updated_at', 'id.asc', o);
     const yerel = await idbIs('readonly', st => st.getAll());
     const yMap = new Map(yerel.map(f => [f.id, f]));
     const sunucu = new Set(liste.map(x => String(x.id)));
     const gerek = liste.filter(x => { const y = yMap.get(String(x.id)); return !y || y.updated_at !== x.updated_at; }).map(x => String(x.id));
     for (let i = 0; i < gerek.length; i += 20) {
-      const parca = gerek.slice(i, i + 20).map(id => '"' + encodeURIComponent(id.replace(/"/g, '')) + '"').join(',');
-      const satirlar = await sb('kf_forms?select=id,name,model_id,model_label,saved_at,updated_at,data&id=in.(' + parca + ')');
+      const idler = gerek.slice(i, i + 20), parca = idler.map(id => '"' + encodeURIComponent(id.replace(/"/g, '')) + '"').join(',');
+      const satirlar = veri ? (await ekipOku('ekip_formlar', jeton, { p_idler: idler })).formlar
+        : await sb('kf_forms?select=id,name,model_id,model_label,saved_at,updated_at,data&id=in.(' + parca + ')', o);
       await idbIs('readwrite', st => {
         satirlar.forEach(f => st.put({
           id: String(f.id), name: f.name, model_id: f.model_id, model_label: f.model_label,
@@ -581,17 +605,31 @@
   }
 
   // ═══ Veri yenileme ═══
+  // Ekip üyesi PIN oturumuyla işlevlerden, yönetici kendi hesabıyla tablolardan okur. İşlevler henüz kurulmadıysa
+  // (supabase-okuma-kapat.sql çalıştırılmadıysa) ekip üyesi de eskisi gibi tablolardan okur.
   async function yenile(zorla) {
     if (D.yukleniyor) return;
     D.yukleniyor = true; ustCiz();
+    const mod = MOD, oturum = OTURUM, o = { yonetici: mod === 'yonetici' };
+    const degisti = () => MOD !== mod || OTURUM !== oturum; // okurken çıkış yapıldı ya da başka kişi girdi
     try {
+      const veri = mod === 'ekip'
+        ? ekipOku('ekip_veri', oturum.jeton).catch(e => { if (kurulumHatasi(e)) return null; throw e; })
+        : Promise.resolve(null);
       const [kur, kx, eAyar, es, uy] = await Promise.allSettled([
         kurallariYukle(zorla),
-        sb('kx_ayarlar?select=anahtar,deger&anahtar=in.(sorumluluk,personel)'),
-        sb('ekip_ayarlar?select=anahtar,deger'),
-        formlariEsitle(),
-        MOD === 'yonetici' ? rpc('ekip_yonetici_uyeler', {}, { yonetici: true }) : Promise.resolve(null)
+        veri.then(v => v ? [{ anahtar: 'sorumluluk', deger: v.sorumluluk }] : sb('kx_ayarlar?select=anahtar,deger&anahtar=in.(sorumluluk,personel)', o)),
+        veri.then(v => v ? [{ anahtar: 'baslangic', deger: v.baslangic }] : sb('ekip_ayarlar?select=anahtar,deger', o)),
+        veri.then(v => formlariEsitle(v, oturum && oturum.jeton, o)),
+        mod === 'yonetici' ? rpc('ekip_yonetici_uyeler', {}, o) : Promise.resolve(null)
       ]);
+      if (uy.status === 'rejected' && uy.reason instanceof SbHata && (uy.reason.durum === 401 || uy.reason.durum === 403) && !kurulumHatasi(uy.reason)) {
+        toast('Yönetici oturumunun süresi doldu, tekrar giriş yapın', 4000);
+        if (YONETICI) yoneticiCikis(true);
+        return;
+      }
+      if (degisti()) return;
+      if (oturumBitti(es.reason)) { ekipCikis(true); toast('Oturumunuz kapandı. PIN ile tekrar girin.', 4000); return; }
       if (kur.status === 'fulfilled') D.kurallar = kur.value;
       if (kx.status === 'fulfilled') {
         D.kxAyar = {}; (kx.value || []).forEach(r => { D.kxAyar[r.anahtar] = r.deger; }); lsYaz(LS.kxAyar, D.kxAyar);
@@ -601,25 +639,21 @@
         D.ekipAyar = {}; (eAyar.value || []).forEach(r => { D.ekipAyar[r.anahtar] = r.deger; }); lsYaz(LS.ekipAyar, D.ekipAyar);
       }
       if (uy.status === 'fulfilled') D.uyeler = uy.value;
-      else if (uy.status === 'rejected' && uy.reason instanceof SbHata && (uy.reason.durum === 401 || uy.reason.durum === 403) && !kurulumHatasi(uy.reason)) {
-        toast('Yönetici oturumunun süresi doldu, tekrar giriş yapın', 4000);
-        yoneticiCikis(true);
-        return;
-      }
       D.cevrimdisi = [kx, es].some(x => x.status === 'rejected' && agHatasi(x.reason));
       D.formlar = await idbIs('readonly', st => st.getAll());
       if (!D.kurallar) throw (kur.reason || new Error('KaliteX kuralları okunamadı'));
       hesapla();
-      yenileriBelirle();
-      D.hata = '';
-      D.hazir = true;
-      D.sonYenileme = Date.now();
+      const okundu = es.status === 'fulfilled'; // okunamadıysa "açık madde yok" denmez, kayıtlı bilgiler ve uyarı kalır
+      if (okundu) { yenileriBelirle(); D.sonYenileme = Date.now(); }
+      D.hata = okundu ? '' : D.cevrimdisi ? 'İnternet bağlantısı yok.' : 'Maddeler okunamadı.';
+      D.hazir = D.hazir || okundu;
     } catch (e) {
       D.hata = agHatasi(e) ? 'İnternet bağlantısı yok.' : ('Veriler okunamadı: ' + (e.message || e));
       if (D.formlar.length && D.kurallar) { hesapla(); D.hazir = true; }
     } finally {
       D.yukleniyor = false;
-      ciz();
+      if (!degisti()) ciz();
+      else if (MOD !== 'giris') yenile(); // yeni kişi için baştan oku (çıkışta sayfa zaten çizildi)
     }
   }
 
@@ -693,6 +727,7 @@
     return (k.roller.has('K') ? '<span class="etiket k">🔥 Kaynakçı</span>' : '') + (k.roller.has('M') ? '<span class="etiket m">🔧 Montajcı</span>' : '');
   }
   function uyeEtiketi(u) {
+    if (!D.uyeler && !D.kurulumEksik) return ''; // kişi listesi okunamadı (bağlantı yok): PIN'i var mı bilinmiyor
     if (!u || !u.pin_var) return '<span class="etiket turuncu">PIN yok</span>';
     if (!u.aktif) return '<span class="etiket gri">Kapalı</span>';
     if (u.kilitli) return '<span class="etiket kirmizi">Kilitli (5 yanlış PIN)</span>';
@@ -744,7 +779,7 @@
     const kisiler = [...D.kisiler.values()].map(k => Object.assign({ s: sayilar(k.anahtar), u: (D.uyeler || []).find(x => x.anahtar === k.anahtar) }, k));
     kisiler.sort((a, b) => b.s.acik - a.s.acik || a.ad.localeCompare(b.ad, 'tr'));
     const t = kisiler.reduce((o, k) => { o.acik += k.s.acik; o.gid += k.s.giderildi; return o; }, { acik: 0, gid: 0 });
-    const pinsiz = kisiler.filter(k => !k.u || !k.u.pin_var).length;
+    const pinsiz = D.uyeler ? kisiler.filter(k => !k.u || !k.u.pin_var).length : 0;
     return `
       <div class="ozet"><div><b style="color:var(--kirmizi)">${t.acik}</b><span>Açık</span></div><div><b>${t.gid}</b><span>Giderildi</span></div></div>
       ${pinsiz && !D.kurulumEksik ? `<div class="serit bilgi">🔑 <div>${pinsiz} kişinin PIN'i yok. Kişiye dokunup <b>PIN ver</b> deyin, PIN'i kişiye söyleyin. Telefonuna uygulamayı kurup adını seçerek girer.</div></div>` : ''}
@@ -824,7 +859,7 @@
         OTURUM = { jeton: r.jeton, anahtar: r.anahtar, ad: r.ad };
         lsYaz(LS.oturum, OTURUM);
         _giris = { liste: null, hata: '', secili: null, pin: '', mesaj: '', mesgul: false };
-        MOD = 'ekip'; SEKME = 'acik'; D.yeniler = new Set();
+        MOD = 'ekip'; SEKME = 'acik'; D.yeniler = new Set(); D.hazir = false; D.hata = '';
         location.hash = '';
         ciz(); yenile();
         return;
@@ -950,7 +985,7 @@
   // ═══ Açılış ═══
   (async function basla() {
     await yoneticiDonusu();
-    if (YONETICI && await yoneticiJeton()) MOD = 'yonetici';
+    if (YONETICI && await yoneticiJeton().catch(() => true)) MOD = 'yonetici'; // bağlantı yoksa kayıtlı bilgilerle açılır
     else if (YONETICI) { YONETICI = null; lsYaz(LS.yonetici, null); }
     if (MOD !== 'yonetici' && OTURUM) MOD = 'ekip';
     if (MOD === 'giris') { ciz(); return; }

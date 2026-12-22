@@ -1,5 +1,6 @@
 -- KaliteX — Proje Havuzu tabloları
--- Supabase Dashboard → SQL Editor'de bir kez çalıştırın.
+-- Supabase Dashboard → SQL Editor'de bir kez çalıştırın. Yeniden çalıştırılırsa arkasından supabase-guvenlik.sql ve
+-- supabase-okuma-kapat.sql da çalıştırılır (aşağıdaki kurallar okumayı ve yazmayı daha geniş açar).
 
 -- Projeler (sidebar + Proje Havuzu sütunları)
 CREATE TABLE IF NOT EXISTS projeler (

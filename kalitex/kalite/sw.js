@@ -1,11 +1,12 @@
-// KaliteX Service Worker — v9
+// KaliteX Service Worker — v10
 // Strateji:
 //   - kalite.html + manifest.json + ikonlar: Network-first (her zaman güncel gelir)
 //   - CDN (Tailwind, Lucide, Fonts): Cache-first
-//   - Supabase REST API: Network-first, offline'da cache'den dön
+//   - Supabase: hiç karışma. Formlar giriş ister ve uygulama kendi kopyasını cihazda tutar. (v37'ye kadar yanıtlar burada
+//     da saklanıyordu: bağlantı kopunca eski liste dönüyor, sonradan kaydedilen form "silinmiş" sanılabiliyordu.)
 
   // Sürüm: kalite.html içindeki KX_SURUM ile AYNI olmalı — her yayında ikisi birlikte artırılır
-  const CACHE = 'kalitex-v37';
+  const CACHE = 'kalitex-v38';
 
 const LOCAL_ASSETS = [
   './',
@@ -55,7 +56,8 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      // Yalnızca KaliteX'in eski sürümleri: aynı sitedeki DOCX, Ekip, Görev ve Pano'nun önbelleklerine dokunulmaz
+      Promise.all(keys.filter(k => /^kalitex-v\d+$/.test(k) && k !== CACHE).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -68,28 +70,10 @@ self.addEventListener('fetch', event => {
 
   const url = request.url;
 
-  // Supabase AUTH — her zaman network (offline'da login zaten olmaz, session localStorage'da)
-  if (url.includes('supabase.co/auth/')) return;
-  // Fotoğraflar (Supabase Storage) — uygulama kendisi IndexedDB'de tutar, SW önbelleğe almaz
-  if (url.includes('supabase.co/storage/')) return;
+  // Supabase (oturum, formlar, fotoğraflar) — asla önbellekten dönmemeli; çevrimdışı kopyayı uygulama kendisi tutar
+  if (url.includes('supabase.co/')) return;
   // Google API'leri (Drive dosya listeleri, OAuth) — asla önbellekten dönmemeli
   if (url.includes('www.googleapis.com/') || url.includes('accounts.google.com/o/') || url.includes('oauth2.googleapis.com')) return;
-
-  // Supabase REST — network-first, offline'da cache'den dön
-  if (url.includes('supabase.co')) {
-    event.respondWith(
-      fetch(request)
-        .then(res => {
-          if (res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE).then(c => c.put(request, clone));
-          }
-          return res;
-        })
-        .catch(() => caches.match(request))
-    );
-    return;
-  }
 
   // kalite.html, manifest ve ikonlar — network-first: her zaman güncel gelsin
   if (url.endsWith('/kalite.html') || url.endsWith('/KaliteX/') || url.endsWith('/KaliteX')

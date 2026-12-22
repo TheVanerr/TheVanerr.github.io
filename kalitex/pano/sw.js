@@ -8,7 +8,7 @@
 //   • yalnızca adı 'kalitex-pano-' ile başlayan eski önbellekleri siler
 //   • yalnızca kendi klasöründeki (/kalitex-pano/) dosyalara karışır; /KaliteX/ ve /kalitex-ekip/ isteklerine dokunmaz
 //   • önbellekten okurken yalnızca kendi önbelleğine bakar
-const CACHE = 'kalitex-pano-v2'; // index.html içindeki PANO_SURUM ile AYNI olmalı — her yayında ikisi birlikte artırılır
+const CACHE = 'kalitex-pano-v3'; // index.html içindeki PANO_SURUM ile AYNI olmalı — her yayında ikisi birlikte artırılır
 const ON_EK = 'kalitex-pano-';
 const DOSYALAR = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 const FONT = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap';

@@ -7,6 +7,7 @@
 --   3) KaliteX tablolarına yazan, kuralları atlayan (SECURITY DEFINER) bir işlev var mı
 --
 -- Sonuç: en üstte "DİKKAT" satırı yoksa KaliteX verisine düzenleyici hesabından başkası yazamaz.
+-- Okumayı (girişsiz kim ne görebilir) supabase-okuma-kapat.sql'in sonundaki denetim sorgusu gösterir.
 -- Beklenen: 6 "TAMAM: kurallar açık", 18 + 3 "TAMAM: yalnızca sen", 6 + 1 "okuma" satırı.
 
 select * from (

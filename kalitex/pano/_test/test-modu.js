@@ -5,7 +5,8 @@
  * Ne yapar:
  * - Google girişi taklit edilir: pano, KaliteX düzenleyicisi giriş yapmış gibi açılır. Paneldeki düğmelerle
  *   çıkış yapılabilir ya da yetkisiz bir hesapla giriş denenebilir.
- * - KaliteX'in gerçek formları ve ayarları Supabase'den yalnızca OKUNUR (sahte jeton dışarı gönderilmez).
+ * - KaliteX'in gerçek formları ve ayarları Supabase'den yalnızca OKUNUR (sahte jeton dışarı gönderilmez). Girişsiz okuma
+ *   kapalıysa (supabase-okuma-kapat.sql) formlar bilgisayardaki arşiv kopyasından gelir (_test-ortak/arsiv.mjs).
  * - Fotoğraflar özel depodadır ve gerçek giriş ister: test modunda yerlerine örnek resim gösterilir.
  * - Supabase'e ya da başka bir adrese hiçbir yazma isteği gitmez; giden olursa durdurulur ve sayılır.
  * - Panonun her Supabase okumasında düzenleyici jetonu var mı diye bakılır (jetonsuz okuma = hata, sayılır).
@@ -137,7 +138,7 @@
         T.okuma++;
         if (jeton !== JETON) jetonsuz(decodeURIComponent(yol.slice(9)));
         h.delete('Authorization');
-        return gercekFetch(url.href, Object.assign({}, init, { headers: h }));
+        return __kxTestOku(url.href, Object.assign({}, init, { headers: h }), jeton === JETON && yetki());
       }
       return engelle(method, yol);
     }

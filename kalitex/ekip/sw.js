@@ -7,7 +7,7 @@
 //   • yalnızca adı 'kalitex-ekip-' ile başlayan eski önbellekleri siler (KaliteX'in önbelleği 'kalitex-vNN')
 //   • yalnızca kendi klasöründeki (/kalitex-ekip/) dosyalara karışır; /KaliteX/ isteklerine dokunmaz
 //   • önbellekten okurken yalnızca kendi önbelleğine bakar
-const CACHE = 'kalitex-ekip-v4'; // index.html içindeki EKIP_SURUM ile AYNI olmalı — her yayında ikisi birlikte artırılır
+const CACHE = 'kalitex-ekip-v5'; // index.html içindeki EKIP_SURUM ile AYNI olmalı — her yayında ikisi birlikte artırılır
 const ON_EK = 'kalitex-ekip-';
 const DOSYALAR = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 const FONT = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap';

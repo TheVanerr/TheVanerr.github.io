@@ -4,7 +4,8 @@
  * Yayındaki uygulamada (GitHub Pages) yoktur.
  *
  * Ne yapar:
- * - Gerçek veriler Supabase'den OKUNUR. Hiçbir şey YAZILMAZ.
+ * - Gerçek veriler Supabase'den OKUNUR. Hiçbir şey YAZILMAZ. Girişsiz okuma kapalıysa (supabase-okuma-kapat.sql) formlar
+ *   bilgisayardaki arşiv kopyasından gelir (_test-ortak/arsiv.mjs), Proje Havuzu boş görünür.
  * - Kaydet / sil / yükle istekleri tarayıcıdan çıkmadan durdurulur ve uygulamaya
  *   "başarılı" yanıtı verilir. Yazılanlar bu tarayıcıdaki test kaydına (IndexedDB)
  *   eklenir ve sonraki okumalarda gerçek verinin üstüne uygulanır. Böylece
@@ -388,6 +389,7 @@
   async function rpcYaz(url, fn, input, init) {
     let veri = {};
     try { veri = JSON.parse((init && init.body) || '{}') || {}; } catch (e) { veri = {}; }
+    if (fn === 'kx_is_editor') return json(200, duzenleyici);
     if (!tasimaKurulu() || !TASIMA_ISLEVLERI.includes(fn)) {
       tut('POST', 'işlev ' + fn + ' (kurulu değil)', 0);
       return json(404, {
@@ -440,7 +442,7 @@
     for (let off = 0; ; off += 1000) {
       h.set('Range', off + '-' + (off + 999));
       h.set('Range-Unit', 'items');
-      const r = await gercekFetch(url, { method: 'GET', headers: h });
+      const r = await __kxTestOku(url, { method: 'GET', headers: h }, duzenleyici);
       if (!r.ok) { const e = new Error('okuma'); e.yanit = r; throw e; }
       const c = await r.json();
       out.push(...c);
@@ -450,7 +452,7 @@
   }
   async function birlesikOku(url, input, init, tablo) {
     const ops = (await islemler()).filter(o => o.t === tablo);
-    if (!ops.length) return gercekFetch(url.href, Object.assign({}, init, { headers: okumaBasligi(input, init) }));
+    if (!ops.length) return __kxTestOku(url.href, Object.assign({}, init, { headers: okumaBasligi(input, init) }), duzenleyici);
     const sp = url.searchParams;
     const anah = tablo + '?' + sp.toString();
     let tam = _onbellek.get(anah);

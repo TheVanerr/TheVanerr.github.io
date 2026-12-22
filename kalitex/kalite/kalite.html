@@ -727,6 +727,12 @@
   let SB_TOKEN = null;
   let currentUser = null; // { email, name } — giriş yapan editör
   function isEditor() { return !!currentUser; }
+  // Formlar, ayarlar ve projeler giriş yapmadan okunmaz (supabase-okuma-kapat.sql): sunucu isteği reddedince (401) işaretlenir,
+  // ekranda "giriş yapın" yazar. Cihazdaki formlara ve bekleyen kayıtlara dokunulmaz.
+  let _kxGirisGerek = false;
+  const kxGirisBag = yazi => `<a href="#" onclick="authLoginWithGoogle();return false;" style="color:#2563eb;font-weight:700;">${yazi}</a>`;
+  const kxHataYaz = e => _kxGirisGerek ? 'oturumun süresi doldu, yeniden giriş yapın' : (e.message || e);
+  const kxOkunamadi = () => _kxGirisGerek ? '🔒 Güncel formlar için giriş yapın — bu cihazdaki formlar duruyor' : '⚠️ Güncellenemedi — bağlantıyı kontrol edip tekrar deneyin';
   function sbH(extra) {
     const token = SB_TOKEN || SB_KEY;
     return Object.assign({ 'apikey': SB_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, extra || {});
@@ -736,6 +742,7 @@
   // 503 alınırsa (DB uyuyor) otomatik uyanma bekleyip retry yap
   async function _sbFetch(input, init, _wakeRetry) {
     _wakeRetry = _wakeRetry || 0;
+    const jeton = SB_TOKEN;
     let r;
     try {
       r = await fetch(input, init);
@@ -754,12 +761,11 @@
     }
     // 401: Token yenile ve tekrar dene
     if (r.status === 401 && currentUser) {
-      const ok = await authRefreshToken();
-      if (ok) {
-        const newHeaders = sbH(init.headers?.Prefer ? { 'Prefer': init.headers.Prefer } : {});
-        r = await fetch(input, { ...init, headers: newHeaders });
-      }
+      const ok = (SB_TOKEN && SB_TOKEN !== jeton) || await authRefreshToken(); // bu arada başka istek yenilediyse yeniden yenileme
+      if (ok) r = await fetch(input, { ...init, headers: { ...init.headers, ...sbH() } }); // Prefer ve Range başlıkları kalır
     }
+    // Giriş yok ya da oturum sunucuda bitmiş (bağlantı hatası sayılmaz: oturum duruyor, sonra yenilenir)
+    if (r.status === 401 && (!currentUser || _authBitti) && !_kxGirisGerek) { _kxGirisGerek = true; authUpdateUI(); }
     return r;
   }
 
@@ -1282,7 +1288,7 @@
     } catch(e) {
       khSyncStatus('error');
       console.error('[KaliteX] Supabase sync hatası:', e.message || e);
-      khToast('⚠️ Supabase yazma hatası: ' + (e.message||e), 4000);
+      khToast('⚠️ Supabase yazma hatası: ' + kxHataYaz(e), 4000);
       return false;
     } finally {
       _khSyncing = false;
@@ -1498,7 +1504,7 @@
     const el = document.getElementById('proje-models');
     if (!el) return;
     if (!PH_PROJECTS.length) {
-      el.innerHTML = '<div class="px-4 py-2 text-xs text-gray-400">Henüz proje yok</div>';
+      el.innerHTML = '<div class="px-4 py-2 text-xs text-gray-400">' + (_kxGirisGerek ? '🔒 Projeler giriş yapınca görünür' : 'Henüz proje yok') + '</div>';
       return;
     }
     el.innerHTML = PH_PROJECTS.map(p =>
@@ -1511,7 +1517,7 @@
     const el = document.getElementById('project-dropdown-list');
     if (!el) return;
     if (!PH_PROJECTS.length) {
-      el.innerHTML = '<div class="px-3 py-2 text-sm text-gray-400">Proje yok — Proje Havuzu\'ndan ekleyin</div>';
+      el.innerHTML = '<div class="px-3 py-2 text-sm text-gray-400">' + (_kxGirisGerek ? '🔒 Projeler giriş yapınca görünür' : 'Proje yok — Proje Havuzu\'ndan ekleyin') + '</div>';
       return;
     }
     el.innerHTML = PH_PROJECTS.map(p =>
@@ -1522,9 +1528,11 @@
   function phSyncStatus(s) {
     const el = document.getElementById('ph-sync-st');
     if (!el) return;
-    const map = { ok: '☁️ Senkron', syncing: '⟳ Kaydediliyor...', error: '⚠️ Bulut hatası', offline: '📴 Çevrimdışı' };
+    if (s === 'error' && _kxGirisGerek) s = 'giris';
+    const map = { ok: '☁️ Senkron', syncing: '⟳ Kaydediliyor...', error: '⚠️ Bulut hatası', offline: '📴 Çevrimdışı', giris: '🔒 Güncel projeler için giriş yapın' };
     const col = { ok: '#16a34a', syncing: '#d97706', error: '#dc2626', offline: '#6b7280' };
     el.textContent = map[s] || ''; el.style.color = col[s] || '#6b7280'; el.dataset.kirli = ''; el.title = '';
+    if (s === 'giris') delete el.dataset.kirli; // işaret noktası yazının sonunu örtmesin
   }
 
   async function phLoadFromSupabase(uygulaKosul) {
@@ -1558,7 +1566,13 @@
     if (PH._ready) return;
     if (!navigator.onLine || KH._offline) { phLoadFromCache(); return; }
     try { await phLoadFromSupabase(); }
-    catch (e) { if (!phLoadFromCache()) throw e; }
+    catch (e) {
+      if (!phLoadFromCache()) {
+        if (!_kxGirisGerek) throw e;
+        phRebuildSidebar(); phRebuildProjectDropdown(); // giriş yapılmamış, cihazda da kopya yok: listelerde yazar
+      }
+      if (_kxGirisGerek) phSyncStatus('error');
+    }
   }
 
   async function phSyncToSupabase() {
@@ -1598,7 +1612,7 @@
       return true;
     } catch (e) {
       phSyncStatus('error');
-      khToast('⚠️ Proje sync hatası: ' + (e.message || e), 4000);
+      khToast('⚠️ Proje sync hatası: ' + kxHataYaz(e), 4000);
       return false;
     } finally {
       _phSyncing = false;
@@ -1630,7 +1644,8 @@
       else if (phIsProjectPage()) renderPage();
       khToast('Yüklendi ✓', 2000);
     } catch (e) {
-      khToast('Yükleme hatası: ' + (e.message || e), 4000);
+      phSyncStatus('error');
+      khToast(_kxGirisGerek ? '🔒 Güncel projeler için giriş yapın' : 'Yükleme hatası: ' + (e.message || e), 4000);
     }
   }
 
@@ -1658,6 +1673,7 @@
       return true;
     } catch (e) {
       console.warn('[KaliteX] PH yenileme hatası:', e.message || e);
+      phSyncStatus('error');
       return false;
     } finally {
       _phAutoRefreshInFlight = false;
@@ -1684,7 +1700,7 @@
       if (currentPage === 'proje-havuzu') { khBuildHeader(); khVSR(); }
       khToast('Proje eklendi: ' + label.trim());
     } catch (e) {
-      khToast('Proje eklenemedi: ' + (e.message || e), 4000);
+      khToast('Proje eklenemedi: ' + kxHataYaz(e), 4000);
     }
   }
 
@@ -3756,23 +3772,33 @@
   // ── Auth — Google OAuth ──────────────────────────────────────────────────
   function authLoginWithGoogle() {
     const redirectTo = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/') + 'kalite.html';
-    window.location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirectTo);
+    // _top: Google'ın giriş sayfası çerçevede (DOCX'in içinde) açılmaz; tek başına açıkken aynı pencerede gider
+    const a = document.createElement('a');
+    a.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirectTo);
+    a.target = '_top';
+    a.click();
   }
 
   // ── Token yenileme ──────────────────────────────────────────────────────────
-  async function authRefreshToken() {
+  // Aynı anda birden çok istek 401 alırsa tek yenileme gider (yenileme anahtarı bir kez kullanılır).
+  // _authBitti: sunucu anahtarı reddetti, oturum gerçekten bitmiş. Bağlantı hatasında false kalır: oturum silinmez.
+  let _authIstegi = null, _authBitti = false;
+  function authRefreshToken() {
+    return _authIstegi || (_authIstegi = _authYenile().finally(() => { _authIstegi = null; }));
+  }
+  async function _authYenile() {
     try {
       const raw = localStorage.getItem('kx_editor_session');
-      if (!raw) return false;
-      const s = JSON.parse(raw);
-      if (!s.refresh_token) return false;
+      const s = raw ? JSON.parse(raw) : null;
+      if (!s || !s.refresh_token) { _authBitti = true; return false; }
       const res = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
         method: 'POST',
         headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: s.refresh_token })
       });
-      if (!res.ok) return false;
+      if (!res.ok) { _authBitti = [400, 401, 403].includes(res.status); return false; }
       const data = await res.json();
+      _authBitti = false;
       SB_TOKEN = data.access_token;
       const expiresAt = Math.floor(Date.now() / 1000) + (data.expires_in || 3600);
       localStorage.setItem('kx_editor_session', JSON.stringify({
@@ -3850,7 +3876,7 @@
         // Çevrimdışı: oturumu koru (formlar yerel kaydedilebilsin), internet gelince yenilenir
         if (!navigator.onLine) return;
         authRefreshToken().then(ok => {
-          if (!ok && navigator.onLine) {
+          if (!ok && _authBitti) {
             localStorage.removeItem('kx_editor_session');
             currentUser = null; SB_TOKEN = null;
           }
@@ -3873,11 +3899,12 @@
   function authUpdateUI() {
     const el = document.getElementById('auth-ui');
     if (!el) return;
-    if (currentUser) {
-      el.innerHTML = `<span style="font-size:0.8rem;font-weight:600;color:#6b7280;">✏️ ${currentUser.name}</span><button onclick="authSignOut()" style="display:flex;align-items:center;gap:6px;background:#dc2626;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:0.85rem;font-weight:600;cursor:pointer;" title="Çıkış"><span aria-hidden="true">⎋</span><span class="auth-lbl">Çıkış</span></button>`;
-    } else {
-      el.innerHTML = `<span style="font-size:0.75rem;color:#9ca3af;font-weight:600;">🔒 Salt Okunur</span><button onclick="authLoginWithGoogle()" style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1d5db;color:#374151;padding:6px 14px;border-radius:8px;font-size:0.85rem;font-weight:600;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.1);"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg><span class="auth-lbl">Düzenleyici Girişi</span></button>`;
-    }
+    // Sayfa açıkken oturum bittiyse formlar cihaza kaydedilmeye devam eder; "Çıkış"ın yerinde giriş düğmesi durur
+    const bitti = _kxGirisGerek && _authBitti;
+    const ad = currentUser ? `<span style="font-size:0.8rem;font-weight:600;color:#6b7280;">✏️ ${currentUser.name}</span>` : `<span style="font-size:0.75rem;color:#9ca3af;font-weight:600;">🔒 Salt Okunur</span>`;
+    el.innerHTML = ad + (currentUser && !bitti
+      ? `<button onclick="authSignOut()" style="display:flex;align-items:center;gap:6px;background:#dc2626;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:0.85rem;font-weight:600;cursor:pointer;" title="Çıkış"><span aria-hidden="true">⎋</span><span class="auth-lbl">Çıkış</span></button>`
+      : `<button onclick="authLoginWithGoogle()" style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #d1d5db;color:#374151;padding:6px 14px;border-radius:8px;font-size:0.85rem;font-weight:600;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.1);"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg><span class="auth-lbl">Düzenleyici Girişi</span></button>`);
     document.querySelectorAll('.kh-editor-only').forEach(b => { b.style.display = currentUser ? '' : 'none'; });
     lucide.createIcons();
   }
@@ -5610,11 +5637,24 @@
     return Object.values(merged).sort((a,b) => new Date(b.savedAt)-new Date(a.savedAt));
   }
 
+  // Sunucudaki formlar. Okunamazsa hata atar, çağıran cihazdaki formlara dokunmaz. Yetkisi olmayan hesaba sunucu hata yerine
+  // BOŞ liste döndürebilir: cihazda senkronlanmış form varken boş liste gelirse önce yetki sorulur, yoksa cihazdaki formlar
+  // "başka cihazdan silinmiş" sanılıp atılırdı (kfMergeFormRows).
+  async function kfSunucuListesi() {
+    const rows = await sbGetAll('kf_forms', 'select=id,name,model_id,model_label,saved_at,updated_at,data&order=updated_at.desc,id.asc'); // sayfa sayfa: sunucu bir istekte en çok 1000 satır verir, eksik gelen form silinmiş sanılırdı
+    if (!rows.length && kfGetForms().some(f => f.synced) && await sbRpc('kx_is_editor') !== true) {
+      _kxGirisGerek = true;
+      throw new Error('Form listesi boş geldi ve bu oturumun okuma yetkisi yok');
+    }
+    if (_kxGirisGerek) { _kxGirisGerek = false; authUpdateUI(); }
+    return rows;
+  }
+
   // Yükle modalı için: sadece çek, Supabase'e yazma (editör girişinde modal bozulmasın)
   async function kfSbFetchForms() {
     if (!navigator.onLine) return kfGetForms();
     try {
-      const rows = await sbGet('kf_forms', 'select=id,name,model_id,model_label,saved_at,updated_at,data&order=updated_at.desc');
+      const rows = await kfSunucuListesi();
       const finalList = kfMergeFormRows(rows, kfGetForms());
       kfSvForms(finalList);
       return finalList;
@@ -5629,7 +5669,7 @@
   async function kfSbSync() {
     if (!navigator.onLine) return;
     try {
-      const rows = await sbGet('kf_forms', 'select=id,name,model_id,model_label,saved_at,updated_at,data&order=updated_at.desc');
+      const rows = await kfSunucuListesi();
       const local = kfGetForms();
       const finalList = kfMergeFormRows(rows, local);
       // Local'de Supabase'den daha yeni veya hiç olmayan → editor ise Supabase'e gönder
@@ -5857,7 +5897,7 @@
         kfSyncStatus('idle');
       } else {
         kfSyncStatus('error');
-        kfToast('Form kaydedildi ama Supabase\'e yazilamadi ⚠️');
+        kfToast(_kxGirisGerek ? '🔒 Form bu cihaza kaydedildi — buluta yazmak için yeniden giriş yapın' : 'Form kaydedildi ama Supabase\'e yazilamadi ⚠️', _kxGirisGerek ? 5000 : 0);
       }
     } finally {
       _kfSavingToCloud = false;
@@ -5889,7 +5929,8 @@
     // Modalı render et
     let list = '';
     if (!forms.length) {
-      list = '<div class="kfm-empty">Kay&#305;tl&#305; form bulunamad&#305;.</div>';
+      list = _kxGirisGerek ? `<div class="kfm-empty">🔒 Kayıtlı formlar giriş yapınca görünür. ${kxGirisBag('Giriş yap →')}</div>`
+        : '<div class="kfm-empty">Kay&#305;tl&#305; form bulunamad&#305;.</div>';
     } else {
       const groups = {};
       if (typeof KH_MODELS !== 'undefined') {
@@ -5943,7 +5984,8 @@
     window._kfmDurum = '';
     const araHtml = forms.length ? `<div class="kfm-ara"><input id="kfm-ara-inp" type="search" placeholder="Seri no veya model ara…" oninput="kfmAra()" autocomplete="off">
       <div class="kfm-chips"><button type="button" class="kfm-chip on" onclick="kfmDurum('',this)">Tümü</button><button type="button" class="kfm-chip" onclick="kfmDurum('taslak',this)">Taslak</button><button type="button" class="kfm-chip" onclick="kfmDurum('tamamlandi',this)">Tamamlandı</button></div></div>` : '';
-    box.innerHTML = `<div class="kfm-title">&#128194; Kay&#305;tl&#305; Formlar <span style="font-size:11px;font-weight:600;color:#6b7280;">(${forms.length})</span></div>${isEditor() ? kxEskiKopyaKutu() : ''}${araHtml}<div class="kfm-list" style="gap:8px;">${list}<div id="kfm-ara-bos" class="kfm-empty" style="display:none;">Eşleşen form yok.</div></div>${isEditor() ? kxPhotoMeterHtml(forms) : ''}<div class="kfm-btns" style="justify-content:space-between;">${exportBtn}<button class="kfm-cancel" onclick="kfModalClose()">Kapat</button></div>`;
+    const girisNot = _kxGirisGerek && forms.length ? `<div style="font-size:12px;color:#6b7280;margin:-4px 0 8px;">🔒 Bu cihazdaki kopyalar. Güncel liste için ${kxGirisBag('giriş yapın →')}</div>` : '';
+    box.innerHTML = `<div class="kfm-title">&#128194; Kay&#305;tl&#305; Formlar <span style="font-size:11px;font-weight:600;color:#6b7280;">(${forms.length})</span></div>${girisNot}${isEditor() ? kxEskiKopyaKutu() : ''}${araHtml}<div class="kfm-list" style="gap:8px;">${list}<div id="kfm-ara-bos" class="kfm-empty" style="display:none;">Eşleşen form yok.</div></div>${isEditor() ? kxPhotoMeterHtml(forms) : ''}<div class="kfm-btns" style="justify-content:space-between;">${exportBtn}<button class="kfm-cancel" onclick="kfModalClose()">Kapat</button></div>`;
   }
 
   function kfDoLoad(id) {
@@ -6139,7 +6181,7 @@
     if (currentPage === 'ana-sayfa') {
       if (!navigator.onLine) { kfToast('İnternet bağlantısı yok.'); return; }
       _btnDisable();
-      try { await kfSbSync(); kxNetRender(); dsRenderPage(); kfToast('Güncellendi ✓'); }
+      try { const ok = await kfSbSync(); kxNetRender(); dsRenderPage(); kfToast(ok ? 'Güncellendi ✓' : kxOkunamadi(), ok ? 0 : 4000); }
       finally { _btnEnable(); }
       return;
     }
@@ -6163,6 +6205,7 @@
       kfSyncStatus('syncing');
       try {
         const forms = await kfSbSync(); // localStorage + Supabase merge → güncel liste
+        if (!forms) { kfSyncStatus('idle'); kfToast(kxOkunamadi(), 4000); return; } // okunamadı: ekrandaki form ve cihazdakiler olduğu gibi
 
         // Açık form varsa ekrandaki veriyi de güncelle
         if (window.kfCurrentSaveId && Array.isArray(forms)) {
@@ -6227,9 +6270,9 @@
       _btnDisable();
       kfSyncStatus('syncing');
       try {
-        await kfSbSync();
-        kfSyncStatus('ok');
-        kfToast('Form listesi güncellendi ✓');
+        const ok = await kfSbSync();
+        kfSyncStatus(ok ? 'ok' : 'idle');
+        kfToast(ok ? 'Form listesi güncellendi ✓' : kxOkunamadi(), ok ? 0 : 4000);
       } catch(e) {
         kfSyncStatus('error');
         kfToast('⚠️ Güncelleme hatası: ' + (e.message || e));
@@ -6243,11 +6286,11 @@
       if (_khSyncing || _phSyncing) { khToast('Bulut senkronu suruyor, lutfen bekleyin.', 1800); return; }
       if ('caches' in window) {
         const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
+        await Promise.all(keys.filter(k => /^kalitex-v\d+$/.test(k)).map(k => caches.delete(k))); // aynı sitedeki DOCX, Ekip, Görev ve Pano'nunkiler kalır
       }
       if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.unregister()));
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) await reg.unregister();
       }
     } catch(e) {
       console.warn('[KaliteX] Hard refresh hazirlik hatasi:', e);
@@ -6405,7 +6448,7 @@
       if (navigator.onLine) { const s = await kfSbSync(); window._rpForms = s || kfGetForms(); }
       else window._rpForms = kfGetForms();
     } catch(e) { window._rpForms = kfGetForms(); }
-    if (lst) lst.textContent = '';
+    if (lst) lst.innerHTML = _kxGirisGerek ? '🔒 Bu cihazdaki formlar. Güncel veri için ' + kxGirisBag('giriş yapın →') : '';
     rpRefresh();
   }
 
@@ -9290,7 +9333,9 @@
     try { c = JSON.parse(localStorage.getItem(KX_AYAR_CACHE) || '{}') || {}; } catch (e) {}
     return Object.assign(JSON.parse(JSON.stringify(KX_AYAR_DEF)), c);
   })();
-  let _kxAyarTablo = 'bilinmiyor'; // 'var' | 'yok' | 'bilinmiyor'
+  let _kxAyarTablo = 'bilinmiyor'; // 'var' | 'yok' | 'giris' (okumak için giriş gerekli) | 'bilinmiyor'
+  // Hata "tablo kurulmamış" mı. Yetki reddinde de (42501) tablonun adı geçer: o "yok" değildir
+  const kxAyarTabloYok = m => !/42501|permission denied/i.test(m) && /kx_ayarlar|does not exist|could not find|PGRST205|42P01/i.test(m);
 
   function kxAyarCache() { try { localStorage.setItem(KX_AYAR_CACHE, JSON.stringify(KX_AYAR)); } catch (e) {} }
   function kxPersonel() { return Object.assign({}, KX_AYAR_DEF.personel, KX_AYAR.personel || {}); }
@@ -9305,7 +9350,8 @@
       return true;
     } catch (e) {
       const m = String(e.message || e);
-      if (/kx_ayarlar|does not exist|could not find|PGRST205|42P01/i.test(m)) _kxAyarTablo = 'yok';
+      if (_kxGirisGerek) _kxAyarTablo = 'giris';
+      else if (kxAyarTabloYok(m)) _kxAyarTablo = 'yok';
       console.warn('[KaliteX] Ayarlar yüklenemedi:', m);
       return false;
     }
@@ -9323,7 +9369,9 @@
       return true;
     } catch (e) {
       const m = String(e.message || e);
-      if (/kx_ayarlar|does not exist|could not find|PGRST205|42P01/i.test(m)) {
+      if (_kxGirisGerek) {
+        kfToast('🔒 Ayar bu cihazda saklandı — buluta yazmak için yeniden giriş yapıp tekrar kaydedin', 5000);
+      } else if (kxAyarTabloYok(m)) {
         _kxAyarTablo = 'yok';
         kfToast('⚠️ Supabase\'de ayar tablosu yok — supabase-guvenlik.sql dosyasını çalıştırın (ayar şimdilik bu cihazda saklandı)');
       } else {
@@ -9380,7 +9428,9 @@
       ? '<span class="ax-ok">✓ Var</span>'
       : _kxAyarTablo === 'yok'
         ? '<span class="ax-bad">✗ Yok — <b>supabase-guvenlik.sql</b> çalıştırılmalı</span>'
-        : '<span class="ax-muted">Kontrol edilemedi (çevrimdışı olabilir)</span>';
+        : _kxAyarTablo === 'giris'
+          ? '<span class="ax-muted">🔒 Kontrol için düzenleyici girişi gerekli</span>'
+          : '<span class="ax-muted">Kontrol edilemedi (çevrimdışı olabilir)</span>';
     const kal = kxKalOzet();
     pc.innerHTML = `
       <div class="ax-wrap page-fade">
@@ -11490,6 +11540,7 @@
     const ad = currentUser ? String(currentUser.name || '').split(' ')[0] : '';
     const tarih = now.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const zaman = f => f.updatedAt || f.savedAt;
+    const bosYazi = y => _kxGirisGerek && !forms.length ? 'Giriş yapınca görünür' : y;
     const hb = dsHaftaBasi();
     const ayBasi = new Date(now.getFullYear(), now.getMonth(), 1);
     const taslak = forms.filter(f => kfFormGetStatus(f) !== 'tamamlandi').sort((a, b) => new Date(zaman(b)) - new Date(zaman(a)));
@@ -11519,7 +11570,10 @@
     };
     const uyarilar = [];
     kal.forEach(x => uyarilar.push(`<div class="ds-alert ds-alert-${x.s.seviye}"><span>${x.s.ikon}</span><span><b>${esc(x.d.marka + ' ' + x.d.model)}</b> kalibrasyonu: ${esc(x.s.metin)}</span><a href="#" onclick="navigate('test-cihazlari');return false;">Gör →</a></div>`));
-    if (bekleyenForm) uyarilar.push(`<div class="ds-alert ds-alert-warning"><span>⏳</span><span><b>${bekleyenForm} form</b> buluta yüklenmeyi bekliyor${navigator.onLine ? ' — ⟳ ile yükleyin' : ' — internet gelince otomatik yüklenir'}</span></div>`);
+    if (_kxGirisGerek) {
+      const bekleyen = forms.filter(f => !f.synced).length;
+      uyarilar.unshift(`<div class="ds-alert ds-alert-warning"><span>🔒</span><span>${currentUser || _authBitti ? 'Oturumun süresi doldu' : 'Giriş yapılmadı'}: ${forms.length ? 'bu cihazdaki kopyalar gösteriliyor' : 'formlar giriş yapınca görünür'}${bekleyen ? ` · <b>${bekleyen} form</b> buluta yüklenmeyi bekliyor, giriş yapınca yüklenir` : ''}</span><a href="#" onclick="authLoginWithGoogle();return false;">Giriş yap →</a></div>`);
+    } else if (bekleyenForm) uyarilar.push(`<div class="ds-alert ds-alert-warning"><span>⏳</span><span><b>${bekleyenForm} form</b> buluta yüklenmeyi bekliyor${navigator.onLine ? ' — ⟳ ile yükleyin' : ' — internet gelince otomatik yüklenir'}</span></div>`);
     if (isEditor() && _kxAyarTablo === 'yok') uyarilar.push(`<div class="ds-alert ds-alert-critical"><span>🛡️</span><span>Veritabanı güvenlik ayarı eksik: <b>supabase-guvenlik.sql</b> çalıştırılmalı</span><a href="#" onclick="navigate('ayarlar');return false;">Ayarlar →</a></div>`);
 
     pc.innerHTML = `
@@ -11543,7 +11597,7 @@
             <div class="ds-card-t">Devam eden formlar <span>${taslak.length}</span></div>
             ${taslak.length ? taslak.slice(0, 6).map(f => formSatir(f, (f, pr, y) =>
               `<span class="ds-prog"><span class="ds-prog-bar"><i style="width:${y}%"></i></span><small>${pr.filled}/${pr.total}</small></span>`)).join('')
-              : '<div class="ds-empty">Yarım kalan form yok 👍</div>'}
+              : `<div class="ds-empty">${bosYazi('Yarım kalan form yok 👍')}</div>`}
             ${taslak.length > 6 ? `<div class="ds-more">+${taslak.length - 6} form daha — Yükle penceresinden açılabilir</div>` : ''}
           </section>
           <section class="ds-card">
@@ -11551,7 +11605,7 @@
             ${tamam.length ? tamam.slice(0, 6).map(f => formSatir(f, f => {
               const h = rpAnalyzeForm(f).hata, s = kxSure(kfFormGetSure(f));
               return `<span class="ds-tags">${h ? `<span class="ds-tag ds-tag-r">${h} HAYIR</span>` : '<span class="ds-tag ds-tag-g">✓ Hatasız</span>'}${s ? `<span class="ds-tag">${esc(kxSureMetin(s))}</span>` : ''}</span>`;
-            })).join('') : '<div class="ds-empty">Henüz tamamlanan form yok</div>'}
+            })).join('') : `<div class="ds-empty">${bosYazi('Henüz tamamlanan form yok')}</div>`}
           </section>
           <section class="ds-card ds-card-wide">
             <div class="ds-card-t">Son 14 günün HAYIR maddeleri <span>${hayirlar.length}</span></div>
@@ -11559,7 +11613,7 @@
                 <span class="ds-kod">${esc(x.r[0])}</span><span class="ds-h-ac">${esc(x.r[1] || '')}${kxGiderildi(x.r) ? ' <span class="ds-tag ds-tag-g">giderildi</span>' : ''}</span>
                 <span class="ds-h-f">${esc(x.f.name || '')} · ${esc(x.f.modelLabel || '')}</span></button>`).join('') + '</div>'
               + (hayirlar.length > 10 ? `<div class="ds-more">+${hayirlar.length - 10} madde daha — Rapor → Parametre Analizi</div>` : '')
-              : '<div class="ds-empty">Son 14 günde HAYIR yok ✓</div>'}
+              : `<div class="ds-empty">${bosYazi('Son 14 günde HAYIR yok ✓')}</div>`}
           </section>
         </div>
       </div>`;
@@ -15706,7 +15760,7 @@
     // kalite.html ağdan geldiği için çoğu zaman sayfa zaten yenidir — o zaman ikinci yenileme yapılmaz.
     // Yenileme gerektiren durum: uygulama çevrimdışıyken önbellekteki eski sürümle açılmışsa.
     // İlk kurulumda (önceden SW yokken) yenileme gereksiz.
-    const KX_SURUM = 'kalitex-v37'; // sw.js içindeki CACHE ile AYNI olmalı
+    const KX_SURUM = 'kalitex-v38'; // sw.js içindeki CACHE ile AYNI olmalı
     const _kxHadSW = !!navigator.serviceWorker.controller;
     const _kxSwSurum = () => new Promise(res => {
       const c = navigator.serviceWorker.controller;

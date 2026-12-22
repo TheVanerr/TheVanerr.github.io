@@ -80,9 +80,9 @@ ALTER TABLE public.ekip_oturumlar   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ekip_duzeltmeler ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ekip_ayarlar     ENABLE ROW LEVEL SECURITY;
 
--- Doğrudan erişim: ayarlar herkesçe okunur (KaliteX formları gibi). Üyeler, oturumlar ve (v3'ten beri
--- kullanılmayan) düzeltmeler hiç okunamaz. Hiçbir tabloya doğrudan yazılamaz — yazma yalnızca
--- aşağıdaki işlevlerle.
+-- Doğrudan erişim: ayarlar (kişi adı yok) herkesçe okunur. Üyeler, oturumlar ve (v3'ten beri kullanılmayan)
+-- düzeltmeler hiç okunamaz. Hiçbir tabloya doğrudan yazılamaz — yazma yalnızca aşağıdaki işlevlerle.
+-- kalite/supabase-okuma-kapat.sql ayarları da kapatır: bu dosya yeniden çalıştırılırsa o da arkasından çalıştırılır.
 REVOKE ALL ON TABLE public.ekip_uyeler, public.ekip_oturumlar, public.ekip_duzeltmeler, public.ekip_ayarlar FROM anon, authenticated;
 GRANT SELECT ON TABLE public.ekip_ayarlar TO anon, authenticated;
 DROP POLICY IF EXISTS ekip_okuma ON public.ekip_duzeltmeler;
