@@ -1,6 +1,7 @@
 /* Test modunun denemesi (tarayıcısız): node araclar/test-modu-test.mjs
    Geçici bir "GitHub" (çıplak depo), ondan alınmış bir veri kopyası (docx-veri yerine) ve küçük bir site kökü kurulur.
-   Denenenler: okuma uçları git'teki veriyle birebir; yazma istekleri 403; depoya yeni commit gelince dal başı ilerler;
+   Denenenler: okuma uçları git'teki veriyle birebir; yazma istekleri 403; deneme yazması (standart paketin tanımlanması)
+   yalnız geçici nesnelerde ve bellekte durur, GitHub ilerleyince biter; depoya yeni commit gelince dal başı ilerler;
    veri kopyasında (.git dahil) hiçbir dosya değişmez; koruma yalnız sayfa açılışına, ilk betik olarak eklenir;
    git'in yoksaydığı dosyalar, .git, kök dışı, başka Host ve başka site reddedilir; dosya değişince olay gelir
    (aynı içerikle kaydedince ve yoksayılan dosyada gelmez); sitenin ayrı adresleri (araclar/siteler.mjs: /KaliteX/ …)
@@ -278,7 +279,7 @@ test('GitHub okuma uçları depodakiyle birebir', async () => {
   assert.deepEqual(klasor.map((x) => [x.type, x.path]), [['file', 'warrantyx/belgeler/0000001.json']]);
 });
 
-test('yazma her zaman 403 (sunucuda yazan kod yok)', async () => {
+test('yazma 403 (sunucuda depoya yazan kod yok)', async () => {
   const istekler = [
     ['PUT', '/contents/warrantyx/belgeler/0000001.json', { message: 'x', content: 'eA==' }],
     ['DELETE', '/contents/warrantyx/belgeler/0000001.json', { message: 'x', sha: 'x' }],
@@ -298,7 +299,54 @@ test('yazma her zaman 403 (sunucuda yazan kod yok)', async () => {
   assert.equal(git(VERI, 'rev-parse', 'HEAD'), ilkBas);
 });
 
-test('GitHub\'a yeni commit gelince dal başı ilerler; veri kopyasında hiçbir dosya değişmez', async () => {
+test('deneme yazması: blob, ağaç, commit ve dal yalnız test sunucusunda; veri kopyası değişmez', async () => {
+  const deneme = (yontem, yol, govde) => json(`${A}${yol}`, { method: yontem, headers: koruma.DENEME, body: JSON.stringify(govde) });
+  const dinle = olayDinle();
+  try {
+    await dinle.bekle('merhaba');
+    const bas = (await json(`${A}/git/ref/heads/main`)).govde.object.sha;
+    const blob = await deneme('POST', '/git/blobs', { content: IKILI.toString('base64'), encoding: 'base64' });
+    assert.equal(blob.durum, 201);
+    assert.equal(blob.govde.sha, gitSha(IKILI));
+    const eski = (await json(`${A}/git/trees/HEAD:warrantyx/belgeler`)).govde.tree[0].sha;
+    const agac = await deneme('POST', '/git/trees', { base_tree: bas, tree: [
+      { path: 'docx/makineler/1234567.json', mode: '100644', type: 'blob', content: '{"model":"Ö 1"}\n' },
+      { path: 'rax/lvd/1234567-ORNEK-Ö 1/olcum/PE 1.jpg', mode: '100644', type: 'blob', sha: blob.govde.sha },
+      { path: 'warrantyx/belgeler/1234567.json', mode: '100644', type: 'blob', sha: eski }
+    ] });
+    assert.equal(agac.durum, 201);
+    const kayit = await deneme('POST', '/git/commits', { message: 'docx: deneme', tree: agac.govde.sha, parents: [bas] });
+    assert.equal(kayit.durum, 201);
+    assert.deepEqual([kayit.govde.message, kayit.govde.tree.sha, kayit.govde.parents[0].sha], ['docx: deneme', agac.govde.sha, bas]);
+    assert.equal((await json(`${A}/git/ref/heads/main`)).govde.object.sha, bas, 'dal ilerletilmeden görünmez');
+    assert.equal((await deneme('PATCH', '/git/refs/heads/main', { sha: kayit.govde.sha, force: false })).durum, 200);
+    const v = await dinle.bekle('veri');
+    assert.deepEqual([v.veri.bas, v.veri.deneme], [kayit.govde.sha, true], 'açık sayfalar eşitlenir');
+
+    const yeni = (await json(`${A}/git/trees/HEAD?recursive=1`)).govde.tree.filter((x) => x.type === 'blob').map((x) => x.path);
+    assert.ok(yeni.includes('rax/lvd/1234567-ORNEK-Ö 1/olcum/PE 1.jpg') && yeni.includes('warrantyx/belgeler/0000001.json'), 'yeni dosyalar eklendi, eskiler yerinde');
+    const icerik = (await json(`${A}/contents/docx/makineler/1234567.json`)).govde;
+    assert.equal(Buffer.from(icerik.content, 'base64').toString('utf8'), '{"model":"Ö 1"}\n');
+    assert.deepEqual((await json(`${A}/commits?path=${encodeURIComponent('docx/makineler/1234567.json')}`)).govde.map((c) => c.commit.message), ['docx: deneme']);
+
+    // Eski başa dayanan ikinci kayıt reddedilir (GitHub gibi); klasör dışına çıkan yol, bilinmeyen blob ve başka uç da
+    assert.equal((await deneme('PATCH', '/git/refs/heads/main', { sha: kayit.govde.sha, force: false })).durum, 422);
+    for (const yol of ['../x', '.git/config', 'a//b', '/a']) {
+      assert.equal((await deneme('POST', '/git/trees', { base_tree: bas, tree: [{ path: yol, content: 'x' }] })).durum, 422, yol);
+    }
+    assert.equal((await deneme('POST', '/git/trees', { base_tree: bas, tree: [{ path: 'a', sha: '1'.repeat(40) }] })).durum, 422);
+    assert.equal((await deneme('PUT', '/contents/a.txt', { message: 'x', content: 'eA==' })).durum, 403);
+    assert.equal((await deneme('PATCH', '/git/refs/heads/baska', { sha: kayit.govde.sha })).durum, 403);
+
+    assert.equal(git(VERI, 'rev-parse', 'HEAD'), ilkBas);
+    assert.equal(git(UZAK, 'rev-parse', 'main'), ilkBas, '"GitHub" değişmedi');
+    assert.equal(iz(VERI), veriIzi, 'veri kopyasında (.git dahil) hiçbir dosya değişmedi');
+  } finally {
+    dinle.kapat();
+  }
+});
+
+test('GitHub\'a yeni commit gelince dal başı ilerler (deneme biter); veri kopyasında hiçbir dosya değişmez', async () => {
   const dinle = olayDinle();
   try {
     await dinle.bekle('merhaba');

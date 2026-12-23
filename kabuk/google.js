@@ -173,6 +173,13 @@
     }
   }
 
+  const KALITE_OKUMA = /^\/(rest\/v1\/kf_forms\?|storage\/v1\/object\/authenticated\/kf-photos\/)/;
+  /** KaliteX'in kalite formu ve ölçüm fotoğrafı aynı oturumla, yalnız okuma (kabuk/paket.js: LVD ölçümleri). Döner: yanıt */
+  function kaliteOku(yol) {
+    if (!kullanilabilir() || !KALITE_OKUMA.test(yol)) return Promise.reject(hesapHatasi('yetki', 'Bu veri hesaptan okunamaz.'));
+    return istek(yol);
+  }
+
   /* ─── Giriş ve çıkış ───────────────────────────────────── */
 
   function giris() {
@@ -328,5 +335,5 @@
     return esitle(true);
   }
 
-  window.DocxGoogle = { durum, giris, cikis, esitle, degisti, reddedildi, kur, karar, TURLER, SB_URL, SB_KEY };
+  window.DocxGoogle = { durum, giris, cikis, esitle, degisti, reddedildi, kaliteOku, kur, karar, TURLER, SB_URL, SB_KEY };
 })();

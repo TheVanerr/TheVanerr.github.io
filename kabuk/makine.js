@@ -9,6 +9,8 @@
    Uygulamaların veritabanına yazılmaz; var olmayan veritabanı oluşturulmaz. Yol kuralları: kabuk/makine-cekirdek.js
    Makine kaydı (docx-veri/docx/makineler/<seri>.json; ekranı kabuk/kayit.js): makinenin kimliği tek yerde. Belge değildir;
    varsa başlıktaki model ve firma ondan gelir, denetime kimliğin sahibi olarak girer. Belgesi olmayan makine de listededir.
+   Standart paket (makine-cekirdek > PAKET; penceresi kabuk/paket.js): standart makinenin hazır belge seti. Listede ve sayılarda
+   yoktur; listenin altından kendi sayfası açılır (Belgeler, Denetim).
    Belgenin zamanı depodaki son kaydıdır (commit; degisimleriOku), gönderilmemiş değişiklik varsa onun zamanı. Ana ekran
    (kabuk/masa.js) aynı makineleri buradan okur, kendi taraması yoktur.
    Denetim sekmesi: belgeler aynı kaynaklardan okunur, belgeler arası çelişkiler madde madde sıralanır
@@ -58,6 +60,7 @@
 
   let kabuk = null; // { uygulamalar: Map id → { ad, simge }, belgeAc(id, ac) } — kabuk.js verir
   let makineler = [];
+  let paketler = []; // standart paketler: makineyle aynı biçimde, tanımı paket alanında
   let taranmis = false;
   let tarama = null;
   let okumaSayisi = 0; // biten okuma (tara)
@@ -74,6 +77,12 @@
   const sakla = (anahtar, deger) => { try { localStorage.setItem(anahtar, deger); } catch (e) { /* yalnız bu oturumda */ } };
   const DC = () => window.DocxDenetimCekirdek; // model özü (aile + bölme + boyut) denetim çekirdeğinden
   const modelOzu = (m) => (DC() && DC().modelOzu ? DC().modelOzu(m) : null);
+  const hepsi = () => makineler.concat(paketler);
+  /** Makine ya da standart paket; bilinmiyorsa null */
+  const makineBul = (seri) => hepsi().find((x) => x.seri === seri) || null;
+  const paketAdi = (p) => (p.paket ? p.paket.ad : p.model || p.seri);
+  /** İzde ve pencere adında serinin yanında yazan */
+  const modelYazisi = (m) => (C.paketMi(m) ? `${paketAdi(m)} standart paketi` : m.model || '');
 
   /* ─── Yardımcılar ──────────────────────────────────────── */
 
@@ -285,16 +294,17 @@
     }
     const yollar = new Map();
     yollar.gorunumler = new Map(); // LayoutX: kart resimleri (views/view_iso.png) → { sha, boyut }
-    const icindenOkunan = []; // içeriği de gereken küçük dosyalar: makine kaydı, seri numarası yalnız içinde yazan layout
+    const tanimMi = (yol) => !!(C.kayitSerisi(k.uygulama, yol) || C.paketSerisi(k.uygulama, yol));
+    const icindenOkunan = []; // içeriği de gereken küçük dosyalar: makine kaydı, paketin tanımı, seri numarası yalnız içinde yazan layout
     for (const e of (agac && agac.tree) || []) {
       if (e.type !== 'blob') continue;
       if (C.gorunumMu(k.uygulama, e.path)) yollar.gorunumler.set(e.path, { sha: e.sha, boyut: e.size || 0 });
       if (C.eslestir(k.uygulama, e.path)) yollar.set(e.path, { sha: e.sha, boyut: e.size || 0 });
-      else if (C.seriIcerikGerekir(k.uygulama, e.path) || C.kayitSerisi(k.uygulama, e.path)) icindenOkunan.push(e);
+      else if (C.seriIcerikGerekir(k.uygulama, e.path) || tanimMi(e.path)) icindenOkunan.push(e);
     }
     await Promise.all(icindenOkunan.map(async (e) => {
       const icerik = await depoIcerigi(d, e.sha);
-      if (C.kayitSerisi(k.uygulama, e.path) || (icerik && C.eslestir(k.uygulama, e.path, icerik))) yollar.set(e.path, { sha: e.sha, boyut: e.size || 0, icerik });
+      if (tanimMi(e.path) || (icerik && C.eslestir(k.uygulama, e.path, icerik))) yollar.set(e.path, { sha: e.sha, boyut: e.size || 0, icerik });
     }));
     return yollar;
   }
@@ -513,16 +523,17 @@
     const kayitlar = [];
     for (const k of KAYNAKLAR) {
       const d = durumlar.get(k.uygulama);
-      kayitlar.push(...C.birlestir(k.uygulama, d.yerel, k.kayit ? denemelerle(d.uzak) : d.uzak));
+      const uzak = k.kayit ? denemelerle(d.uzak) : d.uzak || (k.uygulama === KILAVUZ ? inmeyenKilavuzlar() : null);
+      kayitlar.push(...C.birlestir(k.uygulama, d.yerel, uzak));
     }
-    makineler = C.topla(kayitlar);
+    ({ makineler, paketler } = C.paketleriAyir(C.topla(kayitlar), kayitlar));
     if (!MC) return;
     // Bu tarayıcıda ilk açılış: depodaki kayıtlar okunana kadar bu cihazdaki kopyanın (indirme) zamanı tarih diye yazılmaz
     if (!zamanlar) {
       zamanlar = ayarOku(ZAMAN_ANAHTARI);
       zamanOkundu = Object.keys(zamanlar).length > 0 || !ortakAnahtar();
     }
-    for (const m of makineler) {
+    for (const m of hepsi()) {
       for (const b of m.belgeler) {
         const z = depodakiDegisim(b);
         b.klasorde = klasorFarki(b, z);
@@ -549,6 +560,33 @@
     kilavuzKlasorleri = new Map(((agac && agac.tree) || []).filter((e) => e.type === 'tree').map((e) => [e.path, e.sha]));
     kilavuzOkuma = Date.now();
   }
+
+  /** Depodaki kılavuz klasörleri okunur (eskimişse yeniden); okunamazsa hata */
+  async function kilavuzAgaciOku() {
+    if (kilavuzKlasorleri && Date.now() - kilavuzOkuma <= DEPO_ESKIME_MS) return;
+    const dep = belgeDeposu({ uygulama: KILAVUZ });
+    kilavuzAgaciAl(await gh(`${depoKoku(dep)}/git/trees/HEAD:${KILAVUZ}/projects`, dep.token, true));
+    hesapla(); // yalnız depoda duran kılavuz listeye girer (inmeyenKilavuzlar)
+  }
+
+  /** Standart paketlerin ve paketi tanımlanan makinelerin kılavuzu depoya yazılır, bilgisayardaki klasöre guncelle.cmd ile iner.
+      O zamana kadar listede depodaki hâliyle durur: okuması depodan; açmak ve PDF'i için inmesi gerekir.
+      Döner: Map yol → { sha, boyut } | null */
+  function inmeyenKilavuzlar() {
+    const { yerel } = durumlar.get(KILAVUZ);
+    if (!yerel || !kilavuzKlasorleri) return null;
+    const kayitlar = denemelerle(durumlar.get(C.KAYIT.uygulama).uzak) || new Map();
+    const out = new Map();
+    for (const [ad, sha] of kilavuzKlasorleri) {
+      const yol = `projects/${ad}/`;
+      const e = yerel.has(yol) ? null : C.eslestir(KILAVUZ, yol);
+      if (!e) continue;
+      const k = kayitlar.get(C.kayitYolu(e.seri));
+      if ((k && k.icerik && k.icerik.paket) || C.paketMi({ seri: e.seri, firma: C.adCoz(ad).firma })) out.set(yol, { sha, boyut: 0 });
+    }
+    return out.size ? out : null;
+  }
+  const inmedi = (b) => b.uygulama === KILAVUZ && !b.yerel && b.uzak && !klasorSecilmedi();
 
   /** Belgenin depodaki yeri; kılavuzun uygulaması depoya bağlanmaz, klasörü ortak depodadır */
   function belgeDeposu(b) {
@@ -580,11 +618,8 @@
 
   async function degisimleriTara() {
     if (!ortakAnahtar()) return;
-    const belgeler = makineler.flatMap((m) => m.belgeler);
-    if (belgeler.some((b) => b.uygulama === KILAVUZ) && (!kilavuzKlasorleri || Date.now() - kilavuzOkuma > DEPO_ESKIME_MS)) {
-      const dep = belgeDeposu({ uygulama: KILAVUZ });
-      kilavuzAgaciAl(await gh(`${depoKoku(dep)}/git/trees/HEAD:${KILAVUZ}/projects`, dep.token, true));
-    }
+    if (hepsi().some((m) => C.paketMi(m) || (m.kayit && m.kayit.paket) || m.belgeler.some((b) => b.uygulama === KILAVUZ))) await kilavuzAgaciOku();
+    const belgeler = hepsi().flatMap((m) => m.belgeler);
     await Promise.all(belgeler.map(async (b) => {
       const imza = degisimImzasi(b);
       const dep = belgeDeposu(b);
@@ -604,7 +639,7 @@
     }));
     // Artık olmayan belgelerin kaydı atılır (bir kaynak okunamadıysa belge yok sayılmaz)
     if (taranmis && [...durumlar.values()].every((d) => !d.hata)) {
-      const var_ = new Set(makineler.flatMap((m) => m.belgeler.map((b) => b.id)));
+      const var_ = new Set(hepsi().flatMap((m) => m.belgeler.map((b) => b.id)));
       for (const id of Object.keys(zamanlar)) if (!var_.has(id)) delete zamanlar[id];
     }
     try { localStorage.setItem(ZAMAN_ANAHTARI, JSON.stringify(zamanlar)); } catch (e) { /* saklanamadı: yeniden sorulur */ }
@@ -637,7 +672,7 @@
       okumaSayisi += 1;
       ciz();
       // Açık makinenin denetimi belgeler bulunduktan sonra başlar (belgeleri değişmediyse önceki sonuç kalır)
-      const m = gorunen && makineler.find((x) => x.seri === gorunen);
+      const m = gorunen && makineBul(gorunen);
       if (m) denetimBaslat(m);
       else if (gorunen) denetimCiz(gorunen);
       degisimleriOku();
@@ -1004,6 +1039,18 @@
     kap.appendChild(izgara);
   }
 
+  /** Listenin altında standart paketler: her biri kendi sayfasına bağlantı */
+  function paketleriCiz() {
+    const kap = $('mkPaketler');
+    kap.hidden = !paketler.length;
+    kap.replaceChildren(el('span', 'mk-kaynaklar-ad', 'Standart paketler'), ...paketler.map((p) => {
+      const a = el('a', 'cip mk-kaynak', paketAdi(p));
+      a.href = `#makine/${p.seri}`;
+      a.title = 'Paketin belgelerini aç';
+      return a;
+    }));
+  }
+
   /* ─── Makinenin sayfası ─────────────────────────────────
      Başlık (seri, model, firma, toplu işler), kalan işler, sonra sekmeler. Sekme adreste yazar (#makine/<seri>/<sekme>,
      kabuk/gezinti.js > SEKMELER) ama tarayıcı geçmişine kayıt eklemez: geri tuşu bir önceki sayfaya döner. */
@@ -1015,6 +1062,7 @@
     { id: 'teknik', ad: 'Teknik dosya', kisa: 'Teknik', kap: 'mkTeknik' },
     { id: 'kilavuz', ad: 'Kılavuz verisi', kisa: 'Kılavuz', kap: 'mkKilavuz' }
   ];
+  const PAKET_SEKMELERI = ['belgeler', 'denetim']; // standart paketin sayfasında: kimliği, teslimi yoktur
   let sekme = SEKMELER[0].id;
 
   function sekmeSec(id, adresle) {
@@ -1036,11 +1084,11 @@
     if (gorunen && location.hash !== a) history.replaceState(history.state, '', a);
   }
 
-  function sekmeleriCiz() {
+  function sekmeleriCiz(sekmeler) {
     const kap = el('div', 'mk-sekmeler');
     kap.setAttribute('role', 'tablist');
     kap.setAttribute('aria-label', 'Makinenin bölümleri');
-    for (const x of SEKMELER) {
+    for (const x of sekmeler) {
       const d = el('button', 'mk-sekme');
       d.type = 'button';
       d.id = `mkSekme-${x.id}`;
@@ -1062,8 +1110,8 @@
       const yon = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (!yon) return;
       e.preventDefault();
-      const i = SEKMELER.findIndex((x) => x.id === sekme);
-      sekmeSec(SEKMELER[(i + yon + SEKMELER.length) % SEKMELER.length].id, true);
+      const i = sekmeler.findIndex((x) => x.id === sekme);
+      sekmeSec(sekmeler[(i + yon + sekmeler.length) % sekmeler.length].id, true);
       $(`mkSekme-${sekme}`).focus();
     });
     return kap;
@@ -1109,7 +1157,7 @@
     const s = makineSatiri(m);
     const odak = kap.contains(document.activeElement) ? document.activeElement.dataset.k : '';
     kap.replaceChildren();
-    for (const i of s.isler) {
+    for (const i of C.paketMi(m) ? [] : s.isler) { // paket onaylanmaz, teslim edilmez
       const c = el(i.tur === 'tamam' ? 'span' : 'button', `ms-is ${i.tur}`, i.metin);
       c.title = i.ipucu;
       if (i.tur !== 'tamam') {
@@ -1196,8 +1244,9 @@
     k.title = `${t.ad} · ${u.ad}\n${b.ad}${son.zaman ? `\nSon değişiklik: ${tarihYaz(son.zaman)}${son.mesaj ? ` · ${son.mesaj}` : ''}` : ''}`;
     k.addEventListener('click', () => belgeyiAc(b));
     kap.appendChild(k);
-    const onay = window.DocxOnay ? window.DocxOnay.satir(m, b) : null;
-    kap.appendChild(onay || el('div', 'mk-onay bos', t.pdf ? '' : 'Onay gerekmez'));
+    const paket = C.paketMi(m);
+    const onay = window.DocxOnay && !paket ? window.DocxOnay.satir(m, b) : null;
+    kap.appendChild(onay || el('div', 'mk-onay bos', t.pdf || paket ? '' : 'Onay gerekmez'));
     kap.appendChild(gecmisDugmesi(b));
     if (acikGecmis.has(b.id)) {
       gecmisOku(b); // belge bu arada değiştiyse yeni kayıtlarıyla (değişmediyse yeniden okunmaz)
@@ -1211,6 +1260,7 @@
     const cip = (metin, sinif, ipucu) => { const c = el('em', `cip ${sinif}`, metin); c.title = ipucu; return c; };
     if (b.bekliyor) return cip('Depoya gönderilmedi', 'uyari', 'Bu cihazda değişti; uygulama açıkken kendiliğinden gönderilir.');
     if (b.uzak && !b.yerel && KAYNAK.get(b.uygulama).vt && durumlar.get(b.uygulama).yerel) return cip('Bu cihaza inmedi', '', 'Depoda var; uygulama açılınca bu cihaza iner.');
+    if (inmedi(b)) return cip('Bu bilgisayara inmedi', '', 'docx-veri\'de var; guncelle.cmd bu bilgisayardaki klasöre indirir.');
     if (b.klasorde === 'yeni') return cip('Depoya gönderilmedi', 'uyari', 'Kılavuzun değişikliği yalnız bu bilgisayardaki klasörde; docx-veri\'ye git ile gönderilir.');
     if (b.klasorde) return cip('Bu bilgisayardaki kopya eski', '', 'docx-veri\'de kılavuzun daha yeni hâli var; guncelle.cmd bu bilgisayara indirir.');
     return null;
@@ -1355,18 +1405,23 @@
 
   function basligiCiz(m) {
     const bas = el('div', 'mk-detay-bas');
-    resimler = C.kartResimleri(makineler, (yol) => !!gorunumBilgisi(yol), modelOzu);
+    const paket = C.paketMi(m);
+    resimler = C.kartResimleri(paket ? paketler : makineler, (yol) => !!gorunumBilgisi(yol), modelOzu);
     const r = resimler.get(m.seri);
     // Seri numarasından tahmin edilen modelin görünüşü başlıkta gösterilmez: burada makinenin kendisi beklenir
     if (r && r.benzer !== 'tahmin') bas.appendChild(resimAlani(r, 'LayoutX görünüşü (STEP modelinden)'));
     const ad = el('div', 'mk-bas-ad');
-    ad.appendChild(el('h1', 'mk-baslik', m.seri));
+    ad.appendChild(el('h1', 'mk-baslik', paket ? paketAdi(m) : m.seri));
     const alt = el('div', 'mk-detay-alt');
-    alt.appendChild(el('strong', '', m.model || 'Model yazılmamış'));
-    if (m.firma) alt.appendChild(el('span', '', m.firma));
+    alt.appendChild(el('strong', '', paket ? 'Standart paket' : m.model || 'Model yazılmamış'));
+    if (paket) alt.appendChild(el('span', '', m.paket ? m.paket.anlatir : 'Paketin tanımı okunamadı: makinelere tanımlanamaz'));
+    else if (m.firma) alt.appendChild(el('span', '', m.firma));
     ad.appendChild(alt);
     bas.appendChild(ad);
     const dugmeler = el('div', 'mk-bas-dugmeler');
+    // Standart paket: modeli bir pakete uyan makinede eksik belgeler tek seferde (kabuk/paket.js); belgeler okunmadan bilinmez
+    const sp = window.DocxPaket && taranmis && !paket ? window.DocxPaket.tanimlaDugmesi(m, `btn btn-sm${m.belgeler.length ? '' : ' btn-primary'}`) : null;
+    if (sp) dugmeler.appendChild(sp);
     // Toplu PDF: bütün belgeler yeniden üretilip "<seri>-<FİRMA>-<MODEL> TECHNICAL DOCUMENTS" klasörüne (kabuk/toplu-pdf.js)
     if (window.DocxTopluPdf && C.topluPlan(m).length) {
       const tp = el('button', 'btn btn-sm btn-primary mk-toplu', 'Toplu PDF');
@@ -1376,15 +1431,19 @@
       dugmeler.appendChild(tp);
     }
     // Toplu onay: PDF'i olan bütün belgeler sırayla Drive'a (kabuk/onay.js); tek belge kendi satırındaki düğmeyle
-    const to = window.DocxOnay && window.DocxOnay.topluDugme ? window.DocxOnay.topluDugme(m) : null;
+    const to = window.DocxOnay && window.DocxOnay.topluDugme && !paket ? window.DocxOnay.topluDugme(m) : null;
     if (to) dugmeler.appendChild(to);
-    if (MC) dugmeler.appendChild(gorevDugmesi(m, 'hepsi'));
+    if (MC && !paket) dugmeler.appendChild(gorevDugmesi(m, 'hepsi'));
     bas.appendChild(dugmeler);
     return bas;
   }
 
   function belgeleriCiz(m) {
     const kap = el('section');
+    const paket = C.paketMi(m);
+    const P = window.DocxPaket;
+    const ust = paket ? el('p', 'mk-paket', 'Buradaki değişiklik yalnız bundan sonra tanımlanan makinelere girer; önceden tanımlananların belgeleri değişmez.') : P ? P.serit(m) : null;
+    if (ust) kap.appendChild(ust);
     for (const grup of C.GRUPLAR) {
       const belgeler = m.belgeler.filter((b) => C.TUR.get(b.tur).grup === grup);
       if (!belgeler.length) continue;
@@ -1395,15 +1454,18 @@
     }
     // İlk okuma bitmeden "yok" denmez: kaynaklar sırayla okunur, belge az sonra gelebilir
     if (!taranmis) kap.appendChild(el('p', 'mk-eksik', 'Belgeler okunuyor…'));
-    const eksik = taranmis ? C.TURLER.filter((t) => !m.turler.includes(t.id)) : [];
+    const eksik = taranmis && !paket ? C.TURLER.filter((t) => !m.turler.includes(t.id)) : [];
     if (eksik.length) {
       const K = window.DocxKayit;
+      const uymayan = P ? P.uymayan(m) : ''; // serisinin paketi var, makineye uyan yok
       if (!m.belgeler.length) {
         const bos = el('div', 'panel mk-bos');
-        bos.append(el('strong', '', 'Bu makinenin henüz belgesi yok.'),
-          el('p', '', 'Aşağıdan bir belge başlatın: uygulaması yeni belge ekranında açılır, seri numarası, müşteri ve model kendiliğinden yazılır.'));
+        bos.append(el('strong', '', 'Bu makinenin henüz belgesi yok.'), el('p', '', P && P.uyan(m)
+          ? 'Bu modelin standart paketi var: yukarıdaki "Standart paketi tanımla" paketin belgelerini bu makine için oluşturur. Aşağıdan tek tek de başlatılabilir.'
+          : 'Aşağıdan bir belge başlatın: uygulaması yeni belge ekranında açılır, seri numarası, müşteri ve model kendiliğinden yazılır.'));
         kap.appendChild(bos);
       }
+      if (uymayan) kap.appendChild(el('p', 'mk-eksik', uymayan));
       const p = el('div', 'mk-eksik');
       p.appendChild(el('span', 'mk-eksik-ad', m.belgeler.length ? 'Bu makinede henüz yok' : 'Yeni belge'));
       for (const t of eksik) {
@@ -1433,7 +1495,7 @@
     const kaydirma = $('makine').scrollTop;
     const odak = kap.contains(document.activeElement) ? document.activeElement.dataset.k || '' : '';
     kap.replaceChildren();
-    const m = makineler.find((x) => x.seri === seri);
+    const m = makineBul(seri);
     // Makinelere dönüş üst çubuktaki izden (Ana ekran › Makineler › seri)
     if (!m) {
       kap.appendChild(el('h1', 'mk-baslik', seri));
@@ -1453,9 +1515,11 @@
     }
     const kalan = el('div', 'mk-kalan');
     kalan.id = 'mkKalan';
-    kap.append(basligiCiz(m), kalan, sekmeleriCiz());
+    const paket = C.paketMi(m);
+    const sekmeler = paket ? SEKMELER.filter((x) => PAKET_SEKMELERI.includes(x.id)) : SEKMELER;
+    kap.append(basligiCiz(m), kalan, sekmeleriCiz(sekmeler));
     const icerik = { belgeler: belgeleriCiz(m), denetim: el('section'), kunye: el('section'), teknik: el('section'), kilavuz: el('section') };
-    for (const x of SEKMELER) {
+    for (const x of sekmeler) {
       const b = icerik[x.id];
       b.id = x.kap;
       b.className = 'mk-panel';
@@ -1463,15 +1527,17 @@
       b.setAttribute('aria-labelledby', `mkSekme-${x.id}`);
       kap.appendChild(b);
     }
-    sekmeSec(sekme);
-    kunyeDoldur($('mkKunye'), m);
-    teknikDoldur($('mkTeknik'), m);
+    sekmeSec(sekmeler.some((x) => x.id === sekme) ? sekme : '');
     denetimDoldur($('mkDenetim'), m);
-    kilavuzDoldur($('mkKilavuz'), m);
+    if (!paket) {
+      kunyeDoldur($('mkKunye'), m);
+      teknikDoldur($('mkTeknik'), m);
+      kilavuzDoldur($('mkKilavuz'), m);
+    }
     kalanCiz(m);
     if (kaydirma) $('makine').scrollTop = kaydirma;
     if (odak) odakla(kap, odak);
-    onaylariOku([m]).then(() => kalanCiz(m));
+    if (!paket) onaylariOku([m]).then(() => kalanCiz(m));
     denetimBaslat(m);
   }
 
@@ -1483,7 +1549,7 @@
     $('mkDurum').textContent = tarama && taranmis ? 'yenileniyor…' : '';
     $('mkListeAlani').hidden = gorunen !== null;
     $('mkDetay').hidden = gorunen === null;
-    const m = gorunen === null ? null : makineler.find((x) => x.seri === gorunen);
+    const m = gorunen === null ? null : makineBul(gorunen);
     // Boş liste ve bulunamayan makinede mesaj okumanın bitip bitmediğine bağlı
     const bos = gorunen === null ? !makineler.length : !m;
     const lx = durumlar.get('layoutx');
@@ -1493,15 +1559,15 @@
     const liste = gorunen === null ? [tercih, [...onaylar].map(([id, d]) => [id, d.durum]), ozetSayaci, new Date().toDateString()] : [];
     const imza = JSON.stringify([gorunen, liste, gorunumImza, taranmis, bos && taranmis && !tarama,
       durumlar.get('documentx').klasor,
-      makineler.map((x) => [x.seri, x.model, x.firma, x.son, x.kayitBelgesi ? x.kayitBelgesi.dosyalar[0].sha : x.kayitBozuk,
+      hepsi().map((x) => [x.seri, x.model, x.firma, x.son, x.kayitBelgesi ? x.kayitBelgesi.dosyalar[0].sha : x.kayitBozuk, x.paket || null,
         x.belgeler.map((b) => [b.id, b.bekliyor, b.yerel, b.uzak, b.klasorde, b.degisim || b.zaman])])]);
     if (imza !== sonImza) {
       sonImza = imza;
-      if (gorunen === null) listeyiCiz();
+      if (gorunen === null) { listeyiCiz(); paketleriCiz(); }
       else detayiCiz(gorunen);
     }
     if (gorunen === null) listeyiTamamla();
-    document.title = gorunen === null ? 'Makineler · DOCX' : `${gorunen}${m && m.model ? ` · ${m.model}` : ''} · DOCX`;
+    document.title = gorunen === null ? 'Makineler · DOCX' : `${gorunen}${m && modelYazisi(m) ? ` · ${modelYazisi(m)}` : ''} · DOCX`;
     if (kabuk && kabuk.izGuncelle) kabuk.izGuncelle(); // üst çubuktaki izde makinenin modeli
   }
 
@@ -1610,7 +1676,7 @@
       if (d.kok) {
         try { return await klasordenOku(d.kok, yol); } catch (e) { /* klasörde yok: depoya bakılır */ }
       }
-      const dep = d.ayar;
+      const dep = d.ayar || (inmedi(b) ? belgeDeposu(b) : null);
       if (!dep) return null;
       const dosya = b.dosyalar.find((f) => f.yol === yol && f.sha);
       if (!dosya) return sinirli(() => ghHam(`${depoKoku(dep)}/contents/${depoYolu(dep, yol)}`, dep.token));
@@ -1627,7 +1693,7 @@
       if (d.kok) {
         try { return await klasordenListe(d.kok, klasor); } catch (e) { /* klasörde yok */ }
       }
-      const dep = d.ayar;
+      const dep = d.ayar || (inmedi(b) ? belgeDeposu(b) : null);
       if (!dep) return null;
       const v = await sinirli(() => gh(`${depoKoku(dep)}/contents/${depoYolu(dep, klasor)}`, dep.token, true));
       return Array.isArray(v) ? v.filter((e) => e.type === 'file').map((e) => e.name) : null;
@@ -1693,19 +1759,21 @@
 
   const icerikAdresi = (dep, yol) => `${depoKoku(dep)}/contents/${depoYolu(dep, yol)}`;
 
-  /** GitHub içerik API'sine yazma (PUT) ya da silme (DELETE). Döner: yanıtın gövdesi; hata anlaşılır yazıyla (test modunda
-      hatanın testModu alanı true: sunucu yazmayı 403 ile çevirir, araclar/test-koruma.js) */
-  async function icerikIstegi(dep, yol, yontem, govde) {
+  /** GitHub'a yazma isteği (PUT, DELETE, POST, PATCH). Döner: yanıtın gövdesi; hata anlaşılır yazıyla (test modunda hatanın
+      testModu alanı true: sunucu yazmayı 403 ile çevirir, araclar/test-koruma.js). gonder: fetch'in yerine (test modunda paket
+      tanımlamanın deneme ucu) */
+  async function yazmaIstegi(dep, adres, yontem, govde, gonder) {
     const ctrl = new AbortController();
-    const zaman = setTimeout(() => ctrl.abort(), ZAMAN_ASIMI_MS);
+    const body = JSON.stringify(govde);
+    const zaman = setTimeout(() => ctrl.abort(), ZAMAN_ASIMI_MS + body.length / 20); // büyük gövde yavaş bağlantıda (20 KB/sn) da gitsin
     let res;
     let j;
     try {
-      res = await fetch(icerikAdresi(dep, yol), {
+      res = await (gonder || fetch)(adres, {
         method: yontem,
         cache: 'no-store',
         headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${dep.token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(govde),
+        body,
         signal: ctrl.signal
       });
       j = await res.json().catch(() => null);
@@ -1715,7 +1783,8 @@
       clearTimeout(zaman);
     }
     if (res.ok) return j || {};
-    if (res.status === 409 || res.status === 422) throw degistiHatasi();
+    // 422: dosya ya da dal beklenen hâlinde değil; git nesnesi yazarken (ağaç, commit, blob) isteğin kendisi geçersizdir
+    if (res.status === 409 || (res.status === 422 && !/\/git\/(trees|commits|blobs)$/.test(adres))) throw degistiHatasi();
     if (res.status === 401) throw new Error('Erişim anahtarı geçersiz ya da süresi dolmuş');
     if (res.status === 403 && /^TEST MODU/.test((j && j.message) || '')) throw Object.assign(new Error('Test modu: depoya yazma kapalı'), { testModu: true });
     if (res.status === 403 || res.status === 404) throw new Error('Anahtarın bu depoya yazma izni yok (Contents: Read and write gerekli)');
@@ -1736,7 +1805,7 @@
       if (new TextDecoder().decode(simdi) !== eski) throw degistiHatasi();
     }
     const bayt = yeniBaytlar(metin, bomlu(simdi));
-    const j = await icerikIstegi(dep, yol, 'PUT', Object.assign({ message: mesaj, content: base64(bayt) }, varMi ? { sha: v.sha } : {}));
+    const j = await yazmaIstegi(dep, icerikAdresi(dep, yol), 'PUT', Object.assign({ message: mesaj, content: base64(bayt) }, varMi ? { sha: v.sha } : {}));
     return { kimlik: j.content && j.content.sha, boyut: bayt.length, commit: j.commit && j.commit.sha };
   }
 
@@ -1767,6 +1836,7 @@
     const k = KAYNAK.get(b.uygulama);
     const d = durumlar.get(b.uygulama);
     const ad = uygulamaBilgisi(b.uygulama).ad;
+    if (inmedi(b)) throw new Error(uretilemez(b));
     if (klasordeMi(b)) {
       if (!d.kok) throw new Error(`${ad} klasörü bu tarayıcıda açık değil; uygulamayı açıp klasörü seçin.`);
       await klasoreYaz(d.kok, yol, metin, eski);
@@ -1845,7 +1915,7 @@
       const dep = kayitDeposu();
       const v = await sinirli(() => gh(icerikAdresi(dep, yol), dep.token, true));
       try {
-        if (v && v.sha) await icerikIstegi(dep, yol, 'DELETE', { message: `docx: ${seri} makine kaydı silindi`, sha: v.sha });
+        if (v && v.sha) await yazmaIstegi(dep, icerikAdresi(dep, yol), 'DELETE', { message: `docx: ${seri} makine kaydı silindi`, sha: v.sha });
       } catch (e) {
         if (!e.testModu) throw e;
         deneme = true;
@@ -1887,6 +1957,11 @@
     for (const p of klasor.split('/').filter(Boolean)) h = await h.getDirectoryHandle(p);
     return h;
   }
+  /** docx-veri'nin kökü ortak anahtarla (onay kayıtları, paket tanımlama); anahtar yoksa null */
+  function ortakDepo() {
+    const token = ortakAnahtar();
+    return token ? { repo: ORTAK_DEPO, token, klasor: '', api: apiAdresi({ uygulama: 'docx' }, null) } : null;
+  }
   if (window.DocxOnay) {
     window.DocxOnay.baglan({
       degisti: onayDegisti,
@@ -1896,11 +1971,7 @@
         if (!d || d.durum !== 'bitti') return [];
         return d.sonuc.bulgular.filter((g) => g.seviye === 'celiski' && (!b || g.kayitlar.some((k) => DB.anaBelge(k.belge) === b.id))).map((g) => g.baslik);
       },
-      // Onay kaydı docx-veri'nin kökünde (docx/onaylar/): ortak anahtarla
-      ortakDepo: () => {
-        const token = ortakAnahtar();
-        return token ? { repo: ORTAK_DEPO, token, klasor: '', api: apiAdresi({ uygulama: 'docx' }, null) } : null;
-      },
+      ortakDepo,
       gh,
       depoKoku,
       depoBayt,
@@ -1942,6 +2013,7 @@
       klasorDosyalari: async (b, klasor, girer) => {
         const d = durumlar.get(b.uygulama);
         if (d && d.ayar && klasorSecilmedi()) return depoKlasoru(d.ayar, b, klasor, girer);
+        if (inmedi(b)) return depoKlasoru(belgeDeposu(b), b, klasor, girer);
         if (!d || !d.kok) return null;
         const out = [];
         const gez = async (h, onek) => {
@@ -1963,6 +2035,32 @@
     });
   }
 
+  /* ─── Standart paket (kabuk/paket.js): makine sayfasının depo yardımcıları ── */
+
+  if (window.DocxPaket) {
+    // Test modunda yazma test sunucusunun deneme ucuna gider: belgeler yalnız o oturumda görünür (araclar/test-koruma.js)
+    const denemeYaz = window.__docxTest ? window.__docxTest.denemeYaz : null;
+    window.DocxPaket.baglan({
+      bul: (seri) => makineler.find((x) => x.seri === seri) || null,
+      paketler: () => paketler,
+      kilavuzlariOku: kilavuzAgaciOku,
+      kimlik: kimlikOku,
+      ortakDepo, depoKoku, gh, ghHam, depoBayt, sinirli, base64, bildir,
+      yaz: (dep, adres, yontem, govde) => yazmaIstegi(dep, adres, yontem, govde, denemeYaz),
+      denemeMi: () => !!denemeYaz,
+      oku: (b, yol) => okuyucu.oku(b, yol),
+      /** Okunamayan kaynaklar: makinede hangi belgelerin olduğu bilinmeden paket tanımlanmaz */
+      okunamayan: () => KAYNAKLAR.filter((k) => durumlar.get(k.uygulama).hata).map((k) => uygulamaBilgisi(k.uygulama).ad),
+      /** Belgeler tek commit'te depoya yazıldı: kaynaklar yeniden okunur, makine yeni belgeleriyle görünür */
+      yazildi: async (seri) => {
+        denemeler.delete(C.kayitYolu(seri)); // kayıt da bu commit'te
+        if (tarama) await tarama;
+        await tara(true);
+        await degisimleriOku();
+      }
+    });
+  }
+
   /** Klasör belgesinin depodaki dosyaları [{ yol, sha }]; klasörün kimliği bilinmiyorsa null */
   async function depoKlasoru(dep, b, klasor, girer) {
     const k = b.dosyalar.find((f) => f.yol === klasor);
@@ -1973,6 +2071,7 @@
 
   /** Belgenin PDF'i bu tarayıcıda üretilemiyorsa nedeni ('' engel yok): kılavuzun kaynağı bilgisayardaki klasördür */
   function uretilemez(b) {
+    if (inmedi(b)) return 'Kılavuz docx-veri\'de hazır, bu bilgisayara henüz inmedi: önce guncelle.cmd\'yi çalıştırın';
     return b.uygulama === KILAVUZ && klasorSecilmedi()
       ? 'Kılavuzun PDF\'i ve onayı, kılavuz klasörünün olduğu bilgisayarda alınır (bu tarayıcıda DocumentX klasörü seçilmemiş)' : '';
   }
@@ -2042,8 +2141,10 @@
         durum.sonuc = r;
         durum.durum = 'bitti';
         ozetKaydet(m.seri, imza, r);
-        kilavuzHazirla(m, durum);
-        riskHazirla(m, durum);
+        if (!C.paketMi(m)) { // paketin sayfasında bu sekmeler yok
+          kilavuzHazirla(m, durum);
+          riskHazirla(m, durum);
+        }
         return durum;
       })
       .catch((e) => {
@@ -2187,11 +2288,13 @@
 
   /** Görünen makinenin denetimden çıkan bölümleri yeniden çizilir (sayfanın geri kalanı yerinde kalır) */
   function denetimCiz(seri) {
-    const m = gorunen === seri && $('mkDenetim') ? makineler.find((x) => x.seri === seri) : null;
+    const m = gorunen === seri && $('mkDenetim') ? makineBul(seri) : null;
     if (!m) return;
     denetimDoldur($('mkDenetim'), m);
-    kunyeDoldur($('mkKunye'), m);
-    teknikDoldur($('mkTeknik'), m);
+    if (!C.paketMi(m)) {
+      kunyeDoldur($('mkKunye'), m);
+      teknikDoldur($('mkTeknik'), m);
+    }
     kalanCiz(m);
   }
 
@@ -2676,7 +2779,7 @@
 
   /** Karşılaştırma ekranının makine sayfasından aldıkları: belgeler kimlikleriyle verilir (yeniden okumada nesneler yenilenir) */
   function karsilastirOrtami(seri) {
-    const makine = () => makineler.find((x) => x.seri === seri) || null;
+    const makine = () => makineBul(seri);
     const belge = (id) => C.belgeBul(makine(), id);
     const gerekli = (id) => { const b = belge(id); if (!b) throw new Error('Belge artık listede yok; sayfayı yenileyin.'); return b; };
     return {
@@ -2689,6 +2792,7 @@
         const b = belge(id);
         if (!b) return { yer: '', neden: 'Belge bulunamadı' };
         const d = durumlar.get(b.uygulama);
+        if (inmedi(b)) return { yer: '', neden: uretilemez(b) };
         if (klasordeMi(b)) return d.kok ? { yer: 'klasor', neden: '' } : { yer: '', neden: `${uygulamaBilgisi(b.uygulama).ad} klasörü bu tarayıcıda açık değil` };
         if (!d.ayar) return { yer: '', neden: `${uygulamaBilgisi(b.uygulama).ad} bu tarayıcıda GitHub deposuna bağlı değil` };
         return { yer: 'depo', neden: '' };
@@ -2790,6 +2894,10 @@
       pdfAc(b);
       return;
     }
+    if (inmedi(b)) { // uygulaması klasörden okur: henüz orada değil
+      bildir(`${uretilemez(b)}.`);
+      return;
+    }
     const bag = belgeBaglami(b) || baglam || null;
     if (window.DocxMasa) window.DocxMasa.acildi(b, bag);
     if (kilavuzPdfAcilir(b)) {
@@ -2809,10 +2917,10 @@
   /** Kabuğun üst çubuğundaki iz için: belge hangi makineden açıldı (Makineler › seri · model › belge türü) */
   function belgeBaglami(b) {
     // Kimlikle aranır: belgeler arkada yeniden okununca nesneler yenilenir, karttaki eski kalır
-    const m = makineler.find((x) => x.belgeler.some((y) => y.id === b.id));
+    const m = hepsi().find((x) => x.belgeler.some((y) => y.id === b.id));
     if (!m) return null;
     const t = C.TUR.get(b.tur);
-    return { seri: m.seri, model: m.model || '', tur: t ? t.ad : '' };
+    return { seri: m.seri, model: modelYazisi(m), tur: t ? t.ad : '' };
   }
 
   /* ─── Kabuğa açılan yüz ────────────────────────────────── */
@@ -2883,7 +2991,7 @@
     goster,
     yenile,
     /** Kabuğun izi için: makinenin seri, model ve firması (okunmadıysa null) */
-    bilgi: (seri) => { const m = makineler.find((x) => x.seri === seri); return m ? { seri: m.seri, model: m.model || '', firma: m.firma || '' } : null; },
+    bilgi: (seri) => { const m = makineBul(seri); return m ? { seri: m.seri, model: modelYazisi(m), firma: m.firma || '' } : null; },
     // Ana ekran (kabuk/masa.js): makineler burada okunur, orada gösterilir
     tara: (depoda) => tara(!!depoda),
     degisimler: degisimleriOku,
@@ -2904,7 +3012,7 @@
     kaydiSil,
     bildir,
     // Testler için
-    durum: () => ({ makineler, durumlar, taranmis, taraniyor: !!tarama }),
+    durum: () => ({ makineler, paketler, durumlar, taranmis, taraniyor: !!tarama }),
     denetim: (seri) => denetimler.get(seri) || null,
     bekle: () => tarama || Promise.resolve()
   };

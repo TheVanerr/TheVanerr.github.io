@@ -63,6 +63,7 @@ function supabase({ tablo = true, duzenleyici = true, email = 'ornek@ornek.com' 
       s.satirlar.set(g.ad, g.deger);
       return yanit(201);
     }
+    if (yol === '/rest/v1/kf_forms') return yanit(200, [{ id: 'form1' }]);
     return yanit(404, {});
   };
   return s;
@@ -321,6 +322,26 @@ test('kilit beklenirken başka pencere yenilediyse onun jetonu kullanılır (yen
   await d.hazir;
   assert.ok(!sb.istekler.some((i) => i.yol === '/auth/v1/token'), 'eski yenileme jetonu harcanmaz');
   assert.equal(d.kayit('docx_google').token, 'BASKA');
+});
+
+test('kalite formu aynı oturumla okunur (jeton yenilenerek); başka tablo ve yazma istenemez, oturumsuz ve test modunda kapalı', async () => {
+  const sb = supabase();
+  const c = cihaz(sb, { depo: acikOturum() });
+  await c.hazir;
+  sb.gecerli.clear();
+  const r = await c.G.kaliteOku('/rest/v1/kf_forms?select=id');
+  assert.deepEqual(await r.json(), [{ id: 'form1' }]);
+  const son = sb.istekler[sb.istekler.length - 1];
+  assert.deepEqual([son.yol, son.method, son.headers.Authorization], ['/rest/v1/kf_forms', 'GET', 'Bearer JETON2']);
+  const once = sb.istekler.length;
+  for (const yol of ['/rest/v1/docx_ayarlar?select=ad', '/rest/v1/kf_forms_yedek?select=id', '/storage/v1/object/kf-photos/a.jpg', '/auth/v1/user', 'https://ornek.com/rest/v1/kf_forms?']) {
+    await assert.rejects(() => c.G.kaliteOku(yol), /okunamaz/, yol);
+  }
+  assert.equal(sb.istekler.length, once, 'istek de atılmaz');
+  const oturumsuz = cihaz(supabase());
+  await oturumsuz.hazir;
+  await assert.rejects(() => oturumsuz.G.kaliteOku('/rest/v1/kf_forms?select=id'), /yeniden giriş yapın/);
+  await assert.rejects(() => cihaz(supabase(), { test: true, depo: acikOturum() }).G.kaliteOku('/rest/v1/kf_forms?select=id'), /okunamaz/);
 });
 
 test('oturum bitti: yeniden giriş istenir, anahtarlar silinmez; sunucu hatasında ve ağ yokken oturum kalır', async () => {

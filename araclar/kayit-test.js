@@ -17,6 +17,7 @@ const D = require(path.join(KOK, 'kabuk', 'denetim-belgeler.js'));
 const DC = require(path.join(KOK, 'kabuk', 'denetim-cekirdek.js'));
 const Z = require(path.join(KOK, 'kabuk', 'duzelt-cekirdek.js'));
 const O = require(path.join(__dirname, 'ornek-makine.js'));
+const { sahteSayfa } = require(path.join(__dirname, 'sahte-sayfa.js'));
 
 const testler = [];
 const test = (ad, fn) => testler.push([ad, fn]);
@@ -309,34 +310,6 @@ test('kabuk: betikler sırayla yüklenir, düğmeler sayfada, çerçeveler bağl
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
 const FARK = 'Kaydedilmedi: kayıt bu arada başka yerde değişmiş.';
 
-function sahteSayfa() {
-  class Oge {
-    constructor(tag) { Object.assign(this, { tagName: tag.toUpperCase(), cocuklar: [], ata: null, dinleyici: {}, ozellik: {}, value: '', yazi: '', className: '', hidden: false, disabled: false, readOnly: false, type: '', id: '', open: false }); }
-    get selectionEnd() { return this.value.length; }
-    get textContent() { return this.yazi + this.cocuklar.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
-    set textContent(v) { this.yazi = String(v); this.cocuklar = []; }
-    get ownerDocument() { return belge; }
-    get isConnected() { let e = this; while (e.ata) e = e.ata; return e === belge.body; }
-    append(...x) { for (const c of x) { if (typeof c !== 'string') c.ata = this; this.cocuklar.push(c); } }
-    prepend(...x) { for (const c of x) c.ata = this; this.cocuklar.unshift(...x); }
-    appendChild(c) { this.append(c); return c; }
-    remove() { if (this.ata) this.ata.cocuklar = this.ata.cocuklar.filter((c) => c !== this); this.ata = null; }
-    setAttribute(k, v) { this.ozellik[k] = v; }
-    removeAttribute(k) { delete this.ozellik[k]; }
-    addEventListener(t, f) { (this.dinleyici[t] = this.dinleyici[t] || []).push(f); }
-    dispatchEvent(e) { if (!e.target) e.target = this; for (let n = this; n; n = e.bubbles ? n.ata : null) for (const f of n.dinleyici[e.type] || []) f(e); }
-    hepsi() { return this.cocuklar.filter((c) => typeof c !== 'string').flatMap((c) => [c, ...c.hepsi()]); }
-    querySelector(s) { return this.hepsi().find((e) => `#${e.id}` === s) || null; }
-    closest() { return null; }
-    focus() { /* odak denenmez */ }
-    showModal() { this.open = true; }
-    close() { if (this.open) { this.open = false; this.dispatchEvent({ type: 'close' }); } }
-  }
-  const belge = { createElement: (t) => new Oge(t), body: null, defaultView: null };
-  belge.body = new Oge('body');
-  return belge;
-}
-
 /** depo: { metin (null: kayıt yok), okuma / yazma: sıradaki isteğin hatası }. makineler: listede duran makineler; gecikme: her istek (ms) */
 function kayitPenceresi({ depo, makineler = [], gecikme = 0 }) {
   const kaynak = oku('kabuk/makine.js').replace(/\r\n/g, '\n');
@@ -355,7 +328,7 @@ function kayitPenceresi({ depo, makineler = [], gecikme = 0 }) {
     yeniBaytlar: (m) => Buffer.from(m), bomlu: () => false, base64: (b) => Buffer.from(b).toString('base64'),
     ghHam: async () => { await bekle(gecikme); hata('okuma'); return depo.metin; },
     gh: async () => { await bekle(gecikme); return depo.metin === null ? null : { sha: sha(depo.metin), encoding: 'base64', content: Buffer.from(depo.metin).toString('base64') }; },
-    icerikIstegi: async (d, y, yontem, g) => {
+    yazmaIstegi: async (d, y, yontem, g) => {
       await bekle(gecikme);
       hata('yazma');
       assert.strictEqual(g.sha, depo.metin === null ? undefined : sha(depo.metin), 'dosya kimliğiyle yazılır');
@@ -383,7 +356,7 @@ function kayitPenceresi({ depo, makineler = [], gecikme = 0 }) {
   vm.runInContext(oku('kabuk/kayit.js'), ortam);
   const pen = () => document.body.cocuklar.find((x) => x.tagName === 'DIALOG') || null;
   return Object.assign(c, {
-    pen, ac: (seri) => window.DocxKayit.ac(seri),
+    pen, ac: (seri, sonra) => window.DocxKayit.ac(seri, sonra),
     kutu: (id) => pen().querySelector(`#${id}`),
     durum: () => pen().hepsi().find((e) => /^ky-durum/.test(e.className)).textContent,
     ad: () => pen().hepsi().find((e) => /^ky-ad/.test(e.className)).textContent,
@@ -494,6 +467,32 @@ test('pencere: kaydederken tarayıcı kapatırsa (ikinci Esc) sonuç bildirilir,
   await bekle(80);
   assert.ok(p.pen(), 'eski pencerenin işi yenisini kapatmaz');
   assert.deepStrictEqual(p.bildirimler, ['Makine kaydı kaydedilemedi: GitHub zamanında yanıt vermedi']);
+});
+
+test('pencere: makineye tanımlanan standart paket kayıt düzeltilince kaybolmaz', async () => {
+  const p = kayitPenceresi({ depo: { metin: C.kayitMetni(Object.assign({}, KAYIT, { paket: '9900001' })) } });
+  p.ac('1234567');
+  await bekle(10);
+  p.yaz('kyYil', '2025');
+  await p.kaydet();
+  assert.deepStrictEqual([p.depoda().yil, p.depoda().paket], ['2025', '9900001']);
+});
+
+test('pencere: kaydedilince ardındaki iş başlar (standart paketin penceresi); yazılamazsa ya da vazgeçilirse başlamaz', async () => {
+  const p = kayitPenceresi({ depo: { metin: KAYITLI(), yazma: 'bağlantı koptu' } });
+  let say = 0;
+  const sonra = () => { assert.strictEqual(p.pen(), null, 'önce kayıt penceresi kapanır'); say += 1; };
+  p.ac('1234567', sonra);
+  await bekle(10);
+  p.yaz('kyYil', '2027');
+  await p.kaydet();
+  assert.ok(p.pen() && say === 0, 'yazılamadı');
+  await p.kaydet();
+  assert.deepStrictEqual([p.depoda().yil, say], ['2027', 1]);
+  p.ac('1234567', sonra);
+  await bekle(10);
+  p.pen().hepsi().find((e) => e.textContent === 'Vazgeç').click();
+  assert.deepStrictEqual([p.pen(), say], [null, 1]);
 });
 
 test('pencere: belgesi olan makinenin adı değişince PDF ve Drive adının değişeceği söylenir', async () => {

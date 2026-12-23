@@ -121,6 +121,13 @@ kopyalar; Claude'a yapıştırılır.
   bulunması gereken maddelerdir: pakette tehlikenin fazından önerilen kılavuz bölümüne göre (EN / DE çevirileriyle), KKD
   geçenler işaretli; açık **[Ö]** önlemleri ve risk analizindeki işaretler (standart makine sembolleriyle eşleşmesi) ayrıca
   listelenir. Makine sayfasında sayıları görünür.
+- **Standart paketi tanımla:** standart makinelerin (LYM 950 / 1150 / 1350 / 1500 ve KBN 1B P OTO serisi) belgeleri hazırdır.
+  Makinenin kaydı açıldıktan sonra sayfasındaki düğmeye basılır, yalnız sevk tarihi yazılır: makinede olmayan belgeler
+  (layout, P&ID, pnömatik, BOM, risk analizi, LVD raporu, kılavuz) makinenin adı ve seri numarasıyla eklenir, garanti belgesi
+  ve CE beyanı sevk tarihiyle oluşur. Makinede olan belge değişmez; elektrik şeması ve pano listesi pakette yoktur. LVD
+  ölçümleri KaliteX kalite formundan gelir; form tamam değilse rapor ölçümsüz eklenir, ölçümler sonra aynı sayfadan alınır
+  (fotoğrafları için Google ile giriş gerekir). Paketlerin kendisi makine listesinin altındaki bağlantılardan açılır ve
+  düzeltilir; değişiklik yalnız bundan sonra tanımlanan makinelere girer.
 - Layout klasörü yalnız modelle adlandırılmışsa (`KBN 2B 1650`) makineye dosyadaki seri numarasıyla (`makine.seri_no`) bağlanır.
 - Kurallar `kabuk/makine-cekirdek.js` (test: `node araclar/makine-test.js`), sayfa `kabuk/makine.js`. Uygulamalar
   doğrudan bağlantıyı kendisi karşılar: BOMX `?proje=`, P&PX `#ac=pid|pnomatik&proje=`, R&AX `?ac=` / `?lvd=`,
@@ -132,7 +139,7 @@ kopyalar; Claude'a yapıştırılır.
 | `ortak/` | Ortak tema (`tema.css`) ve Dolfin logosu |
 | `manifest.webmanifest`, `sw.js` | DOCX'in uygulama olarak kurulması, çevrimdışı açılış |
 | `araclar/site-hazirla.mjs` | Yayın sitesi (aşağıda): DOCX `docx/` altında, ayrı adresli uygulamalar `araclar/siteler.mjs`, kök sayfalar `araclar/site-kok/` |
-| `araclar/makine-test.js`, `araclar/kayit-test.js` | Makine sayfası kurallarının ve makine kaydının testleri |
+| `araclar/makine-test.js`, `araclar/kayit-test.js`, `araclar/paket-test.js` | Makine sayfası kurallarının, makine kaydının ve standart paketin testleri |
 | `araclar/anahtar-test.js`, `araclar/google-test.js` | Veri bağlantısı ve Google ile giriş testleri |
 | `araclar/masa-test.js` | Ana ekran, makine listesinin süzgeçleri, belge geçmişi ve görev metni testi |
 | `araclar/dar-ekran-test.js`, `araclar/belge-bekle-test.js` | Belge sayfalarındaki ortak betiklerin testleri (dar ekran, belge doğrudan açılır) |
@@ -179,6 +186,8 @@ açılır (Chrome / Edge). Kapatmak için açılan siyah pencereyi kapatın.
 - **Salt okunur:** depoya yazma isteği gönderilmez (403), bilgisayardaki klasörlere yazılmaz (klasör yalnız okuma izniyle
   açılır; kaydetmeye kalkınca hata verir), tarayıcıda gerçek anahtar yoktur. `docx-veri` klasöründe hiçbir dosya değişmez
   (GitHub'dan gelen yeni veri geçici klasöre iner). Engellenen her yazma sol alttaki **TEST** düğmesinde sayılır.
+- **Standart paket denemesi:** "Standart paketi tanımla" burada da çalışır: belgeler yalnız o oturumda görünür (açılır, PDF'i
+  alınır), depoya yazılmaz; siyah pencere kapanınca silinir.
 - **KaliteX:** formlar girişsiz okunamadığı için test modunda günlük arşivdeki hâlleriyle görünür (`docx-veri/kalitex/veri`).
 - **Denemeler:** uygulamada yapılan değişiklikler yalnız bu test adresinde kalır; test modu her açılışta tarayıcıdaki
   test verisini siler, veri yeniden iner. DocumentX / SoftwareX klasörü ilk kullanımda bir kez seçilir.

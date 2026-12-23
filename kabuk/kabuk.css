@@ -292,7 +292,9 @@ button.ms-h:hover, a.ms-h:hover { background: var(--panel-3); border-color: var(
 .mk-kaynak.soluk { color: var(--faint); opacity: 0.8; }
 .mk-kaynak.okunuyor { color: var(--muted); border-style: dashed; }
 button.mk-kaynak { cursor: pointer; font: inherit; font-size: 11.5px; }
-button.mk-kaynak:hover { background: var(--panel-3); }
+a.mk-kaynak { text-decoration: none; }
+button.mk-kaynak:hover, a.mk-kaynak:hover { background: var(--panel-3); color: var(--text); }
+.mk-kaynaklar:not([hidden]) + .mk-kaynaklar { margin-top: 10px; }
 
 /* Gösterim: makineler / firmaya göre / modele göre */
 .mk-grup { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; height: 34px; }
@@ -410,6 +412,9 @@ button.mk-kaynak:hover { background: var(--panel-3); }
 .mk-gecmis .mk-zaman { margin: 0; font-size: 12px; color: var(--muted); }
 .mk-gecmis-mesaj { min-width: 0; overflow-wrap: anywhere; }
 .mk-gecmis a { font-size: 12px; }
+
+/* Standart paket: tanımlanmış makinede paketin adı ve ölçüm alma düğmesi; paketin kendi sayfasında açıklama */
+.mk-paket { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 12.5px; color: var(--muted); }
 
 .mk-eksik { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 18px 0 0; font-size: 12.5px; color: var(--faint); }
 .mk-eksik-ad { margin-right: 4px; }
@@ -779,6 +784,7 @@ button.mk-seviye:hover { filter: brightness(1.25); }
 .ky-giris[aria-invalid] { border-color: var(--dolfin); }
 .ky-not, .ky-hata { margin: 4px 0 0; font-size: 11.5px; color: var(--faint); }
 .ky-hata { color: var(--dolfin-text); }
+.ky-not.uyari { color: var(--warn-text); }
 .ky-alan:has([aria-invalid]) .ky-not { display: none; } /* hata ipucunun yerine geçer, pencere uzamaz */
 .ky-durum, .ky-ad { margin: 0; min-height: 1.45em; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
 .ky-ad { color: var(--muted); }

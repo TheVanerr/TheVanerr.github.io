@@ -13,8 +13,12 @@
      bilgisayardaki docx-veri kopyasının git nesnelerinden karşılanır. Varsayılan: GitHub'daki depo (main), açılışta ve
      uygulamalar sordukça en çok dakikada bir denetlenir; yeni nesneler docx-veri'ye değil geçici klasöre iner
      (docx-veri'de hiçbir dosya, dal ya da ref değişmez). --ref verilirse yalnız bilgisayardaki o ref okunur.
-   - Yazma: bu sunucuda yazan kod yoktur. GitHub'a yazma isteği (PUT/POST/PATCH/DELETE) her zaman 403; sitenin dosyalarına
-     yalnız GET/HEAD. Tarayıcıda gerçek anahtar da yoktur (koruma sahte ortak anahtar koyar).
+   - Yazma: bu sunucuda docx-veri'ye ya da GitHub'a yazan kod yoktur. GitHub'a yazma isteği (PUT/POST/PATCH/DELETE) 403;
+     sitenin dosyalarına yalnız GET/HEAD. Tarayıcıda gerçek anahtar da yoktur (koruma sahte ortak anahtar koyar).
+   - Deneme: standart paketin tanımlanması (kabuk/paket.js, tek commit'te yüzlerce dosya) burada denenebilsin diye korumanın
+     denemeYaz'ı (DENEME_BASLIGI) ile gelen blob / ağaç / commit isteği karşılanır: nesneler geçici klasöre, dal başı belleğe
+     yazılır, uygulamalar belgeleri görür. docx-veri ve GitHub değişmez; sunucu kapanınca ya da GitHub'da dal ilerleyince
+     deneme biter.
    - Tarayıcıdaki test verisi (bu adresin IndexedDB / localStorage'ı) sunucu her başlatılışta silinir: uygulamalar veriyi
      taze indirir, önceki denemeler kalmaz.
    - Drive köprüsü (makine sayfası > Onayla → Drive): koruma Apps Script isteklerini /__test/drive'a yönlendirir; burası
@@ -31,6 +35,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -64,7 +69,8 @@ const TURLER = {
 const YOKSAY = /(^|\/)(\.git|node_modules|_site|__pycache__|\.pytest_cache)(\/|$)|(^|\/)(~\$[^/]*|[^/]*\.(tmp|swp|swx|crdownload|log)|4913|Thumbs\.db|desktop\.ini|\.DS_Store)$/i;
 
 const ONAY = createRequire(import.meta.url)('../kabuk/onay-cekirdek.js');
-const DRIVE_GOVDE_EN = 60 * 1024 * 1024; // Apps Script'in istek sınırına yakın
+const GOVDE_EN = 60 * 1024 * 1024; // istek gövdesi en çok (Apps Script'in sınırına yakın)
+const DENEME_BASLIGI = 'x-docx-deneme'; // araclar/test-koruma.js > denemeYaz
 
 /** Sahte Drive köprüsü (Kod.gs > doPost'un DOCX şifreli yolu): isteğin metni → köprünün yanıtı. PDF atılır, yalnız özeti
     yuklenenler'e girer (aynı yol aynı sahte kimliği alır: yerinde değişme). */
@@ -112,7 +118,7 @@ function gitOrtam(ek) {
 }
 const GIT_AYAR = ['-c', 'core.quotepath=false', '-c', 'gc.auto=0', '-c', 'maintenance.auto=false'];
 
-function git(cwd, args, { zaman = 60000, ortam } = {}) {
+function git(cwd, args, { zaman = 60000, ortam, girdi } = {}) {
   return new Promise((resolve, reject) => {
     let p;
     try {
@@ -132,7 +138,8 @@ function git(cwd, args, { zaman = 60000, ortam } = {}) {
       if (kod === 0) resolve(Buffer.concat(cikti).toString('utf8'));
       else reject(Object.assign(new Error(Buffer.concat(hata).toString('utf8').trim() || `git ${args[0]}: çıkış ${kod}`), { kod }));
     });
-    p.stdin.end();
+    p.stdin.on('error', () => {});
+    p.stdin.end(girdi);
   });
 }
 
@@ -301,6 +308,7 @@ export async function veriKaynagi({ dizin, depo, ref, getir = true, yenilemeMs =
   let hata = sig ? 'docx-veri sığ kopya: GitHub\'dan alınmıyor' : '';
   let suruyor = null;
   let yerelNot = '';
+  let deneme = null; // { ata: denemenin başladığı gerçek kayıt, bas: denemenin son kaydı }
 
   const commitler = new Map();
   async function commitBilgisi(sha) {
@@ -339,18 +347,25 @@ export async function veriKaynagi({ dizin, depo, ref, getir = true, yenilemeMs =
           gunluk(`! depoya ulaşılamadı: ${hata}`);
         }
       }
+      // Deneme, GitHub'daki dal yerinde durdukça sürer; dal ilerlediyse gerçek veri gösterilir
+      if (deneme && yeni) {
+        if (yeni === deneme.ata) yeni = deneme.bas;
+        else deneme = null;
+      }
       // GitHub'a ulaşılamazsa son alınan hâl kalır; hiç alınmadıysa bilgisayardaki kopyanın ref'i
       if (!yeni) yeni = bas || await git(dizin, ['rev-parse', '--verify', '--quiet', `${yerelRef}^{commit}`], { ortam }).then((s) => s.trim()).catch(() => null);
       sonAlma = Date.now();
-      if (yeni && yeni !== bas) {
-        const eski = bas;
-        bas = yeni;
-        basTarih = await commitBilgisi(yeni).then((c) => (c ? c.committer.date : '')).catch(() => '');
-        olay({ ...ozet(), ilk: !eski }); // ilk: açılıştaki ilk hâl (yeni veri değil)
-      }
+      if (yeni && yeni !== bas) await basaGec(yeni);
       return bas;
     })().finally(() => { suruyor = null; });
     return suruyor;
+  }
+
+  async function basaGec(yeni) {
+    const eski = bas;
+    bas = yeni;
+    basTarih = await commitBilgisi(yeni).then((c) => (c ? c.committer.date : '')).catch(() => '');
+    olay({ ...ozet(), ilk: !eski }); // ilk: açılıştaki ilk hâl (yeni veri değil)
   }
 
   async function basSha() {
@@ -377,7 +392,7 @@ export async function veriKaynagi({ dizin, depo, ref, getir = true, yenilemeMs =
   }
 
   const ozet = () => ({
-    depo, dal, bas, kisa: bas ? bas.slice(0, 7) : '', tarih: basTarih, sonAlma, hata,
+    depo, dal, bas, kisa: bas ? bas.slice(0, 7) : '', tarih: basTarih, sonAlma, hata, deneme: !!deneme,
     kaynak: uzaktan ? 'GitHub\'daki depo, yalnız okunur' : `bilgisayardaki kopya (${yerelRef}), yalnız okunur`,
     yerel: yerelNot
   });
@@ -544,9 +559,78 @@ export async function veriKaynagi({ dizin, depo, ref, getir = true, yenilemeMs =
     return yok();
   }
 
+  /* ─── Deneme yazması: yalnız geçici nesne klasörü ve bellekteki dal başı ── */
+
+  /** git'in gevşek nesne dosyası (geçici klasöre); döner: nesnenin kimliği */
+  async function nesneYaz(tur, bayt) {
+    const ham = Buffer.concat([Buffer.from(`${tur} ${bayt.length}\0`, 'latin1'), bayt]);
+    const sha = crypto.createHash('sha1').update(ham).digest('hex');
+    const yol = path.join(nesneDizini, sha.slice(0, 2), sha.slice(2));
+    if (!fs.existsSync(yol)) {
+      await fsp.mkdir(path.dirname(yol), { recursive: true });
+      await fsp.writeFile(yol, zlib.deflateSync(ham));
+    }
+    return sha;
+  }
+  const kimlikMi = (s) => /^[0-9a-f]{40}$/.test(String(s));
+  const yolGecerli = (y) => !!y && !/[\0\n\\]/.test(y) && y.split('/').every((p) => p && p !== '.' && p !== '..' && p.toLowerCase() !== '.git');
+  const gecersiz = (ileti) => ({ durum: 422, govde: { message: ileti, documentation_url: 'https://docs.github.com/rest', status: '422' } });
+
+  /** Ağaç: temel ağaç + girdiler (sha ya da content; sha null: silinir), geçici bir index dosyasında kurulur */
+  async function agacYaz(govde) {
+    const temel = await agacCoz(String(govde.base_tree || 'HEAD'));
+    if (temel.durum !== 200) return gecersiz('Invalid base_tree');
+    const satirlar = [];
+    for (const e of Array.isArray(govde.tree) ? govde.tree : []) {
+      if (!yolGecerli(e.path)) return gecersiz(`Invalid path: ${e.path}`);
+      if (e.sha === null) { satirlar.push(`0 ${'0'.repeat(40)}\t${e.path}`); continue; }
+      const sha = typeof e.content === 'string' ? await nesneYaz('blob', Buffer.from(e.content, 'utf8')) : String(e.sha);
+      if (!kimlikMi(sha) || !(await denet.oku(`${sha}^{blob}`))) return gecersiz(`Invalid blob: ${e.path}`);
+      satirlar.push(`100644 ${sha}\t${e.path}`);
+    }
+    const gecici = path.join(nesneDizini, `deneme-${crypto.randomBytes(6).toString('hex')}.index`);
+    const o = { ortam: { ...ortam, GIT_INDEX_FILE: gecici }, zaman: 120000 };
+    try {
+      await git(dizin, ['read-tree', temel.sha], o);
+      await git(dizin, ['update-index', '-z', '--index-info'], { ...o, girdi: satirlar.map((s) => `${s}\0`).join('') });
+      return { durum: 201, govde: { sha: (await git(dizin, ['write-tree'], o)).trim(), url: '', truncated: false } };
+    } finally {
+      await fsp.rm(gecici, { force: true });
+    }
+  }
+
+  async function commitYaz(govde) {
+    const agac = kimlikMi(govde.tree) ? await denet.oku(`${govde.tree}^{tree}`) : null;
+    const ebeveyn = Array.isArray(govde.parents) ? govde.parents : [];
+    if (!agac || !ebeveyn.every(kimlikMi)) return gecersiz('Invalid tree or parents');
+    const an = `Test modu <test-modu@${TEST_ADI}> ${Math.floor(Date.now() / 1000)} +0000`;
+    const metin = `tree ${agac.sha}\n${ebeveyn.map((p) => `parent ${p}\n`).join('')}author ${an}\ncommitter ${an}\n\n${String(govde.message || '')}\n`;
+    return { durum: 201, govde: await commitBilgisi(await nesneYaz('commit', Buffer.from(metin, 'utf8'))) };
+  }
+
+  /** Deneme isteği (POST git/blobs, git/trees, git/commits · PATCH git/refs/heads/<dal>); başka yazma yine 403 */
+  async function denemeYaz(yontem, url, govde) {
+    const m = /^\/repos\/([^/]+\/[^/]+)\/git\/(blobs|trees|commits|refs\/heads\/(.+))$/.exec(url.pathname);
+    const red = { durum: 403, govde: YAZMA_RED, yazma: true };
+    if (!m || dec(m[1]).toLowerCase() !== depo.toLowerCase() || !govde || typeof govde !== 'object') return red;
+    if (yontem === 'POST' && m[2] === 'blobs') {
+      const bayt = Buffer.from(String(govde.content || ''), govde.encoding === 'base64' ? 'base64' : 'utf8');
+      return { durum: 201, govde: { sha: await nesneYaz('blob', bayt), url: '' } };
+    }
+    if (yontem === 'POST' && m[2] === 'trees') return agacYaz(govde);
+    if (yontem === 'POST' && m[2] === 'commits') return commitYaz(govde);
+    if (yontem !== 'PATCH' || !m[3] || dec(m[3]) !== dal) return red;
+    const simdi = await basSha();
+    const c = kimlikMi(govde.sha) ? await commitBilgisi(govde.sha) : null;
+    if (!c || !c.parents.some((p) => p.sha === simdi)) return gecersiz('Update is not a fast forward');
+    deneme = { ata: deneme ? deneme.ata : simdi, bas: c.sha };
+    await basaGec(c.sha);
+    return { durum: 200, govde: { ref: `refs/heads/${dal}`, node_id: '', url: '', object: { sha: c.sha, type: 'commit', url: '' } } };
+  }
+
   const kapat = () => Promise.all([nesne.kapat(), denet.kapat()]);
 
-  return { depo, dal, uzaktan, nesneDizini, guncelle, basSha, ozet, yerelDurum, yanitla, kapat };
+  return { depo, dal, uzaktan, nesneDizini, guncelle, basSha, ozet, yerelDurum, yanitla, denemeYaz, kapat };
 }
 
 /* ─── Sunucu ───────────────────────────────────────────── */
@@ -604,7 +688,7 @@ export async function baslat(secenek = {}) {
     yenilemeMs: secenek.yenilemeMs ?? 60000, gunluk,
     olay: (v) => {
       yayinla('veri', v);
-      if (!v.ilk) gunluk(`⇣ depoda yeni veri: ${v.depo} @ ${v.kisa}`);
+      if (!v.ilk) gunluk(v.deneme ? `✎ deneme kaydı ${v.kisa}: yalnız bu oturumda görünür, depoya yazılmadı` : `⇣ depoda yeni veri: ${v.depo} @ ${v.kisa}`);
     }
   });
   // GitHub denetimi ve yerel kopyanın durumu arka planda: sunucu beklemeden açılır
@@ -671,6 +755,18 @@ export async function baslat(secenek = {}) {
     res.end(b);
   }
 
+  /** İsteğin gövdesi; çok büyükse bağlantı kesilir ve null döner */
+  async function govdeOku(req) {
+    const parcalar = [];
+    let boy = 0;
+    for await (const p of req) {
+      boy += p.length;
+      if (boy > GOVDE_EN) { req.destroy(); return null; }
+      parcalar.push(p);
+    }
+    return Buffer.concat(parcalar).toString('utf8');
+  }
+
   async function testUcu(req, res, url, yontem) {
     // Başka bir siteden (tarayıcıdaki başka sekme) gelen istek reddedilir: veri yalnız test sayfalarına
     const site = req.headers['sec-fetch-site'];
@@ -699,14 +795,9 @@ export async function baslat(secenek = {}) {
     if (yol === '/__test/engel') return json(res, 403, YAZMA_RED);
     if (yol === '/__test/drive') {
       if (yontem !== 'POST') return json(res, 200, { yuklenenler: driveYuklenenler.map((x) => ({ zaman: x.zaman, yol: x.yol, boyut: x.boyut, id: x.id })) });
-      const parcalar = [];
-      let boy = 0;
-      for await (const p of req) {
-        boy += p.length;
-        if (boy > DRIVE_GOVDE_EN) { req.destroy(); return undefined; }
-        parcalar.push(p);
-      }
-      const v = sahteKopru(Buffer.concat(parcalar).toString('utf8'), driveYuklenenler);
+      const metin = await govdeOku(req);
+      if (metin === null) return undefined;
+      const v = sahteKopru(metin, driveYuklenenler);
       gunluk(v.ok && v.id ? `☁ sahte Drive köprüsü: ${driveYuklenenler[0].yol} (${Math.round(v.boyut / 1024)} KB) alındı, atıldı` : `☁ sahte Drive köprüsü: ${v.ok ? 'test' : `ret: ${v.hata}`}`);
       return json(res, 200, v);
     }
@@ -716,7 +807,14 @@ export async function baslat(secenek = {}) {
     }
     if (yol.startsWith('/__test/github/')) {
       const api = new URL(`${yol.slice('/__test/github'.length)}${url.search}`, 'https://api.github.com');
-      const y = await kaynak.yanitla(yontem, api, String(req.headers.accept || ''));
+      let y;
+      if (yontem !== 'GET' && yontem !== 'HEAD' && req.headers[DENEME_BASLIGI] === '1') {
+        const metin = await govdeOku(req);
+        if (metin === null) return undefined;
+        let govde = null;
+        try { govde = JSON.parse(metin); } catch { /* gövde JSON değil: reddedilir */ }
+        y = await kaynak.denemeYaz(yontem, api, govde);
+      } else y = await kaynak.yanitla(yontem, api, String(req.headers.accept || ''));
       if (y.yazma) gunluk(`✋ depoya yazma engellendi: ${yontem} ${api.pathname}`);
       if (Buffer.isBuffer(y.govde)) {
         res.writeHead(y.durum, { 'Content-Type': y.tur || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': y.govde.length });

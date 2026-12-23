@@ -7,9 +7,9 @@
    R&AX md (apps/rax/app/js/md.js), DocumentX DATA (apps/documentx/codes/web/data-file.js). */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = factory(require('./denetim-cekirdek.js'), require('../apps/rax/app/js/md.js'), require('../apps/documentx/codes/web/data-file.js'));
-  } else root.DocxDenetimBelgeler = factory(root.DocxDenetimCekirdek, root.RaMd, root.DXDataFile);
-})(typeof self !== 'undefined' ? self : this, function (C, RaMd, DXDataFile) {
+    module.exports = factory(require('./denetim-cekirdek.js'), require('../apps/rax/app/js/md.js'), require('../apps/documentx/codes/web/data-file.js'), require('./makine-cekirdek.js'));
+  } else root.DocxDenetimBelgeler = factory(root.DocxDenetimCekirdek, root.RaMd, root.DXDataFile, root.DocxMakineCekirdek);
+})(typeof self !== 'undefined' ? self : this, function (C, RaMd, DXDataFile, M) {
   'use strict';
 
   const { bosluk, htmlsiz, sade, sikistir, tr } = C;
@@ -359,7 +359,7 @@
 
   /** Risk analizi: kapaktaki revizyon ↔ revizyon tablosu, aksiyon ↔ açık önlem, yayında açık iş, sonuçsuz validasyon */
   function riskDurumlari(t, b, hepsi, md, f, on, yayin) {
-    const ekle = (seviye, baslik, aciklama, kayitlar) => t.bulgular.push({ seviye, konu: 'belge-durumu', icBelge: true, baslik, aciklama, kayitlar });
+    const ekle = (seviye, baslik, aciklama, kayitlar, ek) => t.bulgular.push(Object.assign({ seviye, konu: 'belge-durumu', icBelge: true, baslik, aciklama, kayitlar }, ek));
     // Revizyon: ön bilgideki Rev revizyon tablosunun son satırı olmalı
     const rv = bul(hepsi, 'revizyonlar');
     const tb = rv && (rv.n.tables || []).find((x) => x.keys.includes('rev'));
@@ -432,7 +432,7 @@
     if (sonucsuz.length) {
       ekle(yayin ? 'celiski' : 'eksik', `${yayin ? 'Yayınlanmış risk analizinde' : 'Risk analizinde'} sonucu girilmemiş validasyon testi`,
         `${sonucsuz.map((x) => x.ad).join(', ')}: sonuç yok (PDF'te "yapılmadı").`,
-        sonucsuz.map((x) => ({ belge: b.id, yer: `Validasyon › ${x.ad}`, ham: 'sonuç yok', ayrik: true, kaynak: x.yer })));
+        sonucsuz.map((x) => ({ belge: b.id, yer: `Validasyon › ${x.ad}`, ham: 'sonuç yok', ayrik: true, kaynak: x.yer })), { sonucsuz: true });
     }
   }
 
@@ -459,7 +459,7 @@
     }
     t.ekle({ konu: 'test-durumu', yer: 'Ölçümler', ham: bos.length ? bos.map((x) => x.ad).join(' · ') : 'hepsi girilmiş', bos: bos.map((x) => ({ ad: x.ad, madde: lvdMaddesi(x.ad) })) });
     if (!bos.length) return;
-    t.bulgular.push({ seviye: yayin ? 'celiski' : 'eksik', konu: 'test-durumu', icBelge: true,
+    t.bulgular.push({ seviye: yayin ? 'celiski' : 'eksik', konu: 'test-durumu', icBelge: true, sonucsuz: true,
       baslik: `${yayin ? 'Yayınlanmış LVD raporunda' : 'LVD raporunda'} yapılmamış test`,
       aciklama: `${bos.map((x) => `${x.ad}${lvdMaddesi(x.ad) ? ` (EN 60204-1 ${lvdMaddesi(x.ad)})` : ''}`).join(' · ')}: değer girilmemiş; raporda "Bu revizyonda yapılmadı / Not performed" basılır. Test bu makinede uygulanamıyorsa bölüme "- durum: uygulanamaz" ve gerekçesi yazılmalı.`,
       kayitlar: bos.map((x) => ({ belge: b.id, yer: `Ölçümler › ${x.ad}`, ham: x.not || 'değer yok', ayrik: true, kaynak: x.yer })) });
@@ -1128,7 +1128,9 @@
     const s = (id) => sira.get(anaBelge(id)) * 2 + (id.includes('::') ? 1 : 0);
     belgeler.sort((a, b) => s(a.belge) - s(b.belge));
     olgular.sort((a, b) => s(a.belge) - s(b.belge));
-    const bulgular = C.karsilastir(olgular, { seri: makine.seri, bulgular: icBulgular });
+    // Standart pakette test sonucu olmaz: makineye tanımlanırken kalite formundan yazılır (kabuk/paket.js)
+    const ic = M.paketMi(makine) ? icBulgular.filter((x) => !x.sonucsuz) : icBulgular;
+    const bulgular = C.karsilastir(olgular, { seri: makine.seri, bulgular: ic });
     return { bulgular, olgular, belgeler };
   }
 

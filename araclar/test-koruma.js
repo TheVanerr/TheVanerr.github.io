@@ -4,8 +4,10 @@
 
    Salt okunur: veri hiçbir yere yazılmaz.
    - GitHub API'si (api.github.com) test sunucusuna yönlenir; okuma docx-veri'nin git nesnelerinden gelir. Yazma isteği
-     (PUT/POST/PATCH/DELETE) gönderilmeden 403 ile reddedilir; sunucuda da yazan kod yoktur. Başka sitelere yalnız okuma
-     isteği gider.
+     (PUT/POST/PATCH/DELETE) gönderilmeden 403 ile reddedilir; sunucuda da depoya yazan kod yoktur. Başka sitelere yalnız
+     okuma isteği gider.
+   - Deneme: kabuk/paket.js standart paketi burada denenebilsin diye __docxTest.denemeYaz'ı çağırır; istek yalnız test
+     sunucusuna gider, belgeler onun geçici nesnelerinde ve belleğinde durur (depo değişmez, sunucu kapanınca biter).
    - Tarayıcıda gerçek anahtar yoktur: ortak anahtar (docx_github) sahtedir; gerçek bir GitHub anahtarı saklanmak istenirse
      sahtesiyle değişir. Bir istek bu korumayı aşsa bile GitHub sahte anahtarı reddeder (401).
    - Bilgisayardaki klasörler yalnız okunur: yazma izni istenince okuma izni istenir (uygulama klasörü açar), dosya yazma,
@@ -67,7 +69,10 @@
     return JSON.stringify(Object.assign({}, v, { sifre: SAHTE_DRIVE.sifre }));
   }
 
-  const ortak = { SAHTE_ANAHTAR, SAHTE_DRIVE, KORU, okumaMi, githubYolu, driveYolu, arsivYolu, driveTemizle, anahtarVar, anahtarTemizle, depoYolu };
+  /** Deneme yazmasının başlığı (sunucu yalnız bununla geleni karşılar) */
+  const DENEME = { 'Content-Type': 'application/json', 'X-Docx-Deneme': '1' };
+
+  const ortak = { SAHTE_ANAHTAR, SAHTE_DRIVE, KORU, DENEME, okumaMi, githubYolu, driveYolu, arsivYolu, driveTemizle, anahtarVar, anahtarTemizle, depoYolu };
   if (!win) return ortak;
   if (win.__docxTest) return win.__docxTest;
 
@@ -178,6 +183,11 @@
     yenile(bilgi) {
       if (bilgi && ss && asilSetItem) { try { asilSetItem.call(ss, 'docx_test_son', JSON.stringify(bilgi)); } catch (e) { /* yok */ } }
       win.location.reload();
+    },
+    /** GitHub'a yazma isteği yerine test sunucusunun deneme ucu (git/blobs, git/trees, git/commits, git/refs); yanıtın biçimi aynı */
+    denemeYaz(adres, { method, body, signal }) {
+      const gh = githubYolu(adresi(adres));
+      return gh ? asilFetch.call(win, gh, { method, body, signal, headers: DENEME, cache: 'no-store' }) : Promise.reject(new TypeError(`GitHub adresi değil: ${adres}`));
     },
     engellendi: null
   };
@@ -527,6 +537,7 @@
     s.push(`<p>Veri: <code>${esc(v.depo || '?')}</code> · ${esc(v.dal || '')} @ <code>${esc(v.kisa || '?')}</code>${v.tarih ? ` · ${esc(tarihYaz(v.tarih))}` : ''}` +
       `<br><span class="soluk">${esc(v.kaynak || '')}${v.sonAlma ? ` · son denetim ${esc(saat(v.sonAlma))}` : ''}</span></p>`);
     if (v.hata) s.push(`<p class="uyari">Depoya ulaşılamadı: ${esc(v.hata)} (son alınan hâl gösteriliyor)</p>`);
+    if (v.deneme) s.push('<p class="uyari">Deneme sürüyor: tanımlanan standart paketin belgeleri yalnız bu oturumda görünür, depoya yazılmadı.</p>');
     if (v.yerel) s.push(`<p class="soluk">${esc(v.yerel)}</p>`);
     s.push(`<p>Depoya ve bilgisayardaki klasörlere yazılmaz. Engellenen yazma: <b>${durum.sayi}</b></p>`);
     if (durum.engellenen.length) {
@@ -637,7 +648,7 @@
       durum.veri = d;
       // ilk: sunucu açılışındaki ilk denetim (yeni veri değil)
       if (!d.ilk) {
-        duyur(`⇣ Depoda yeni veri (${d.kisa}): uygulamalar eşitleniyor`);
+        duyur(d.deneme ? 'Deneme: belgeler uygulamalara iniyor (depoya yazılmadı)' : `⇣ Depoda yeni veri (${d.kisa}): uygulamalar eşitleniyor`);
         durt(win);
       }
       ciz();

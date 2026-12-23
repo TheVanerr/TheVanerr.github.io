@@ -243,9 +243,9 @@
 
   /**
    * seri: makinenin sayfasından ya da aramadan; verilmezse boş açılır. Bilinen makinede seri numarası değiştirilemez
-   * (dosyanın adıdır; yanlış yazılan kayıt silinip yeniden açılır).
+   * (dosyanın adıdır; yanlış yazılan kayıt silinip yeniden açılır). sonra: kaydedilince sürecek iş (kabuk/paket.js).
    */
-  function ac(seri) {
+  function ac(seri, sonra) {
     if (pen) return;
     const kutu = {};
     const hataYeri = {};
@@ -440,6 +440,7 @@
         if (!await gorulduMu()) { mesgulOl(false); return; }
         const o = await okunan.soz;
         const k = formdaki();
+        if (o.kayit && o.kayit.paket) k.paket = o.kayit.paket; // formda görünmeyen alan: makineye tanımlanan standart paket
         // Bir şey değişmediyse depoya boş kayıt atılmaz
         const ayni = o.kayit && C.kayitMetni(Object.assign({}, k, { guncelleme: o.kayit.guncelleme })) === C.kayitMetni(o.kayit);
         durumYaz('Kaydediliyor…', 'soluk');
@@ -451,6 +452,7 @@
           D().bildir(r.deneme ? 'Test modu: kayıt depoya yazılmadı, yalnız bu pencerede görünür.'
             : o.metin === null ? 'Makine kaydı açıldı.' : 'Makine kaydı güncellendi.', !r.deneme);
         }
+        if (sonra && buradaydi) sonra();
       } catch (e) {
         if (!acik()) { D().bildir(`Makine kaydı kaydedilemedi: ${hataYazi(e)}`); return; }
         mesgulOl(false);

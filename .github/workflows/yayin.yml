@@ -34,6 +34,8 @@ jobs:
         run: node araclar/makine-test.js
       - name: Kabuk (makine kaydı)
         run: node araclar/kayit-test.js
+      - name: Kabuk (standart paketin tanımlanması)
+        run: node araclar/paket-test.js
       - name: Kabuk (ana ekran, iş masası ve arama)
         run: node araclar/masa-test.js
       - name: Kabuk (belge doğrudan açılır, bekleme perdesi)
