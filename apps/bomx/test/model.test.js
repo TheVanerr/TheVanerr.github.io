@@ -596,11 +596,27 @@ test('belge yazıları üç dilde, birimler çevrilir', () => {
   const p = project([{ id: 'l1', bolum: 's1', kod: 'A', ad: 'Tanım', ureticiKodu: 'M1', miktar: 2, aciklama: 'iki\nsatır' }, { id: 'l2', bolum: 's1', kod: 'K', ad: 'Kablo', miktar: 12.5, birim: 'm' }]);
   const rows = M.projectToCsvRows(p, 'en');
   assert.deepEqual(rows[0], ['Section', 'Stock Code', 'Definition', 'Model Code', 'Qty', 'Description']);
-  assert.deepEqual(rows[1], ['Elektrik', 'A', 'Tanım', 'M1', '2', 'iki satır']);
+  assert.deepEqual(rows[1], ['Electrical', 'A', 'Tanım', 'M1', '2', 'iki satır']);
   assert.equal(rows[2][4], '12,5 m');
 });
 
 /* ─── P&ID kodu önerisi ─────────────────────────────────── */
+
+test('bölüm ve kategori adları belgenin dilinde yazılır; tanınmayan ad ve elle yazılan çeviri korunur', () => {
+  assert.equal(M.labelText('Elektrik panosu', 'en'), 'Control cabinet');
+  assert.equal(M.labelText('ELEKTRİK PANOSU', 'de'), 'Schaltschrank', 'büyük küçük harf fark etmez');
+  assert.equal(M.labelText('Elektrik panosu', 'tr'), 'Elektrik panosu');
+  assert.equal(M.labelText('Özel bölüm', 'en'), 'Özel bölüm');
+  assert.equal(M.labelText('', 'en'), '');
+  // Programın verdiği her kategori adının karşılığı var
+  const names = [...M.DEFAULT_SETTINGS.kategoriler, ...Object.values(M.SERIES_CATEGORIES), ...M.DEFAULT_SETTINGS.varsayilanBolumler];
+  assert.deepEqual(names.filter((n) => !M.LABEL_TEXT[n]), []);
+  const p = M.normalizeProject({ id: 'P', bolumler: [{ id: 's1', ad: 'Opsiyon: Fan', adEn: 'Option: Fan', adDe: 'Option: Ventilator' }, { id: 's2', ad: 'Genel' }], kalemler: [{ id: 'l1', bolum: 's1', kod: 'A', ad: 'A', miktar: 1 }] });
+  assert.deepEqual(['tr', 'en', 'de'].map((l) => M.sectionText(p.bolumler[0], l)), ['Opsiyon: Fan', 'Option: Fan', 'Option: Ventilator']);
+  assert.deepEqual(Object.keys(p.bolumler[1]), ['id', 'ad', 'zaman'], 'çevirisi olmayan bölüme alan eklenmez');
+  assert.equal(M.projectToCsvRows(p, 'de')[1][0], 'Option: Ventilator');
+  assert.deepEqual(M.renameSection(Object.assign({}, p.bolumler[0]), 'Fan'), { id: 's1', ad: 'Fan', zaman: '' }, 'ad değişince eski çeviri kalmaz');
+});
 
 test('P&ID kodu önerisi: türüne göre, adet ve kod açıklamasıyla dağıtılır; kodu olan kalem ve kodları atlanır', () => {
   const p = project([

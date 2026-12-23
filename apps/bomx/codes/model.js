@@ -157,6 +157,81 @@
     de: { adet: 'Stk.', takim: 'Satz', set: 'Satz', paket: 'Pck.', rulo: 'Rolle', saat: 'Std.', metre: 'm' }
   };
 
+  /** Yaygın bölüm ve kategori adlarının belgedeki İngilizcesi / Almancası; listede olmayan ad yazıldığı gibi kalır */
+  const LABEL_TEXT = {
+    // Bölümler
+    'Genel': ['General', 'Allgemein'],
+    'Elektrik panosu': ['Control cabinet', 'Schaltschrank'],
+    'Kumanda paneli': ['Control panel', 'Bedienfeld'],
+    'Makine üzeri elektrik': ['Electrical equipment on the machine', 'Elektrische Ausrüstung an der Maschine'],
+    'Mekanik ve hidrolik': ['Mechanical and hydraulic parts', 'Mechanik und Hydraulik'],
+    'Pnömatik': ['Pneumatics', 'Pneumatik'],
+    'Makineyle gönderilen parçalar': ['Parts supplied with the machine', 'Mitgelieferte Teile'],
+    // Kategoriler
+    'Aksesuar': ['Accessory', 'Zubehör'],
+    'Aktüatörlü Vana': ['Actuated valve', 'Ventil mit Antrieb'],
+    'Akış Sensörü': ['Flow sensor', 'Durchflusssensor'],
+    'Amortisör': ['Gas spring', 'Gasdruckfeder'],
+    'Aydınlatma': ['Lighting', 'Beleuchtung'],
+    'Bara': ['Busbar', 'Sammelschiene'],
+    'Basınç Sensörü': ['Pressure sensor', 'Drucksensor'],
+    'Bağlantı Elemanı': ['Fastener', 'Verbindungselement'],
+    'Brülör': ['Burner', 'Brenner'],
+    'Buton': ['Push button / switch', 'Taster / Schalter'],
+    'Elektrik': ['Electrical', 'Elektrik'],
+    'Emniyet Rölesi': ['Safety relay', 'Sicherheitsrelais'],
+    'Encoder': ['Encoder', 'Drehgeber'],
+    'Fan': ['Fan', 'Ventilator'],
+    'Filtre': ['Filter', 'Filter'],
+    'Fiş': ['Plug', 'Stecker'],
+    'Fiş / Priz': ['Plug / socket', 'Stecker / Steckdose'],
+    'Güvenlik': ['Safety', 'Sicherheit'],
+    'Güç Kaynağı': ['Power supply', 'Netzteil'],
+    'Hava Hazırlama': ['Air preparation', 'Druckluftaufbereitung'],
+    'Hidrolik': ['Hydraulics', 'Hydraulik'],
+    'Hizmet': ['Service', 'Dienstleistung'],
+    'Hız Ayar Valfi': ['Flow control valve', 'Drosselventil'],
+    'Isıtıcı': ['Heater', 'Heizung'],
+    'İletkenlik Sensörü': ['Conductivity sensor', 'Leitfähigkeitssensor'],
+    'İnvertör': ['Frequency inverter', 'Frequenzumrichter'],
+    'Kablo': ['Cable', 'Kabel'],
+    'Kaçak Akım Rölesi': ['Residual current device', 'FI-Schutzschalter'],
+    'Kontaktör': ['Contactor', 'Schütz'],
+    'Lamba': ['Indicator light', 'Meldeleuchte'],
+    'Manometre': ['Pressure gauge', 'Manometer'],
+    'Mekanik': ['Mechanical', 'Mechanik'],
+    'Motor': ['Motor', 'Motor'],
+    'Operatör Paneli': ['Operator panel', 'Bedienpanel'],
+    'Otomasyon': ['Automation', 'Automatisierung'],
+    'pH Sensörü': ['pH sensor', 'pH-Sensor'],
+    'Piston': ['Cylinder', 'Zylinder'],
+    'Piston Sensörü': ['Cylinder sensor', 'Zylindersensor'],
+    'PLC': ['PLC', 'SPS'],
+    'Pompa': ['Pump', 'Pumpe'],
+    'Pozisyon Sensörü': ['Position sensor', 'Positionssensor'],
+    'Redüktör': ['Geared motor', 'Getriebemotor'],
+    'Rezistans': ['Heating element', 'Heizelement'],
+    'Röle': ['Relay', 'Relais'],
+    'Sarf Malzeme': ['Consumable', 'Verbrauchsmaterial'],
+    'Selenoid Valf': ['Solenoid valve', 'Magnetventil'],
+    'Sensör': ['Sensor', 'Sensor'],
+    'Seviye Sensörü': ['Level sensor', 'Niveausensor'],
+    'Sigorta': ['Circuit breaker / fuse', 'Leitungsschutzschalter / Sicherung'],
+    'Switch': ['Limit switch', 'Positionsschalter'],
+    'Sıcaklık Sensörü': ['Temperature sensor', 'Temperatursensor'],
+    'Şalter': ['Switch', 'Schalter'],
+    'Termik / MKŞ': ['Overload relay / motor protection', 'Überlastrelais / Motorschutz'],
+    'Termostat': ['Thermostat', 'Thermostat'],
+    'Ultrasonik': ['Ultrasonics', 'Ultraschall'],
+    'Valf': ['Valve', 'Ventil'],
+    'Vana': ['Valve', 'Armatur'],
+    'Vana Switch Box': ['Valve switch box', 'Endschalterbox'],
+    'Vibrasyon Motoru': ['Vibration motor', 'Vibrationsmotor'],
+    'Zaman Rölesi': ['Time relay', 'Zeitrelais'],
+    'Zaman Saati': ['Timer', 'Zeitschaltuhr'],
+    'Çek Valf': ['Check valve', 'Rückschlagventil']
+  };
+
   /* ─── Zaman ve kimlik ─────────────────────────────────── */
 
   let clock = () => Date.now();
@@ -787,7 +862,11 @@
 
   function normalizeSection(s) {
     const x = plainObject(s);
-    return { id: clean(x.id) || uid(), ad: clean(x.ad) || 'Bölüm', zaman: x.zaman || '' };
+    const out = { id: clean(x.id) || uid(), ad: clean(x.ad) || 'Bölüm', zaman: x.zaman || '' };
+    // Kendi çevirisi yazılmış bölüm adı (yoksa LABEL_TEXT)
+    if (clean(x.adEn)) out.adEn = clean(x.adEn);
+    if (clean(x.adDe)) out.adDe = clean(x.adDe);
+    return out;
   }
 
   function normalizeLine(l) {
@@ -1955,6 +2034,25 @@
     return map[fold(unit)] || unit;
   }
 
+  let labelIndex = null;
+  /** Bölüm ya da kategori adı belgenin dilinde */
+  function labelText(text, lang) {
+    if (!LANG_SUFFIX[lang]) return text;
+    if (!labelIndex) labelIndex = new Map(Object.entries(LABEL_TEXT).map(([k, v]) => [fold(k), v]));
+    const hit = labelIndex.get(fold(text));
+    return hit ? hit[lang === 'en' ? 0 : 1] : text;
+  }
+
+  const sectionText = (section, lang) => (LANG_SUFFIX[lang] && section[`ad${LANG_SUFFIX[lang]}`]) || labelText(section.ad, lang);
+
+  /** Adı değişen bölümün eski adına ait çevirisi kalmaz */
+  function renameSection(section, ad) {
+    section.ad = ad;
+    delete section.adEn;
+    delete section.adDe;
+    return section;
+  }
+
   function statusLabel(id, lang) {
     const s = STATUSES.find((x) => x.id === id) || STATUSES[0];
     return lang === 'en' ? s.en : lang === 'de' ? s.de : s.label;
@@ -1966,7 +2064,7 @@
     const rows = [[T.section, T.code, T.name, T.makerCode, T.qty, T.desc]];
     for (const { line, section } of numberedLines(project)) {
       const qty = isPieceUnit(line.birim) ? csvNumber(line.miktar, 3) : `${csvNumber(line.miktar, 3)} ${unitText(line.birim, lang)}`;
-      rows.push([section.ad, line.kod, line.ad, line.ureticiKodu, qty, lineDescription(line, lang, library && line.komponentId ? library.get(line.komponentId) : null).replace(/\n+/g, ' ')]);
+      rows.push([sectionText(section, lang), line.kod, line.ad, line.ureticiKodu, qty, lineDescription(line, lang, library && line.komponentId ? library.get(line.komponentId) : null).replace(/\n+/g, ' ')]);
     }
     return rows;
   }
@@ -2116,6 +2214,10 @@
     componentsFromPpx,
     docText,
     unitText,
+    labelText,
+    sectionText,
+    renameSection,
+    LABEL_TEXT,
     statusLabel,
     projectToCsvRows,
     purchaseToCsvRows

@@ -570,7 +570,7 @@ const BomxEditor = (() => {
     const ad = await U.promptModal('Bölümü yeniden adlandır', 'Bölüm adı', s.ad, 'Kaydet');
     if (!ad || ad === s.ad) return;
     mutate('Bölüm adı değişti', (p) => {
-      p.bolumler.find((x) => x.id === id).ad = ad;
+      M.renameSection(p.bolumler.find((x) => x.id === id), ad);
     });
   }
 

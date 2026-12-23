@@ -107,7 +107,7 @@ const BomxOutput = (() => {
     project.bolumler.forEach((s, si) => {
       const items = numbered.filter((n) => n.section.id === s.id);
       if (!items.length && multi) return;
-      if (multi) rows.push({ kind: 'sec', section: s, index: si, html: `<tr class="sec"><td colspan="${cols.length}"><span class="n">${si + 1}</span>${esc(s.ad)}</td></tr>` });
+      if (multi) rows.push({ kind: 'sec', section: s, index: si, html: `<tr class="sec"><td colspan="${cols.length}"><span class="n">${si + 1}</span>${esc(M.sectionText(s, lang))}</td></tr>` });
       for (const { line } of items) {
         rows.push({ kind: 'line', section: s, index: si, html: `<tr>${cols.map((c) => `<td class="${c.cls || ''}">${cellHtml(line, c, lang)}</td>`).join('')}</tr>` });
       }
@@ -154,7 +154,7 @@ const BomxOutput = (() => {
     const rows = M.categoryBreakdown(project);
     return `<table class="bp-table"><colgroup><col><col style="width:24mm"><col style="width:24mm"></colgroup>
       <thead><tr><th>${esc(T.category)}</th><th class="r">${esc(T.count)}</th><th class="r">${esc(T.qty)}</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr><td class="code">${esc(r.kategori || T.uncategorized)}</td><td class="r">${r.count}</td><td class="r">${r.pieces ? esc(M.formatQty(r.pieces)) : ''}</td></tr>`).join('')}
+      <tbody>${rows.map((r) => `<tr><td class="code">${esc(M.labelText(r.kategori, project.dil) || T.uncategorized)}</td><td class="r">${r.count}</td><td class="r">${r.pieces ? esc(M.formatQty(r.pieces)) : ''}</td></tr>`).join('')}
       <tr class="total"><td>${esc(T.total)}</td><td class="r">${totals.count}</td><td class="r">${esc(M.formatQty(totals.pieces))}</td></tr></tbody></table>`;
   }
 

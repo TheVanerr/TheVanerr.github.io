@@ -434,7 +434,7 @@
       if (!items.length && project.bolumler.length > 1 && o.skipEmpty !== false) return;
       if (project.bolumler.length > 1) {
         const cells = new Array(width).fill(undefined).map(() => ({ value: '', style: S.section }));
-        cells[0] = { value: `${si + 1}. ${section.ad}`, style: S.section };
+        cells[0] = { value: `${si + 1}. ${M.sectionText(section, lang)}`, style: S.section };
         const r = sheet.add(cells, { height: 18 });
         sheet.merge(`A${r}:${last}${r}`);
       }
@@ -531,7 +531,7 @@
     const totals = M.projectTotals(project);
     sheet.add([T.category, T.count, T.qty].map((h) => ({ value: h, style: S.head })), { height: 20 });
     for (const row of M.categoryBreakdown(project)) {
-      sheet.add([{ value: row.kategori || T.uncategorized, style: S.text }, { value: row.count, style: S.qty }, { value: M.round(row.pieces, 6) || null, style: S.qty }]);
+      sheet.add([{ value: M.labelText(row.kategori, lang) || T.uncategorized, style: S.text }, { value: row.count, style: S.qty }, { value: M.round(row.pieces, 6) || null, style: S.qty }]);
     }
     sheet.add([{ value: T.total, style: S.totalLabel }, { value: totals.count, style: S.total }, { value: M.round(totals.pieces, 6) || null, style: S.total }]);
     return sheet.xml({ widths: [28, 10, 10], portrait: true, fit: true });
