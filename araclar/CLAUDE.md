@@ -1,0 +1,21 @@
+# Araçlar, test modu, yayın sitesi
+
+## Test modu
+
+- Test modu (`araclar/test-sunucu.mjs`; Windows'ta kökteki `test-modu.cmd`, adres http://docx-test.localhost:5757/): kod bu bilgisayardan canlı, veri docx-veri'den yalnız okunur. Sitenin ayrı adresleri (`araclar/siteler.mjs`: `/KaliteX/`, `/kalitex-ekip/` …) de yayındaki gibi karşılanır (`/KaliteX/x` → `kalitex/kalite/x`; yayına girmeyen dosya bu adreslerden sunulmaz): Pano, Ekip ve Görev KaliteX'in kurallarını `/KaliteX/kalite.html`'den okur. KaliteX'in verisi girişsiz okunamaz (`kalitex/kalite/supabase-okuma-kapat.sql`): Supabase 401 verince test modu günlük arşivi (`docx-veri/kalitex/veri`) gösterir (`/__test/arsiv/<tablo>`, `kalitex/_test-ortak/arsiv.mjs`). Sunucu her sayfaya ilk betik olarak `araclar/test-koruma.js`'i ekler: api.github.com istekleri sunucuya yönlenir (okuma docx-veri'nin git nesnelerinden, GitHub'daki son hâl; yazma 403), klasöre yazma kapalı, tarayıcıda gerçek anahtar yok, service worker kapalı; dosya değişince onu kullanan çerçeve yenilenir. Standart paketin tanımlanması burada denenebilir (`denemeYaz`: git blob / ağaç / commit / dal istekleri sunucunun geçici klasörüne ve belleğine): belgeler o oturumda bütün uygulamalarda görünür, sunucu kapanınca ya da GitHub'da dal ilerleyince biter, docx-veri değişmez. Kullanıcı yeni özellikleri burada dener: bir değişiklikten sonra test modunda bakabileceğini söyle (sunucu açıksa değişiklik kendiliğinden görünür). Karşılanan okumalar: dal, ağaç, blob, içerik, commit ve bir yolun son commit'leri (`/commits?path=`). Uygulamaya yeni bir GitHub uç noktası eklenirse sunucuda da karşıla (`veriKaynagi` > `yanitla`; tanımadığı istek sunucu günlüğünde «?» ile görünür); yeni bir yazma yolu (fetch / XHR / File System Access dışında) eklenirse korumaya da ekle. Test `node araclar/test-modu-test.mjs` (sunucu, CI'da); koruma değişince `node araclar/test-modu-tarayici.mjs` (görünmez Chrome, örnek veriyle).
+
+## Yayın sitesi
+
+- `araclar/site-hazirla.mjs`: yayın sitesi (https://thevanerr.github.io/; depo adı `TheVanerr.github.io` olduğu için alan adının kökü), `.github/workflows/yayin.yml` main'e her push'ta testlerden sonra çıkarır. DOCX `docx/` altında, deponun düzeninde (`…/docx/apps/<uygulama>/`). Ayrı adreste açılan uygulamalar (`KaliteX/`, `kalitex-ekip/`, `kalitex-gorev/`, `kalitex-pano/`, `P-PX/`) `araclar/siteler.mjs`'ten: kaynak klasör olduğu gibi, `haric` ve nokta / alt çizgiyle başlayan yollar hariç. `yol` telefonlara kurulu uygulamaların adresidir: değiştirilmez (büyük-küçük harf dahil). Kökte `araclar/site-kok/`: `index.html` docx/'e yönlendirir, `404.html` bütün sitenin (GitHub Pages yalnız kökteki 404'ü kullanır; P&PX'in tam yenileme kuralını taşır, `apps/ppx/pwa/404.html` ile aynı tutulur). Yalnız git'te izlenen dosyalar girer. Yeni DOCX uygulaması: `UYGULAMALAR` + site üreticisi + `yayin.yml` test adımı; yeni ayrı adresli uygulama: `siteler.mjs` (DOCX çubuğunda da açılacaksa `UYGULAMALAR`'a `web` adresiyle, çizimi `kabuk/simgeler.js`'e).
+
+## Kabuğun PWA'sı
+
+- `sw.js`, `manifest.webmanifest`: kabuğun PWA'sı. `sw.js`'deki `SURUM` ve `DOSYALAR` satırlarını site üreticisi yazar; satırların biçimini bozma.
+
+## guncelle.cmd
+
+- `guncelle.cmd` (kökte): bu depo ve yandaki `docx-veri` (yoksa klonlar; adres bu deponun origin'inden) için `git pull --rebase --autostash`; origin hâlâ eski `…/docx(.git)` adresindeyse `…/TheVanerr.github.io.git` yapar. Geri konan değişiklik çakışırsa (git hata vermez) çakışan dosyaları söyler. docx-veri'nin STEP ve büyük CAD dosyaları Git LFS'te: git-lfs yoksa en başta durur (Git'i LFS seçili yeniden kurmasını söyler); docx-veri çekilince ya da klonlanınca `git lfs install --local` (gönderirken LFS dosyalarını yükleyen kanca) ve `git lfs pull` (eksik kalan LFS dosyaları). Toplu iş dosyasında parantezli blok içinde değişken yazdırma (klasör adındaki parantez bloğu bozar), yazdırılan metinde `&` kullanma (komut ayırıcı; `P&PX` yerine `PPX`); dosya CRLF kalır.
+
+## Çalışma alanı
+
+- `DolfinX.code-workspace` (kökte): docx + `../docx-veri` tek pencerede; açılınca `Güncelle` görevi (`cmd.exe /d /c .\guncelle.cmd /bekleme`, `runOn: folderOpen`, `cwd` = `${workspaceFolder:docx}`) çalışır. Klasör adı değişirse görevdeki adı da değiştir.

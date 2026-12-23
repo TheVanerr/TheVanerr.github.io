@@ -952,6 +952,9 @@
       chains.push({ nodes: visible, kind, sheetIndex, entries, optional: entries.some((e) => e.line.optional) });
     }
 
+    /** Aktüatöre giren hava vanayı sürer, vananın içinden geçen akışa karışmaz: zincir orada biter */
+    const drivesActuator = (e) => e.line.kind === 'air' && /^v\./.test(e.b.item.symbol || '') && e.line.to.port === 'A';
+
     function walk(node, path, kind, entries, sheetIndex) {
       const outs = outgoing.get(node.id) || [];
       if (path.length > 1 && (node.role === 'container' || !outs.length)) {
@@ -964,6 +967,10 @@
         if (!e.b) continue;
         if (path.includes(e.b)) {
           emitChain(path, kind, entries, sheetIndex);
+          continue;
+        }
+        if (drivesActuator(e)) {
+          emitChain(path.concat(e.b), kind, entries.concat(e), sheetIndex);
           continue;
         }
         walk(e.b, path.concat(e.b), kind, entries.concat(e), sheetIndex);

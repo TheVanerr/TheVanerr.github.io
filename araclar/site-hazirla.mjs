@@ -74,7 +74,7 @@ fs.mkdirSync(DOCX, { recursive: true });
 // ══ DOCX (docx/) ══
 
 // ── Kabuk ──
-kopyala('', '', (y) => ['index.html', 'manifest.webmanifest'].includes(y) || y.startsWith('kabuk/') || y.startsWith('ortak/'));
+kopyala('', '', (y) => ['index.html', 'manifest.webmanifest'].includes(y) || ((y.startsWith('kabuk/') || y.startsWith('ortak/')) && !belgeMi(y)));
 
 // ── DocumentX: yalnız tarayıcı uygulaması (codes/) ──
 kopyala('apps/documentx', 'apps/documentx', (y) => y.startsWith('codes/') && !y.startsWith('codes/test/') && !belgeMi(y));
