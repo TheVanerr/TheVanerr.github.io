@@ -19,7 +19,9 @@
   const $ = (id) => document.getElementById(id);
   let siparisler = [];
   let ayarlar = null;
-  let suz = '';
+  const TERCIH = 'siparis_gorunum';
+  const tercih = Object.assign({ sira: 'son', grup: '' }, lsOku(TERCIH)); // bu cihazda hatırlanır
+  const suzgec = { durum: '', model: '', musteri: '', teslim: '' };
   let yeniSeri = '';
 
   function el(etiket, sinif, metin) {
@@ -30,7 +32,7 @@
   }
 
   function girisEkrani(metin, hata, dugme = true) {
-    if ($('pencere').open) $('pencere').close();
+    for (const id of ['onizleme', 'pencere']) if ($(id).open) $(id).close();
     for (const id of ['ray', 'ust', 'liste']) $(id).hidden = true;
     $('girisEkrani').hidden = false;
     $('giris').hidden = !dugme;
@@ -152,26 +154,18 @@
   const tarihTr = (s) => String(s || '').split('-').reverse().join('.');
   const duz = (s) => String(s || '').toLocaleLowerCase('tr-TR');
 
-  function pdfDugmesi(s, tur) {
+  function belgeDugmesi(s, tur) {
     if (tur === 'ce' && s.ceImzali) {
       const n = el('span', 'soluk', 'CE tamamlandı');
       n.title = 'CE belgesi son hâlini aldı; imzalı kopyasını Dolfin\'den isteyin';
       return n;
     }
-    const b = el('button', 'btn btn-sm', tur === 'ce' ? 'CE PDF' : 'Garanti PDF');
+    const b = el('button', 'btn btn-sm', tur === 'ce' ? 'CE belgesi' : 'Garanti');
     b.type = 'button';
     b.disabled = !s.belgeler[tur];
-    b.title = b.disabled ? 'Bu belge bu sayfadan oluşturulmadı' : `${ADLAR[tur]}${tur === 'ce' ? ' (imzasız)' : ''}: PDF indir`;
+    b.title = b.disabled ? 'Bu belge bu sayfadan oluşturulmadı' : `${ADLAR[tur]}${tur === 'ce' ? ' (imzasız)' : ''}: önizle, PDF indir`;
     b.setAttribute('aria-label', `${s.seri} ${b.title}`);
-    b.addEventListener('click', async () => {
-      const hepsi = [...$('kartlar').querySelectorAll('.sp-pdf button:not(:disabled)')];
-      hepsi.forEach((x) => { x.disabled = true; });
-      $('yenile').disabled = true;
-      bildir('PDF hazırlanıyor…', true, true);
-      try { await pdfIndir(tur, s.belgeler[tur], ayarlar); bildir(`${s.seri} · ${ADLAR[tur]} indirildi.`, true); }
-      catch (e) { bildir(`PDF oluşturulamadı: ${e.message}`); }
-      finally { hepsi.forEach((x) => { x.disabled = false; }); $('yenile').disabled = false; }
-    });
+    b.addEventListener('click', () => onizle(s, tur));
     return b;
   }
 
@@ -186,31 +180,97 @@
     bilgi.append(el('dt', '', 'Teslim'), el('dd', '', tarihTr(s.teslim) || '-'));
     if (s.garanti) bilgi.append(el('dt', '', 'Garanti'), el('dd', '', SURE[s.garanti] || s.garanti));
     const pdf = el('div', 'sp-pdf');
-    pdf.append(pdfDugmesi(s, 'garanti'), pdfDugmesi(s, 'ce'));
+    pdf.append(belgeDugmesi(s, 'garanti'), belgeDugmesi(s, 'ce'));
     const alt = el('div', 'mk-kart-alt', 'Son değişiklik');
     alt.append(el('span', 'mk-zaman', new Date(s.guncelleme).toLocaleDateString('tr-TR')));
     k.append(resim, el('div', 'mk-seri', s.seri), el('div', 'mk-model', s.model), el('div', 'mk-firma', s.musteri), bilgi, pdf, alt);
     return k;
   }
 
+  const anahtar = (s) => String(s || '').toLocaleUpperCase('tr-TR').replace(/İ/g, 'I').replace(/[\s.-]+/g, ' ').trim(); // yazım farkı ayrı grup olmaz
+  const abc = (a, b) => anahtar(a).localeCompare(anahtar(b), 'tr', { numeric: true });
+  const sonOnce = (a, b) => String(b.guncelleme).localeCompare(String(a.guncelleme)) || b.seri.localeCompare(a.seri);
+  const SIRALAR = {
+    son: sonOnce,
+    seri: (a, b) => b.seri.localeCompare(a.seri),
+    model: (a, b) => abc(a.model, b.model) || sonOnce(a, b),
+    musteri: (a, b) => abc(a.musteri, b.musteri) || sonOnce(a, b),
+    // Bugünden sonrakiler yakından uzağa, geçmişler onların altında
+    teslim: (a, b) => (gunKaldi(a) < 0) - (gunKaldi(b) < 0) || Math.abs(gunKaldi(a)) - Math.abs(gunKaldi(b)) || sonOnce(a, b)
+  };
+  const gunKaldi = (s) => { const n = new Date(); return Math.round((new Date(`${s.teslim}T00:00:00`) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 86400000); };
+  const SUZER = {
+    durum: (s, v) => s.durum === v,
+    model: (s, v) => anahtar(s.model) === v,
+    musteri: (s, v) => anahtar(s.musteri) === v,
+    teslim: (s, v) => (v === 'gecen' ? gunKaldi(s) < 0 : gunKaldi(s) >= 0 && gunKaldi(s) <= Number(v))
+  };
+  /** Süzgeçlerin hepsinden geçiyor mu; haric: sayılırken kendisi uygulanmayan süzgeç */
+  const gecer = (s, haric) => Object.keys(SUZER).every((k) => k === haric || !suzgec[k] || SUZER[k](s, suzgec[k]));
+
+  /** Makine ve müşteri seçenekleri siparişlerden çıkar, sayılarıyla */
+  function secenekler(kutu, alan, hepsi) {
+    const say = new Map();
+    for (const s of siparisler) {
+      const a = anahtar(s[alan]);
+      if (!say.has(a)) say.set(a, { ad: s[alan], n: 0 });
+      if (gecer(s, alan)) say.get(a).n += 1;
+    }
+    if (!say.has(suzgec[alan])) suzgec[alan] = '';
+    const secenek = (deger, ad) => { const o = el('option', '', ad); o.value = deger; return o; };
+    kutu.replaceChildren(secenek('', hepsi), ...[...say].filter(([a, x]) => x.n || a === suzgec[alan]).sort((a, b) => abc(a[0], b[0])).map(([a, x]) => secenek(a, `${x.ad} (${x.n})`)));
+    kutu.value = suzgec[alan];
+    kutu.classList.toggle('dolu', !!suzgec[alan]);
+  }
+
+  function kartlariCiz(secilen) {
+    const izgara = (liste) => { const d = el('div', 'mk-kartlar'); d.append(...liste.map(kart)); return d; };
+    if (!tercih.grup) { $('kartlar').replaceChildren(izgara(secilen)); return; }
+    const gruplar = new Map();
+    for (const s of secilen) {
+      const a = anahtar(s[tercih.grup]);
+      if (!gruplar.has(a)) gruplar.set(a, []);
+      gruplar.get(a).push(s);
+    }
+    $('kartlar').replaceChildren(...[...gruplar].sort((a, b) => abc(a[0], b[0])).map(([, liste]) => {
+      const g = el('section', 'sp-grup');
+      const bas = el('div', 'mk-grup-bas');
+      bas.append(el('h2', '', liste[0][tercih.grup]), el('span', 'soluk', `${liste.length} sipariş`));
+      g.append(bas, izgara(liste));
+      return g;
+    }));
+  }
+
   function ciz() {
-    const sayi = (d) => siparisler.filter((s) => !d || s.durum === d).length;
-    if (!sayi(suz)) suz = '';
-    $('suz').replaceChildren(...DURUMLAR.filter(([d]) => !d || sayi(d)).map(([d, ad]) => {
+    const sayi = (d) => siparisler.filter((s) => (!d || s.durum === d) && gecer(s, 'durum')).length;
+    $('suz').replaceChildren(...DURUMLAR.map(([d, ad]) => {
       const b = el('button', 'mk-suz-dugme', ad);
       b.type = 'button';
-      b.setAttribute('aria-pressed', String(suz === d));
+      b.setAttribute('aria-pressed', String(suzgec.durum === d));
       b.append(el('span', '', sayi(d)));
-      b.addEventListener('click', () => { suz = d; ciz(); $('suz').querySelector('[aria-pressed="true"]').focus(); });
+      b.addEventListener('click', () => { suzgec.durum = d; ciz(); $('suz').querySelector('[aria-pressed="true"]').focus(); });
       return b;
     }));
-    const ara = duz($('ara').value.trim());
-    const secilen = siparisler.filter((s) => (!suz || s.durum === suz) && duz(`${s.seri} ${s.model} ${s.musteri}`).includes(ara));
+    secenekler($('sModel'), 'model', 'Bütün makineler');
+    secenekler($('sMusteri'), 'musteri', 'Bütün müşteriler');
+    $('sTeslim').value = suzgec.teslim;
+    $('sTeslim').classList.toggle('dolu', !!suzgec.teslim);
+    if (!SIRALAR[tercih.sira]) tercih.sira = 'son';
+    $('sira').value = tercih.sira;
+    for (const b of $('grup').children) b.setAttribute('aria-pressed', String(b.dataset.grup === tercih.grup));
+    const parcalar = duz($('ara').value).split(/\s+/).filter(Boolean);
+    const secilen = siparisler.filter((s) => gecer(s) && parcalar.every((p) => duz(`${s.seri} ${s.model} ${s.musteri}`).includes(p))).sort(SIRALAR[tercih.sira]);
+    $('temizle').hidden = !parcalar.length && !Object.values(suzgec).some(Boolean);
     $('sayi').textContent = secilen.length === siparisler.length ? `${siparisler.length} sipariş` : `${secilen.length} / ${siparisler.length} sipariş`;
-    $('kartlar').replaceChildren(...secilen.map(kart));
+    kartlariCiz(secilen);
     $('bos').hidden = secilen.length > 0;
-    $('bos').textContent = siparisler.length ? 'Aramaya uyan sipariş yok.' : 'Henüz sipariş yok. "Yeni sipariş" ile ilk kaydı açın.';
-    $('suz').hidden = !siparisler.length;
+    $('bos').textContent = siparisler.length ? 'Aramaya ve süzgeçlere uyan sipariş yok.' : 'Henüz sipariş yok. "Yeni sipariş" ile ilk kaydı açın.';
+    $('araclar').hidden = !siparisler.length;
+  }
+
+  function suzgeciTemizle() {
+    for (const k of Object.keys(suzgec)) suzgec[k] = '';
+    $('ara').value = '';
   }
 
   async function yukle() {
@@ -223,43 +283,134 @@
     ciz();
   }
 
-  /* ─── Yeni sipariş ──────────────────────────────────────── */
+  /* ─── Önizleme (WarrantyX > app.js > onizle'nin aynısı) ──── */
 
-  let kaydediyor = false;
+  const OLCEKLER = [0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.5, 2];
+  let on = null; // { s: kart ya da taslak, tur, dil, olcek, taslak: gönderilecek form bilgisi }
+  let mesgul = false;
+
+  function onDurum(metin, hata) {
+    $('onDurum').textContent = metin;
+    $('onDurum').classList.toggle('hata', !!hata);
+  }
+  const olcek = () => on.olcek || Math.max(0.3, Math.min(1, ($('onAlan').clientWidth - 32) / WxBelge.PAGE_W));
+  function olcekle() {
+    const k = olcek();
+    for (const y of $('onSayfalar').children) {
+      y.style.width = `${WxBelge.PAGE_W * k}px`;
+      y.style.height = `${WxBelge.PAGE_H * k}px`;
+      y.firstElementChild.style.transform = `scale(${k})`;
+    }
+    $('onOlcek').textContent = `${Math.round(k * 100)}%`;
+  }
+
+  function onCiz() {
+    const { s, tur, dil } = on;
+    $('onAd').textContent = on.taslak ? `Yeni sipariş: ${s.seri}` : s.seri;
+    $('onAlt').textContent = `${s.model} · ${s.musteri} · Teslim ${tarihTr(s.teslim)}`;
+    for (const b of $('onTur').children) { b.hidden = !s.belgeler[b.dataset.tur]; b.setAttribute('aria-pressed', String(b.dataset.tur === tur)); }
+    for (const b of $('onDil').children) b.setAttribute('aria-pressed', String(b.dataset.dil === dil));
+    $('onKapat').textContent = on.taslak ? 'Bilgileri düzelt' : 'Kapat';
+    $('onPdf').hidden = !!on.taslak;
+    $('onOlustur').hidden = !on.taslak;
+    const kok = $('measureRoot');
+    kok.replaceChildren();
+    const sayfalar = tur === 'ce' ? WxCe.olustur(kok, s.belgeler.ce, dil, new Map(), ayarlar) : WxBelge.olustur(kok, s.belgeler.garanti, ayarlar, dil);
+    $('onSayfalar').replaceChildren(...sayfalar.map((p) => { const y = el('div', 'sp-on-yer'); y.append(p); return y; }));
+    kok.replaceChildren();
+    olcekle();
+  }
+
+  async function onizle(s, tur, taslak) {
+    on = { s, tur, dil: 'tr', olcek: 0, taslak };
+    const bu = on;
+    onDurum('');
+    $('onSayfalar').replaceChildren();
+    $('onizleme').showModal();
+    onCiz();
+    $('onAlan').scrollTop = 0;
+    // Yazı tipleri gelince sayfa bölünmesi değişebilir: yeniden dizilir
+    try { await yaziTipleri(); await document.fonts.ready; if (on === bu && !mesgul) onCiz(); } catch { /* yedek yazı tipiyle görünür */ }
+  }
+
+  function mesgulOl(evet) {
+    mesgul = evet;
+    for (const b of $('onizleme').querySelectorAll('button')) b.disabled = evet;
+  }
+
+  for (const b of $('onTur').children) b.addEventListener('click', () => { on.tur = b.dataset.tur; onDurum(''); onCiz(); $('onAlan').scrollTop = 0; });
+  for (const b of $('onDil').children) b.addEventListener('click', () => { on.dil = b.dataset.dil; onCiz(); });
+  $('onOlcek').addEventListener('click', () => { on.olcek = 0; olcekle(); });
+  $('onBuyut').addEventListener('click', () => { const k = olcek(); on.olcek = OLCEKLER.find((z) => z > k + 0.001) || k; olcekle(); });
+  $('onKucult').addEventListener('click', () => { const k = olcek(); on.olcek = [...OLCEKLER].reverse().find((z) => z < k - 0.001) || k; olcekle(); });
+  window.addEventListener('resize', () => { if ($('onizleme').open && !on.olcek) olcekle(); });
+  $('onKapat').addEventListener('click', () => $('onizleme').close());
+  $('onizleme').addEventListener('cancel', (o) => { if (mesgul) o.preventDefault(); });
+  $('onizleme').addEventListener('close', () => { $('onSayfalar').replaceChildren(); });
+  $('onPdf').addEventListener('click', async () => {
+    mesgulOl(true);
+    onDurum('PDF hazırlanıyor…');
+    try { await pdfIndir(on.tur, on.s.belgeler[on.tur], ayarlar); onDurum(`${ADLAR[on.tur]} indirildi (Türkçe, İngilizce, Almanca).`); }
+    catch (e) { onDurum(`PDF oluşturulamadı: ${e.message}`, true); }
+    finally { mesgulOl(false); }
+  });
+
+  /* ─── Yeni sipariş: bilgiler → önizleme → Oluştur ───────── */
+
   function formDurum(metin, hata) {
     $('formDurum').textContent = metin;
     $('formDurum').classList.toggle('hata', !!hata);
   }
+  /** Kaydedilmemiş siparişin belgeleri; sunucunun yazacağıyla aynı görünür (sunucu/siparis-kayit.mjs > dosyalar) */
+  function taslakKart(g) {
+    const ortak = { seriNo: g.seri, model: g.model, musteri: g.musteri };
+    return { ...g, belgeler: {
+      garanti: K.belgeNormalize({ ...ortak, teslimTarihi: g.teslim, garantiSuresi: g.garanti }),
+      ce: K.ceNormalize({ ...ortak, imalYili: g.teslim.slice(0, 4), tarih: g.teslim })
+    } };
+  }
+
   $('yeni').addEventListener('click', () => { formDurum(''); $('pencere').showModal(); });
-  $('vazgec').addEventListener('click', () => { if (!kaydediyor) $('pencere').close(); });
-  $('pencere').addEventListener('cancel', (o) => { if (kaydediyor) o.preventDefault(); });
-  $('form').addEventListener('submit', async (o) => {
+  $('vazgec').addEventListener('click', () => $('pencere').close());
+  $('form').addEventListener('submit', (o) => {
     o.preventDefault();
-    if (kaydediyor) return;
-    kaydediyor = true;
-    $('gonder').disabled = $('vazgec').disabled = true;
-    formDurum('Kaydediliyor…');
+    const g = Object.fromEntries([...new FormData($('form'))].map(([k, v]) => [k, v.replace(/\s+/g, ' ').trim()]));
+    if (!g.model || !g.musteri) { formDurum('Makine modelini ve müşteriyi yazın.', true); return; }
+    if (/^[0-9]{2}00/.test(g.seri)) { formDurum('Bu seri numarası standart paketlere ayrılmıştır.', true); return; }
+    formDurum('');
+    onizle(taslakKart(g), 'garanti', g);
+  });
+  $('onOlustur').addEventListener('click', async () => {
+    mesgulOl(true);
+    onDurum('Oluşturuluyor…');
     try {
-      const d = await cagir(Object.fromEntries(new FormData($('form'))));
+      const d = await cagir(on.taslak);
       yeniSeri = d.siparis.seri;
       siparisler = [d.siparis, ...siparisler.filter((s) => s.seri !== yeniSeri)];
       ayarlar = K.ayarlariNormalize(d.ayarlar);
-      suz = '';
-      $('ara').value = '';
+      suzgeciTemizle();
       $('form').reset();
       $('pencere').close();
       ciz();
       const adlar = d.eklenen.map((t) => ({ kayit: 'makine kaydı', garanti: 'garanti belgesi', ce: 'CE belgesi' })[t]);
-      bildir(`${yeniSeri} için oluşturuldu: ${adlar.join(', ')}.`, true);
+      const metin = `${yeniSeri} için oluşturuldu: ${adlar.join(', ')}.`;
+      bildir(metin, true);
+      // Önizleme açık kalır: PDF hemen indirilebilir
+      const tur = d.siparis.belgeler[on.tur] ? on.tur : Object.keys(d.siparis.belgeler)[0];
+      if (tur) { on = { ...on, s: d.siparis, tur, taslak: null }; onCiz(); onDurum(`${metin} PDF'i şimdi ya da sonra kartından indirebilirsiniz.`); }
+      else $('onizleme').close();
     } catch (e) {
-      if (!oturumBitti(e)) formDurum(e.message, true);
+      if (!oturumBitti(e)) onDurum(e.message, true);
     } finally {
-      kaydediyor = false;
-      $('gonder').disabled = $('vazgec').disabled = false;
+      mesgulOl(false);
     }
   });
 
   $('ara').addEventListener('input', ciz);
+  for (const [id, alan] of [['sModel', 'model'], ['sMusteri', 'musteri'], ['sTeslim', 'teslim']]) $(id).addEventListener('change', () => { suzgec[alan] = $(id).value; ciz(); });
+  $('temizle').addEventListener('click', () => { suzgeciTemizle(); ciz(); $('ara').focus(); });
+  $('sira').addEventListener('change', () => { tercih.sira = $('sira').value; lsYaz(TERCIH, tercih); ciz(); });
+  for (const b of $('grup').children) b.addEventListener('click', () => { tercih.grup = b.dataset.grup; lsYaz(TERCIH, tercih); ciz(); });
   $('yenile').addEventListener('click', async () => {
     $('yenile').disabled = true;
     try { await yukle(); bildir('Liste yenilendi.', true); } catch (e) { if (!oturumBitti(e)) bildir(e.message); } finally { $('yenile').disabled = false; }

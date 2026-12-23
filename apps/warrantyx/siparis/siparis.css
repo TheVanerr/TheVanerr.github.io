@@ -20,10 +20,42 @@
 .sp-pdf .btn { justify-content: center; }
 .sp-pdf .soluk { align-self: center; text-align: center; font-size: 12px; color: var(--muted); }
 .mk-kart.sp-yeni { border-color: var(--ok-line); }
+.sp-pdf .btn { padding: 5px 6px; }
+.sp-suzgecler { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.sp-suzgecler .mk-suz { margin: 0 6px 0 0; }
+.sp-suzgecler .mk-sira { max-width: 230px; }
+.sp-suzgecler .mk-sira.dolu { border-color: var(--dolfin); }
+.sp-grup { margin: 0 0 26px; }
+/* Belge önizlemesi: WarrantyX'in önizleme alanı gibi, bütün pencerede */
+.sp-onizleme { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--canvas); color: var(--text); }
+.sp-onizleme[open] { display: flex; flex-direction: column; }
+.sp-on-bas { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 16px; background: var(--bg-2); border-bottom: 2px solid var(--dolfin); }
+.sp-on-ad { min-width: 0; margin-right: auto; }
+.sp-on-ad strong { display: block; font-size: 16px; letter-spacing: .03em; }
+.sp-on-ad span { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.sp-on-is { display: flex; gap: 8px; }
+.sp-on-bas .ky-durum { flex-basis: 100%; }
+.sp-on-bas .ky-durum:empty { display: none; }
+#onOlcek { min-width: 54px; font-variant-numeric: tabular-nums; }
+.sp-on-alan { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.sp-on-alan:focus-visible { outline: 2px solid var(--dolfin); outline-offset: -2px; }
+.sp-on-sayfalar { display: flex; flex-direction: column; align-items: center; gap: 22px; width: max-content; min-width: 100%; padding: 22px 16px 48px; }
+.sp-on-yer { position: relative; flex-shrink: 0; background: #fff; box-shadow: 0 8px 32px rgba(0, 0, 0, .5); overflow: hidden; }
+.sp-on-yer > * { position: absolute; left: 0; top: 0; transform-origin: top left; }
+#measureRoot { position: fixed; left: -30000px; top: 0; pointer-events: none; visibility: hidden; }
 #printRoot { position: fixed; left: -30000px; top: 0; pointer-events: none; display: none; }
 .pdf-exporting #printRoot { display: block; text-rendering: geometricPrecision; font-variant-ligatures: none; }
 @media (max-width: 640px) {
   .sp-alan main { padding: 20px 14px 72px; }
   .ky-giris { height: 42px; font-size: 16px; } /* iOS 16 pikselden küçük alanda sayfayı büyütür */
-  .sp-pdf .btn, .tp-alt .btn { min-height: 40px; }
+  .sp-pdf .btn, .tp-alt .btn, .sp-on-is .btn { min-height: 40px; }
+  #araclar .mk-grup, #araclar .mk-sira { height: 40px; }
+  #araclar .mk-grup { flex: 1 1 100%; }
+  #araclar .mk-grup button { flex: 1; padding: 0 6px; }
+  .sp-suzgecler .mk-suz { flex-basis: 100%; margin: 0; }
+  #araclar .mk-sira { flex: 1 1 45%; min-width: 0; max-width: none; font-size: 16px; }
+  .sp-on-bas { padding: 8px 10px; }
+  .sp-on-ad { flex-basis: 100%; }
+  .sp-on-is { flex: 1 1 100%; }
+  .sp-on-is .btn { flex: 1; justify-content: center; }
 }

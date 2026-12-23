@@ -52,9 +52,31 @@
           <span class="mk-sayi" id="sayi" role="status"></span>
           <button type="button" class="btn btn-primary mk-yeni" id="yeni">Yeni sipariş</button>
         </div>
-        <div class="mk-arac"><input type="search" id="ara" class="mk-ara" placeholder="Seri no, model ya da müşteri ara…" aria-label="Sipariş ara" autocomplete="off" spellcheck="false"></div>
-        <div class="mk-suz" id="suz" role="group" aria-label="Duruma göre süz"></div>
-        <div id="kartlar" class="mk-kartlar"></div>
+        <div id="araclar">
+          <div class="mk-arac">
+            <input type="search" id="ara" class="mk-ara" placeholder="Seri no, model ya da müşteri ara…" aria-label="Sipariş ara" autocomplete="off" spellcheck="false">
+            <div class="mk-grup" id="grup" role="group" aria-label="Gruplama">
+              <button type="button" data-grup="">Hepsi</button><button type="button" data-grup="model">Makineye göre</button><button type="button" data-grup="musteri">Müşteriye göre</button>
+            </div>
+            <select id="sira" class="mk-sira" aria-label="Sıralama">
+              <option value="son">Son değişen önce</option>
+              <option value="teslim">Teslim tarihi yakın olan önce</option>
+              <option value="model">Makineye göre (A-Z)</option>
+              <option value="musteri">Müşteriye göre (A-Z)</option>
+              <option value="seri">Seri numarasına göre</option>
+            </select>
+          </div>
+          <div class="sp-suzgecler">
+            <div class="mk-suz" id="suz" role="group" aria-label="Duruma göre süz"></div>
+            <select id="sModel" class="mk-sira" aria-label="Makine"></select>
+            <select id="sMusteri" class="mk-sira" aria-label="Müşteri"></select>
+            <select id="sTeslim" class="mk-sira" aria-label="Teslim tarihi">
+              <option value="">Teslim: hepsi</option><option value="gecen">Teslim tarihi geçen</option><option value="30">30 gün içinde</option><option value="90">90 gün içinde</option>
+            </select>
+            <button type="button" class="mk-geri" id="temizle" hidden>Süzgeci temizle</button>
+          </div>
+        </div>
+        <div id="kartlar"></div>
         <div id="bos" class="panel mk-bos" hidden></div>
       </main>
     </div>
@@ -63,7 +85,7 @@
   <dialog class="ky-pencere" id="pencere" aria-labelledby="pencereAd">
     <form class="ky-form" id="form">
       <div class="tp-bas"><h2 id="pencereAd">Yeni sipariş</h2></div>
-      <p class="tp-aciklama">Makine kaydı, garanti belgesi ve CE belgesi birlikte oluşur (Türkçe, İngilizce, Almanca).</p>
+      <p class="tp-aciklama">Belgeleri önce önizlemede görürsünüz; Oluştur deyince makine kaydı, garanti ve CE belgesi birlikte oluşur.</p>
       <div class="ky-alanlar">
         <div class="ky-alan"><label for="fSeri">Seri numarası</label><input class="ky-giris" id="fSeri" name="seri" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" title="7 rakam" placeholder="7 rakam" autocomplete="off" required></div>
         <div class="ky-alan"><label for="fModel">Makine modeli</label><input class="ky-giris" id="fModel" name="model" maxlength="60" placeholder="ör. LYM 1350 NS" autocomplete="off" required></div>
@@ -72,10 +94,22 @@
         <div class="ky-alan"><label for="fGaranti">Garanti süresi</label><select class="ky-giris" id="fGaranti" name="garanti" required><option value="">Seçin</option><option value="13ay">13 ay</option><option value="2yil">2 yıl</option></select></div>
       </div>
       <p class="ky-durum" id="formDurum" role="status"></p>
-      <div class="tp-alt"><span class="tp-bosluk"></span><button type="button" class="btn" id="vazgec">Vazgeç</button><button type="submit" class="btn btn-primary" id="gonder">Kaydet ve oluştur</button></div>
+      <div class="tp-alt"><span class="tp-bosluk"></span><button type="button" class="btn" id="vazgec">Vazgeç</button><button type="submit" class="btn btn-primary" id="gonder">Önizle</button></div>
     </form>
   </dialog>
+  <dialog class="sp-onizleme" id="onizleme" aria-labelledby="onAd">
+    <header class="sp-on-bas">
+      <div class="sp-on-ad"><strong id="onAd"></strong><span id="onAlt"></span></div>
+      <div class="mk-grup" id="onTur" role="group" aria-label="Belge"><button type="button" data-tur="garanti">Garanti belgesi</button><button type="button" data-tur="ce">CE belgesi</button></div>
+      <div class="mk-grup" id="onDil" role="group" aria-label="Önizleme dili"><button type="button" data-dil="tr">TR</button><button type="button" data-dil="en">EN</button><button type="button" data-dil="de">DE</button></div>
+      <div class="mk-grup" role="group" aria-label="Yakınlaştırma"><button type="button" id="onKucult" aria-label="Uzaklaştır">−</button><button type="button" id="onOlcek" title="Genişliğe sığdır"></button><button type="button" id="onBuyut" aria-label="Yakınlaştır">+</button></div>
+      <div class="sp-on-is"><button type="button" class="btn" id="onKapat"></button><button type="button" class="btn btn-primary" id="onPdf" title="Üç dil tek PDF'te">PDF indir</button><button type="button" class="btn btn-primary" id="onOlustur">Oluştur</button></div>
+      <p class="ky-durum" id="onDurum" role="status"></p>
+    </header>
+    <div class="sp-on-alan" id="onAlan" tabindex="0" aria-label="Belge sayfaları"><div class="sp-on-sayfalar" id="onSayfalar"></div></div>
+  </dialog>
   <div class="mk-bildirim" id="bildirim" role="status" hidden></div>
+  <div id="measureRoot" aria-hidden="true"></div>
   <div id="printRoot"></div>
 
   <script src="/docx/kabuk/simgeler.js"></script>
