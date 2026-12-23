@@ -534,7 +534,7 @@ test('ölçüm fotoğrafları: Google ile girişte test cihazının ekranı seç
 
 test('sipariş doğrulama: tarih ve garanti üç dosyaya tek commit yazılır, istenirse CE imzalanır, sonra yeniden değişir', async () => {
   const { dosyalar } = await import('../apps/warrantyx/siparis/sunucu/siparis-kayit.mjs');
-  const ilk = dosyalar({ seri: '1234567', musteri: 'Örnek Firma', model: 'KNV 40', teslim: '2026-12-30', garanti: '13ay' }, '2026-12-01T00:00:00.000Z');
+  const ilk = dosyalar({ seri: '1234567', musteri: 'Örnek Firma', model: 'KNV 40', teslim: '2026-12-30', garanti: '13ay' }, '2026-12-01T00:00:00.000Z', 'a@ornek.com');
   const depo = sahteDepo(Object.assign({ 'warrantyx/imzalar/imza-01.png': 'x' }, Object.fromEntries(ilk.map((d) => [d.yol, `${JSON.stringify(d.veri, null, 2)}\n`]))));
   const w = pencere(depo);
   const json = (yol) => JSON.parse(depo.metin(yol));
@@ -556,7 +556,7 @@ test('sipariş doğrulama: tarih ve garanti üç dosyaya tek commit yazılır, i
   assert.match(w.bildirim.at(-1), /^✓ Doğrulandı: teslim 03\.02\.2027/);
   assert.strictEqual(depo.gecmis().length, 2, 'tek commit');
   const k = json('docx/makineler/1234567.json');
-  assert.deepStrictEqual([k.teslim, k.yil, k.siparis], ['2027-02-03', '2027', 'dogrulandi']);
+  assert.deepStrictEqual([k.teslim, k.yil, k.siparis, k.siparisAcan, k.siparisBelge], ['2027-02-03', '2027', 'dogrulandi', 'a@ornek.com', 'garanti ce']);
   const g = json('warrantyx/belgeler/1234567.json');
   assert.deepStrictEqual([g.teslimTarihi, g.garantiSuresi], ['2027-02-03', '2yil']);
   const c = json('warrantyx/ce/1234567.json');

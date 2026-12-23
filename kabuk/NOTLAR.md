@@ -30,7 +30,7 @@ Kendiliğinden yüklenmez: `kabuk/CLAUDE.md`'deki tablodan yalnız gereken böl�
 
 ## Sipariş kaydı
 
-- Dışarıdaki hesap `/siparis/` sayfasından makine kaydı, garanti ve CE belgesi açar (`apps/warrantyx/siparis/`, kurulumu `KURULUM.md`). Kayıtta `siparis: 'bekliyor'` durur; makine sayfasının Belgeler sekmesinde **Doğrula** çıkar (`paket.js` > `siparisAc`, kural `paket-cekirdek.js` > `siparisDogrula`): teslim tarihi ve garanti süresi üç dosyaya tek commit'te yazılır, istenirse CE imzalanır, durum `dogrulandi` olur. Tarih sonradan da aynı yerden değişir.
+- Dışarıdaki hesap `/siparis/` sayfasından makine kaydı, garanti ve CE belgesi açar (`apps/warrantyx/siparis/`, kurulumu `KURULUM.md`; PWA: sayfaya dosya eklenince `sw.js` > `FILES`'a da yazılır). O hesap yalnız kendi açtığı siparişleri kart olarak görür (kayıttaki `siparisAcan`, `siparisBelge`). Kayıtta `siparis: 'bekliyor'` durur: makine kartında rozet, tabloda "sipariş doğrulanacak" işi ve süzgeci (`masa-cekirdek.js` > `isler`); makine sayfasının Belgeler sekmesinde **Doğrula** çıkar (`paket.js` > `siparisAc`, kural `paket-cekirdek.js` > `siparisDogrula`): teslim tarihi ve garanti süresi üç dosyaya tek commit'te yazılır, istenirse CE imzalanır, durum `dogrulandi` olur. Tarih sonradan da aynı yerden değişir.
 
 ## Standart paket
 

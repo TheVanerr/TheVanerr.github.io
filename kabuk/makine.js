@@ -895,6 +895,11 @@
       s.title = 'Son tutarlılık denetimi: ' + [oz.celiski && `${oz.celiski} çelişki`, oz.fark && `${oz.fark} küçük fark`, oz.eksik && `${oz.eksik} eksik`].filter(Boolean).join(' · ');
       alt.appendChild(s);
     }
+    if (m.kayit && m.kayit.siparis === 'bekliyor') {
+      const s = el('span', 'mk-kart-denetim uyari', 'Doğrulama bekliyor');
+      s.title = 'Sipariş sayfasından açıldı: makine sayfasında Doğrula ile teslim tarihini onaylayın';
+      alt.appendChild(s);
+    }
     if (m.son) alt.appendChild(el('span', 'mk-zaman', tarihYaz(m.son)));
     a.appendChild(alt);
     return a;

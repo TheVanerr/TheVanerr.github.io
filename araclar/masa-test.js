@@ -328,8 +328,16 @@ test('makine listesinin süzgeçleri: makinede o iş varsa girer, sayılar makin
   assert.deepStrictEqual([n.degisti, n.celiski, n.onaysiz, n.gonderilmedi, n.tamam], [1, 1, 3, 0, 0]);
   assert.ok(!('' in n), 'Hepsi süzgeci sayılmaz');
   // Süzgeçlerin hepsi kalan işlerin türüdür (yeni iş türü eklenince süzgeci de düşünülsün)
-  const turler = M.isler({ gonderilmedi: 1, degisti: 1, onaysiz: 1, var: 0, belirsiz: 0, onayli: 1 }, { celiski: 1 }).map((i) => i.tur);
+  const turler = M.isler({ gonderilmedi: 1, degisti: 1, onaysiz: 1, var: 0, belirsiz: 0, onayli: 1 }, { celiski: 1 }, true).map((i) => i.tur);
   assert.deepStrictEqual(M.SUZGECLER.map((x) => x.id).filter((x) => x && x !== 'tamam'), turler);
+});
+
+test('doğrulanmayı bekleyen sipariş açık iştir; doğrulanınca düşer', () => {
+  const m = makineler()[0];
+  const is = (siparis, belgeler) => M.satir(Object.assign({}, m, { kayit: { seri: m.seri, siparis } }, belgeler), bilgi({})).isler.map((i) => i.tur);
+  assert.strictEqual(is('bekliyor')[0], 'siparis');
+  assert.ok(!is('dogrulandi').includes('siparis'));
+  assert.deepStrictEqual(is('bekliyor', { belgeler: [] }), ['siparis', 'belgesiz']);
 });
 
 test('belgenin geçmişi: commit listesinden tarih, temiz mesaj, bağlantı; aynı günün kendiliğinden kayıtları tek satır', () => {

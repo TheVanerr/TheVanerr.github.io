@@ -1,14 +1,29 @@
-html, body.sp { height: auto; min-height: 100%; overflow: auto; }
-body.sp { display: block; margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
-.sp [hidden] { display: none !important; }
-.sp-kart { box-sizing: border-box; max-width: 460px; margin: 0 auto; padding: 24px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; }
-.sp-kart h1 { margin: 0 0 8px; font-size: 22px; }
-#durum { margin: 0 0 16px; color: var(--text-2); overflow-wrap: anywhere; }
-#durum.hata { color: var(--dolfin-text); }
-.sp-kart label { display: block; margin-bottom: 14px; font-size: 14px; color: var(--text-2); }
-.sp-kart input, .sp-kart select { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line-3); border-radius: 8px; color-scheme: dark; }
-.sp-kart button { box-sizing: border-box; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 8px 12px; font: inherit; color: var(--text); background: var(--panel-3); border: 1px solid var(--line-3); border-radius: 8px; cursor: pointer; }
-.sp-kart button.sp-ana { background: var(--dolfin-deep); border-color: var(--dolfin-deep); color: #fff; font-weight: 600; }
-.sp-kart button:disabled { opacity: .55; cursor: default; }
-.sp-kart :focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
-.sp-kart button.sp-cikis { margin: 6px 0 0; background: none; border: 0; color: var(--muted); }
+/* Sipariş sayfası: görünüm DOCX kabuğundan gelir (ortak/tema.css, kabuk/kabuk.css); burada yalnız sayfaya özel olanlar. */
+.sp-alan { flex: 1; min-height: 0; overflow: auto; font-size: 14px; line-height: 1.5; }
+.sp-alan main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 64px; }
+.sp-alan h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: .02em; }
+.sp-hesap { min-width: 0; padding: 0 8px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-giris { width: min(400px, calc(100% - 32px)); margin: 14vh auto 0; padding: 32px 28px; text-align: center; border-top: 2px solid var(--dolfin); }
+.sp-giris img { width: 120px; height: auto; margin-bottom: 18px; }
+.sp-giris p { margin: 8px 0 20px; color: var(--muted); overflow-wrap: anywhere; }
+.sp-giris p.hata { color: var(--dolfin-text); }
+.sp-giris .btn + .btn { margin-top: 10px; }
+.sp-giris .btn { width: 100%; min-height: 42px; justify-content: center; font-size: 14px; }
+.sp-simge { height: 84px; justify-content: flex-start; padding-left: 14px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-2); }
+.sp-simge .sg { width: 46px; height: 46px; }
+.sp-rozet { position: absolute; right: 7px; top: 7px; background: var(--panel); }
+.sp-rozet.tamam { color: var(--ok-text); border-color: var(--ok-line); }
+.sp-bilgi { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0 12px; font-size: 12.5px; }
+.sp-bilgi dt { color: var(--faint); }
+.sp-bilgi dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sp-pdf { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: auto 0 10px; }
+.sp-pdf .btn { justify-content: center; }
+.sp-pdf .soluk { align-self: center; text-align: center; font-size: 12px; color: var(--muted); }
+.mk-kart.sp-yeni { border-color: var(--ok-line); }
+#printRoot { position: fixed; left: -30000px; top: 0; pointer-events: none; display: none; }
+.pdf-exporting #printRoot { display: block; text-rendering: geometricPrecision; font-variant-ligatures: none; }
+@media (max-width: 640px) {
+  .sp-alan main { padding: 20px 14px 72px; }
+  .ky-giris { height: 42px; font-size: 16px; } /* iOS 16 pikselden küçük alanda sayfayı büyütür */
+  .sp-pdf .btn, .tp-alt .btn { min-height: 40px; }
+}

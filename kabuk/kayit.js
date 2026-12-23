@@ -441,7 +441,7 @@
         const o = await okunan.soz;
         const k = formdaki();
         if (o.kayit && o.kayit.paket) k.paket = o.kayit.paket; // formda görünmeyen alan: makineye tanımlanan standart paket
-        if (o.kayit && o.kayit.siparis) k.siparis = o.kayit.siparis;
+        for (const a of ['siparis', 'siparisAcan', 'siparisBelge']) if (o.kayit && o.kayit[a]) k[a] = o.kayit[a];
         // Bir şey değişmediyse depoya boş kayıt atılmaz
         const ayni = o.kayit && C.kayitMetni(Object.assign({}, k, { guncelleme: o.kayit.guncelleme })) === C.kayitMetni(o.kayit);
         durumYaz('Kaydediliyor…', 'soluk');

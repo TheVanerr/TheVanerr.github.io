@@ -122,10 +122,11 @@
   }
 
   /** Makinede kalan işler, önemli olan önce: [{ tur, n, metin, ipucu }]; hepsi bittiyse tek öğe 'tamam'.
-      say: durum → belge sayısı · denetim: { celiski } ya da null (denetlenmedi) */
-  function isler(say, denetim) {
+      say: durum → belge sayısı · denetim: { celiski } ya da null (denetlenmedi) · siparis: doğrulanmayı bekleyen sipariş */
+  function isler(say, denetim, siparis) {
     const out = [];
     const ekle = (tur, n, metin, ipucu) => { if (n) out.push({ tur, n, metin, ipucu }); };
+    ekle('siparis', siparis ? 1 : 0, 'sipariş doğrulanacak', 'Sipariş sayfasından açıldı: makine sayfasında Doğrula ile teslim tarihini onaylayın');
     ekle('gonderilmedi', say.gonderilmedi, `${say.gonderilmedi} gönderilmedi`, 'Değişiklik yalnız bu bilgisayarda: uygulaması açıkken kendiliğinden gönderilir (kılavuz docx-veri klasöründen git ile)');
     ekle('degisti', say.degisti, `${say.degisti} değişti`, 'Belge onaydan sonra değişti: Drive\'daki PDF eski');
     const celiski = denetim ? denetim.celiski || 0 : 0;
@@ -168,20 +169,21 @@
     const belgesiz = !m.belgeler.length;
     if (belgesiz) son = { zaman: C.kayitZamani(m.kayit), tur: C.KAYIT.id, mesaj: '' };
     const denetim = bilgi.denetim(m);
-    return {
+    const siparis = !!m.kayit && m.kayit.siparis === 'bekliyor';
+    return Object.assign(siparis ? { siparis } : {}, {
       seri: m.seri,
       model: m.model || '',
       firma: m.firma || '',
       son,
       say,
       celiski: denetim ? denetim.celiski || 0 : null,
-      isler: belgesiz ? [BELGESIZ] : isler(say, denetim),
+      isler: belgesiz ? [...isler(say, null, siparis), BELGESIZ] : isler(say, denetim, siparis),
       hucreler: C.TURLER.filter((t) => hucreler.has(t.id)).map((t) => hucreler.get(t.id))
-    };
+    });
   }
 
   const sonOnce = (a, b) => b.son.zaman - a.son.zaman || b.seri.localeCompare(a.seri);
-  const ACIL = ['gonderilmedi', 'degisti']; // bu işi olan makine, eskiyse de tabloda kalır
+  const ACIL = ['siparis', 'gonderilmedi', 'degisti']; // bu işi olan makine, eskiyse de tabloda kalır
 
   /**
    * Ana ekranın tablosu: son değişen `en` makine ve yarım kalmış işi olanlar. @returns { toplam, satirlar }
@@ -216,7 +218,7 @@
       s.hucreler = C.TURLER.map((t) => hepsi.find((h) => h.tur === t.id)).filter(Boolean);
       for (const h of eklenen) s.say[h.durum] += h.n;
       if (s.celiski === null) s.celiski = e.celiski;
-      s.isler = isler(s.say, s.celiski === null ? null : { celiski: s.celiski });
+      s.isler = isler(s.say, s.celiski === null ? null : { celiski: s.celiski }, s.siparis);
       if (e.son.zaman > s.son.zaman && eklenen.some((h) => h.tur === e.son.tur)) s.son = e.son;
     }
   }
@@ -225,6 +227,7 @@
 
   const SUZGECLER = [
     { id: '', ad: 'Hepsi' },
+    { id: 'siparis', ad: 'Sipariş doğrulanacak' },
     { id: 'gonderilmedi', ad: 'Gönderilmedi' },
     { id: 'degisti', ad: 'Onaydan sonra değişti' },
     { id: 'celiski', ad: 'Çelişki' },

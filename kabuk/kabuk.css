@@ -167,7 +167,7 @@ a.iz-ogesi:hover, a.iz-ogesi:focus-visible { background: var(--panel-3); color: 
 a.ms-is { text-decoration: none; cursor: pointer; }
 a.ms-is:hover { background: var(--panel-3); }
 .ms-is.gonderilmedi { color: var(--link); border-color: var(--info-line); }
-.ms-is.degisti { color: var(--warn-text); border-color: var(--warn-line); }
+.ms-is.siparis, .ms-is.degisti { color: var(--warn-text); border-color: var(--warn-line); }
 .ms-is.celiski { color: var(--dolfin-text); border-color: var(--dolfin-line); }
 .ms-is.onaysiz { color: var(--muted); border-color: var(--line); }
 .ms-is.belgesiz { color: var(--faint); border: 1px dashed var(--line-2); }

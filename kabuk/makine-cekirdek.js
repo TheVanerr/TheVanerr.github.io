@@ -239,7 +239,11 @@
     if (!tarihMi(k.teslim)) k.teslim = '';
     if (SERI.test(al('paket'))) k.paket = al('paket');
     // Sipariş sayfasından açılan makine (apps/warrantyx/siparis): 'bekliyor' → doğrulanınca 'dogrulandi' (kabuk/paket.js)
-    if (['bekliyor', 'dogrulandi'].includes(al('siparis'))) k.siparis = al('siparis');
+    if (['bekliyor', 'dogrulandi'].includes(al('siparis'))) {
+      k.siparis = al('siparis');
+      // Siparişi açan hesap ve oradan oluşan belgeler: o hesap yalnız bunları görür
+      for (const a of ['siparisAcan', 'siparisBelge']) if (al(a)) k[a] = al(a);
+    }
     k.guncelleme = al('guncelleme');
     return k;
   }

@@ -1,0 +1,32 @@
+{
+  "id": "/siparis/",
+  "name": "Dolfin Siparişler",
+  "short_name": "Siparişler",
+  "description": "Dolfin makine siparişi kaydı, garanti ve CE belgesi.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0e1014",
+  "theme_color": "#0a0c10",
+  "icons": [
+    {
+      "src": "simge/simge-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "simge/simge-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "simge/simge-maskeli-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

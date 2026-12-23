@@ -5,33 +5,80 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
-  <title>Sipariş kaydı</title>
-  <link rel="icon" href="/docx/apps/warrantyx/assets/simge/simge-32.png">
-  <link rel="stylesheet" href="/docx/apps/warrantyx/codes/tema.css">
+  <title>Siparişler · Dolfin</title>
+  <meta name="theme-color" content="#0a0c10">
+  <meta name="apple-mobile-web-app-title" content="Siparişler">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="simge/simge-32.png">
+  <link rel="apple-touch-icon" href="simge/simge-180.png">
   <link rel="stylesheet" href="/docx/apps/warrantyx/codes/belge.css">
   <link rel="stylesheet" href="/docx/apps/warrantyx/codes/ce.css">
+  <link rel="stylesheet" href="/docx/ortak/tema.css">
+  <link rel="stylesheet" href="/docx/kabuk/kabuk.css">
   <link rel="stylesheet" href="siparis.css">
 </head>
-<body class="sp">
-  <main class="sp-kart">
-    <h1>Sipariş kaydı</h1>
-    <p id="durum" role="status">Yükleniyor…</p>
-    <button id="giris" class="sp-ana" type="button" hidden>Google ile giriş yap</button>
-    <form id="form" hidden>
-      <label>Seri numarası <input name="seri" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" placeholder="7 rakam" autocomplete="off" required></label>
-      <label>Müşteri <input name="musteri" maxlength="120" placeholder="Firmanın belgede yazılacak tam adı" autocomplete="off" required></label>
-      <label>Makine modeli <input name="model" maxlength="60" placeholder="ör. LYM 1350 NS" autocomplete="off" required></label>
-      <label>Teslim tarihi <input name="teslim" type="date" min="2020-01-01" max="2099-12-31" required></label>
-      <label>Garanti süresi <select name="garanti" required><option value="">Seçin</option><option value="13ay">13 ay</option><option value="2yil">2 yıl</option></select></label>
-      <button id="gonder" class="sp-ana" type="submit">Kaydet ve belgeleri oluştur</button>
+<body>
+  <nav class="ray" aria-label="Bölümler" id="ray" hidden>
+    <span class="ray-logo"><img src="/docx/ortak/dolfin.png" alt="Dolfin"></span>
+    <a class="ray-ogesi" href="/siparis/" aria-current="page"><span class="karo" data-simge="makine"></span>Siparişler</a>
+  </nav>
+
+  <div class="calisma">
+    <header class="ust" id="ust" hidden>
+      <nav class="iz" aria-label="Bulunduğunuz yer"><ol><li><span class="iz-ogesi" aria-current="page">Siparişlerim</span></li></ol></nav>
+      <span class="sp-hesap" id="hesap"></span>
+      <div class="ust-sag">
+        <button type="button" class="ust-dugme" id="yenile" title="Listeyi yenile" aria-label="Listeyi yenile">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="btn btn-sm sp-kur" title="Bu cihaza uygulama olarak kur" hidden>Kur</button>
+        <button type="button" class="btn btn-sm" id="cikis">Çıkış yap</button>
+      </div>
+    </header>
+
+    <div class="sp-alan">
+      <section class="panel sp-giris" id="girisEkrani">
+        <img src="/docx/ortak/dolfin.png" alt="Dolfin">
+        <h1>Sipariş kaydı</h1>
+        <p id="girisDurum" role="status">Yükleniyor…</p>
+        <button id="giris" class="btn btn-primary" type="button" hidden>Google ile giriş yap</button>
+        <button class="btn sp-kur" type="button" hidden>Uygulama olarak kur</button>
+      </section>
+
+      <main id="liste" hidden>
+        <div class="mk-liste-bas">
+          <h1>Siparişlerim</h1>
+          <span class="mk-sayi" id="sayi" role="status"></span>
+          <button type="button" class="btn btn-primary mk-yeni" id="yeni">Yeni sipariş</button>
+        </div>
+        <div class="mk-arac"><input type="search" id="ara" class="mk-ara" placeholder="Seri no, model ya da müşteri ara…" aria-label="Sipariş ara" autocomplete="off" spellcheck="false"></div>
+        <div class="mk-suz" id="suz" role="group" aria-label="Duruma göre süz"></div>
+        <div id="kartlar" class="mk-kartlar"></div>
+        <div id="bos" class="panel mk-bos" hidden></div>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="ky-pencere" id="pencere" aria-labelledby="pencereAd">
+    <form class="ky-form" id="form">
+      <div class="tp-bas"><h2 id="pencereAd">Yeni sipariş</h2></div>
+      <p class="tp-aciklama">Makine kaydı, garanti belgesi ve CE belgesi birlikte oluşur (Türkçe, İngilizce, Almanca).</p>
+      <div class="ky-alanlar">
+        <div class="ky-alan"><label for="fSeri">Seri numarası</label><input class="ky-giris" id="fSeri" name="seri" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" title="7 rakam" placeholder="7 rakam" autocomplete="off" required></div>
+        <div class="ky-alan"><label for="fModel">Makine modeli</label><input class="ky-giris" id="fModel" name="model" maxlength="60" placeholder="ör. LYM 1350 NS" autocomplete="off" required></div>
+        <div class="ky-alan genis"><label for="fMusteri">Müşteri</label><input class="ky-giris" id="fMusteri" name="musteri" maxlength="120" placeholder="Firmanın belgede yazılacak tam adı" autocomplete="off" required></div>
+        <div class="ky-alan"><label for="fTeslim">Teslim tarihi</label><input class="ky-giris" id="fTeslim" name="teslim" type="date" min="2020-01-01" max="2099-12-31" required></div>
+        <div class="ky-alan"><label for="fGaranti">Garanti süresi</label><select class="ky-giris" id="fGaranti" name="garanti" required><option value="">Seçin</option><option value="13ay">13 ay</option><option value="2yil">2 yıl</option></select></div>
+      </div>
+      <p class="ky-durum" id="formDurum" role="status"></p>
+      <div class="tp-alt"><span class="tp-bosluk"></span><button type="button" class="btn" id="vazgec">Vazgeç</button><button type="submit" class="btn btn-primary" id="gonder">Kaydet ve oluştur</button></div>
     </form>
-    <section id="sonuc" hidden>
-      <div id="pdfler"></div>
-      <button id="yeni" type="button">Yeni sipariş</button>
-    </section>
-    <button id="cikis" class="sp-cikis" type="button" hidden>Çıkış yap</button>
-  </main>
+  </dialog>
+  <div class="mk-bildirim" id="bildirim" role="status" hidden></div>
   <div id="printRoot"></div>
+
+  <script src="/docx/kabuk/simgeler.js"></script>
   <script src="/docx/apps/warrantyx/ortak/wx-db.js"></script>
   <script src="/docx/apps/warrantyx/assets/gomulu-gorsel.js"></script>
   <script src="/docx/apps/warrantyx/codes/kayit.js"></script>
