@@ -750,13 +750,35 @@
     return b;
   }
 
-  /* Varsayılan yazılar (hava girişi, egzoz, sayfa adı...) belge dili değişince çevrilir.
+  /* Varsayılan yazılar (hava girişi, egzoz, sayfa adı, hazır setlerin görev adları...) belge dili değişince çevrilir.
      Kullanıcının kendi yazdığı yazı tabloda yoksa olduğu gibi kalır. */
   const NOTE_I18N = [
     ['BASINÇLI HAVA 6 bar', 'COMPRESSED AIR 6 bar', 'DRUCKLUFT 6 bar'],
     ['BASINÇLI HAVA', 'COMPRESSED AIR', 'DRUCKLUFT'],
     ['EGZOZ', 'EXHAUST', 'ABLUFT'],
-    ['Pnömatik Devre Şeması', 'Pneumatic Circuit Diagram', 'Pneumatikschaltplan']
+    ['Pnömatik Devre Şeması', 'Pneumatic Circuit Diagram', 'Pneumatikschaltplan'],
+    // Kapak setleri (sets.js) ve sık kullanılan görev adları
+    ['KAPAK (AÇ / KAPAT)', 'COVER (OPEN / CLOSE)', 'DECKEL (ÖFFNEN / SCHLIESSEN)'],
+    ['Kapak (Aç / Kapat)', 'Cover (Open / Close)', 'Deckel (Öffnen / Schließen)'],
+    ['Kapak aç / kapat', 'Cover open / close', 'Deckel öffnen / schließen'],
+    ['Kapak silindiri', 'Cover cylinder', 'Deckelzylinder'],
+    ['Kilit aç', 'Release lock', 'Verriegelung lösen'],
+    ['XT34 pilotu', 'XT34 pilot valve', 'XT34-Pilotventil'],
+    ['VBOC pilotu', 'VBOC pilot valve', 'VBOC-Pilotventil'],
+    ['Rod tarafı tutma', 'Holding, rod side', 'Halten, Stangenseite'],
+    ['Piston tarafı tutma', 'Holding, piston side', 'Halten, Kolbenseite'],
+    ['Hız ayarı (egzoz kısma)', 'Speed control (meter-out)', 'Geschwindigkeit (Abluftdrosselung)'],
+    ['Besleme basıncı', 'Supply pressure', 'Versorgungsdruck'],
+    ['Besleme basıncı, ikinci şalter', 'Supply pressure, second switch', 'Versorgungsdruck, zweiter Schalter'],
+    ['Kilit hattı basıncı', 'Lock line pressure', 'Druck der Verriegelungsleitung'],
+    ['Kilitlenebilir kesme ve tahliye vanası', 'Lockable shut-off and exhaust valve', 'Abschließbares Absperr- und Entlüftungsventil'],
+    ['Filtre regülatör 5 µm, 0,5 MPa', 'Filter regulator 5 µm, 0.5 MPa', 'Filterregler 5 µm, 0,5 MPa'],
+    ['Yumuşak yol verme (ana valf)', 'Soft start (main valve)', 'Sanftanlauf (Hauptventil)'],
+    ['Ana valf', 'Main valve', 'Hauptventil'],
+    ['Yedek valf', 'Spare valve', 'Reserveventil'],
+    ['OTOMATİK SU DOLUMU', 'AUTOMATIC WATER FILLING', 'AUTOMATISCHE WASSERBEFÜLLUNG'],
+    ['Otomatik su dolumu', 'Automatic water filling', 'Automatische Wasserbefüllung'],
+    ['Dolum vanası', 'Fill valve', 'Füllventil']
   ];
   const LANG_INDEX = { tr: 0, en: 1, de: 2 };
   const PAGE_WORDS = [['SAYFA', 'SHEET', 'BLATT'], ['ŞEMA', 'DIAGRAM', 'SCHEMA']];
@@ -770,9 +792,9 @@
     const index = LANG_INDEX[lang];
     if (!text || index === undefined) return text;
     const key = fold(text);
-    for (const row of NOTE_I18N) {
-      if (row.some((v) => fold(v) === key)) return row[index];
-    }
+    // Önce harfi harfine: aynı yazının büyük harflisi (başlık) ile küçük harflisi (görev adı) ayrı satırdır
+    const row = NOTE_I18N.find((r) => r.includes(text)) || NOTE_I18N.find((r) => r.some((v) => fold(v) === key));
+    if (row) return row[index];
     // Numaralı sayfa adı ve sayfa bağlantısı: "Pnömatik Devre Şeması 2", "ŞEMA 3"
     const m = String(text).match(/^([\s\S]*?)\s+(\d+)\s*$/);
     if (m) {

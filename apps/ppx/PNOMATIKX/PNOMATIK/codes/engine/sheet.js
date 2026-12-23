@@ -184,7 +184,7 @@
     parts.push(cell(X + fourth * 2, y + 20, fourth, 8, t.approved, project.onay, { size: 2.6 }));
     parts.push(cell(X + fourth * 3, y + 20, fourth, 8, t.date, formatDate(project.tarih), { size: 2.6 }));
 
-    const c = [W * 0.2, W * 0.34, W * 0.18, W * 0.12, W * 0.16];
+    const c = [W * 0.27, W * 0.33, W * 0.14, W * 0.12, W * 0.14];
     let cx = X;
     const values = [
       [t.docType, ctx.docTypeValue || t.docTypeValue],
@@ -399,7 +399,7 @@
   function renderText(item, ctx) {
     const size = item.size || 3.5;
     const anchor = item.align === 'center' ? 'middle' : item.align === 'right' ? 'end' : 'start';
-    const lines = String(item.text || '').split('\n');
+    const lines = String(Sym.localNote(item.text, ctx.lang) || '').split('\n');
     let out = '';
     lines.forEach((line, i) => {
       out += textEl(item.x, item.y + i * size * 1.25, line, { size, bold: item.bold, anchor });

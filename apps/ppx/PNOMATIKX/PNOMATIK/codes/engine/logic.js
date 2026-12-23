@@ -529,7 +529,7 @@
         const tag = String(item.tag || '').trim().toUpperCase();
         const pid = String(item.pid || '').trim().toUpperCase();
         const defName = def.name[lang] || def.name.tr;
-        const desc = String(item.desc || '').trim();
+        const desc = Sym.localNote(String(item.desc || '').trim(), lang);
         const usesNote = def.role === 'terminal';
         const name = desc || pidName(pid) || (usesNote && item.note) || defName;
         nodes.set(item.id, {

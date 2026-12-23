@@ -314,7 +314,12 @@ test('belge dili: hazır yazılar çevrilir, kullanıcı yazısı kalır; TR / E
   assert.equal(Sym.localNote('COMPRESSED AIR 6 bar', 'tr'), 'BASINÇLI HAVA 6 bar');
   assert.equal(Sym.localNote('ŞEMA 2', 'en'), 'DIAGRAM 2');
   assert.equal(Sym.localNote('Pnömatik Devre Şeması 2', 'de'), 'Pneumatikschaltplan 2');
-  assert.equal(Sym.localNote('KAPAK (AÇ / KAPAT)', 'en'), 'KAPAK (AÇ / KAPAT)');
+  // Hazır setlerin (sets.js) görev adları: başlık büyük, görev küçük harfli kalır
+  assert.equal(Sym.localNote('KAPAK (AÇ / KAPAT)', 'en'), 'COVER (OPEN / CLOSE)');
+  assert.equal(Sym.localNote('Kapak (Aç / Kapat)', 'de'), 'Deckel (Öffnen / Schließen)');
+  const Setler = require('../sets.js');
+  for (const { id } of Setler.list()) for (const it of Setler.get(id).items) if (it.desc) for (const dil of ['en', 'de']) assert.notEqual(Sym.localNote(it.desc, dil), it.desc, it.desc);
+  assert.equal(Sym.localNote('BURAYA NOT', 'en'), 'BURAYA NOT');
 
   const d = Model.createDrawing('Pnömatik Devre Şeması');
   Model.addSymbol(d.sheets[0], 's.source', 40, 200);
