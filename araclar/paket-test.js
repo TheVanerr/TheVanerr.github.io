@@ -532,6 +532,40 @@ test('ölçüm fotoğrafları: Google ile girişte test cihazının ekranı seç
   assert.strictEqual(son.textContent, 'Standart paket: KBN 1B P OTO 1350 · Sevk 20.01.2027', 'eksik kalmadı');
 });
 
+test('sipariş doğrulama: tarih ve garanti üç dosyaya tek commit yazılır, istenirse CE imzalanır, sonra yeniden değişir', async () => {
+  const { dosyalar } = await import('../apps/warrantyx/siparis/sunucu/siparis-kayit.mjs');
+  const ilk = dosyalar({ seri: '1234567', musteri: 'Örnek Firma', model: 'KNV 40', teslim: '2026-12-30', garanti: '13ay' }, '2026-12-01T00:00:00.000Z');
+  const depo = sahteDepo(Object.assign({ 'warrantyx/imzalar/imza-01.png': 'x' }, Object.fromEntries(ilk.map((d) => [d.yol, `${JSON.stringify(d.veri, null, 2)}\n`]))));
+  const w = pencere(depo);
+  const json = (yol) => JSON.parse(depo.metin(yol));
+  const dogrula = async (tarih, sure, imzala) => {
+    const d = w.X.serit(w.bul('1234567')).cocuklar.find((e) => e.tagName === 'BUTTON');
+    d.click();
+    await bekle(40);
+    const bul = (e, kosul) => (kosul(e) ? e : (e.cocuklar || []).map((c) => bul(c, kosul)).find(Boolean));
+    const p = w.pen();
+    bul(p, (e) => e.id === 'spTeslim').value = tarih;
+    bul(p, (e) => e.id === 'spGaranti').value = sure;
+    const kutu = bul(p, (e) => e.type === 'checkbox');
+    if (kutu) { assert.strictEqual(kutu.checked, false, 'raporlar yokken imza seçili gelmez'); kutu.checked = imzala; }
+    bul(p, (e) => e.tagName === 'FORM').dispatchEvent({ type: 'submit', preventDefault() {} });
+    await bekle(60);
+    return d.textContent;
+  };
+  assert.strictEqual(await dogrula('2027-02-03', '2yil', true), 'Doğrula');
+  assert.match(w.bildirim.at(-1), /^✓ Doğrulandı: teslim 03\.02\.2027/);
+  assert.strictEqual(depo.gecmis().length, 2, 'tek commit');
+  const k = json('docx/makineler/1234567.json');
+  assert.deepStrictEqual([k.teslim, k.yil, k.siparis], ['2027-02-03', '2027', 'dogrulandi']);
+  const g = json('warrantyx/belgeler/1234567.json');
+  assert.deepStrictEqual([g.teslimTarihi, g.garantiSuresi], ['2027-02-03', '2yil']);
+  const c = json('warrantyx/ce/1234567.json');
+  assert.deepStrictEqual([c.tarih, c.imalYili, c.imza, c.lvdRapor, c.riskRapor], ['2027-02-03', '2027', 'imza-01', 'LVD-1234567-00', 'RA-1234567']);
+  assert.strictEqual(await dogrula('2027-03-04', '2yil'), 'Teslim tarihini değiştir');
+  assert.strictEqual(json('warrantyx/ce/1234567.json').tarih, '2027-03-04');
+  assert.strictEqual(json('warrantyx/ce/1234567.json').imza, 'imza-01');
+});
+
 test('sayfa: betikler sırayla yüklenir, paketlerin yeri ve makine sayfasının bağları yerinde', () => {
   const html = fs.readFileSync(path.join(KOK, 'index.html'), 'utf8');
   const sira = ['apps/warrantyx/codes/kayit.js', 'kabuk/makine-cekirdek.js', 'kabuk/denetim-cekirdek.js', 'kabuk/kayit.js', 'kabuk/paket-cekirdek.js', 'kabuk/paket.js', 'kabuk/makine.js'].map((f) => html.indexOf(`src="${f}"`));

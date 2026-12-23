@@ -518,5 +518,139 @@
     return kap;
   }
 
-  window.DocxPaket = { baglan: (y) => { Y = y; }, ac, uyan, tanimlaDugmesi, uymayan, serit };
+  /* ─── Sipariş sayfasından açılan makine: doğrulama ve teslim tarihi ── */
+
+  async function siparisAc(seri) {
+    if (pen) return;
+    let dep;
+    let ilk;
+    const yollar = { kayit: `docx/${C.kayitYolu(seri)}`, garanti: `${WX}/${W.belgeYolu(seri)}`, ce: `${WX}/${W.ceYolu(seri)}` };
+    /** Dosyaların o kayıttaki hâli; bozuk dosyanın üstüne yazılmaz */
+    const oku = async (kayit) => {
+      const v = {};
+      await Promise.all(Object.entries(yollar).map(async ([ad, yol]) => {
+        const sha = (await klasor(dep, kayit, klasoru(yol))).get(yol.split('/').pop());
+        v[ad] = sha ? jsonCoz(await metinOku(dep, sha)) : null;
+        if (sha && !v[ad]) throw new Error(`dosya okunamadı: ${yol}`);
+      }));
+      if (!v.kayit) throw new Error('makine kaydı depoda yok');
+      v.kayit = C.kayitCoz(v.kayit, seri);
+      return v;
+    };
+    try {
+      dep = depo();
+      ilk = await oku((await sonKayit(dep)).sha);
+    } catch (e) {
+      Y.bildir(`Belgeler okunamadı: ${hataYazi(e)}`);
+      return;
+    }
+    if (pen) return;
+    const m = Y.bul(seri);
+    const raporlu = !!m && ['lvd', 'risk'].every((t) => m.belgeler.some((b) => b.tur === t));
+    let mesgul = false;
+
+    const bu = el('dialog', 'ky-pencere');
+    pen = bu;
+    bu.setAttribute('aria-labelledby', 'spBaslik');
+    const fr = el('form', 'ky-form');
+    fr.noValidate = true;
+    const bas = el('div', 'tp-bas');
+    const baslik = el('h2', '', 'Siparişi doğrula');
+    baslik.id = 'spBaslik';
+    bas.append(baslik, el('p', 'tp-klasor', [seri, ilk.kayit.musteri, ilk.kayit.model].filter(Boolean).join(' · ')),
+      el('p', 'tp-aciklama', 'Teslim tarihi makine kaydına, garanti belgesine ve CE belgesine yazılır.'));
+    const alanlar = el('div', 'ky-alanlar');
+    const alan = (ad, id, giris) => {
+      const a = el('div', 'ky-alan');
+      const e = el('label', '', ad);
+      e.htmlFor = giris.id = id;
+      a.append(e, giris);
+      alanlar.appendChild(a);
+      return giris;
+    };
+    const tarih = alan('Teslim tarihi', 'spTeslim', el('input', 'ky-giris'));
+    tarih.type = 'date';
+    tarih.value = (ilk.garanti && ilk.garanti.teslimTarihi) || ilk.kayit.teslim || '';
+    const sure = alan('Garanti süresi', 'spGaranti', el('select', 'ky-giris'));
+    for (const [deger, g] of Object.entries(W.GARANTI_SURELERI)) {
+      const o = el('option', '', `${g.sayi} ${g.birim === 'ay' ? 'ay' : 'yıl'}`);
+      o.value = deger;
+      sure.appendChild(o);
+    }
+    sure.value = W.belgeNormalize(ilk.garanti).garantiSuresi;
+    sure.disabled = !ilk.garanti;
+    fr.append(bas, alanlar);
+    let imzala = null;
+    if (ilk.ce && !ilk.ce.imza) {
+      const e = el('label', 'sp-imza');
+      imzala = el('input');
+      imzala.type = 'checkbox';
+      imzala.checked = raporlu;
+      e.append(imzala, el('span', '', `CE belgesini imzala${raporlu ? '' : ' (LVD raporu ya da risk analizi bu makinede henüz yok)'}`));
+      fr.appendChild(e);
+    }
+    const durum = el('p', 'ky-durum');
+    durum.setAttribute('role', 'status');
+    const durumYaz = (x, sinif) => { durum.textContent = x; durum.className = `ky-durum ${sinif}`; };
+    const kapat = () => { bu.close(); bu.remove(); if (pen === bu) pen = null; };
+    const vazgec = dugme('btn btn-sm', 'Vazgeç', kapat);
+    const tamam = el('button', 'btn btn-sm btn-primary', 'Doğrula ve kaydet');
+    tamam.type = 'submit';
+    const alt = el('div', 'tp-alt');
+    alt.append(el('span', 'tp-bosluk'), vazgec, tamam);
+    fr.append(durum, alt);
+    bu.appendChild(fr);
+    bu.addEventListener('cancel', (e) => { e.preventDefault(); if (!mesgul) kapat(); });
+    fr.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (mesgul) return;
+      if (!tarih.value) { durumYaz('Teslim tarihini yazın.', 'hata'); tarih.focus(); return; }
+      mesgul = tamam.disabled = vazgec.disabled = true;
+      durumYaz('Kaydediliyor…', 'soluk');
+      try {
+        await kaydet(dep, async (kayit) => {
+          const v = await oku(kayit);
+          let imza = '';
+          if (imzala && imzala.checked && v.ce && !v.ce.imza) {
+            const l = await klasor(dep, kayit, WX);
+            const celer = await Promise.all([...l].filter(([yol]) => W.ceYoluMu(yol)).map(async ([, sha]) => jsonCoz(await metinOku(dep, sha))));
+            imza = W.yeniCeImzasi(celer.filter((c) => c && c.imza), [...l.keys()].filter(W.imzaYoluMu).map(W.imzaAdi));
+            if (!imza) throw new Error('depoda imza yok');
+          }
+          const garanti = v.garanti ? sure.value : '';
+          const yeni = P.siparisDogrula(seri, v, { teslim: tarih.value, garanti, imza }, new Date().toISOString());
+          return { dosyalar: new Map([...yeni].map(([yol, metin]) => [yol, { metin }])), mesaj: `docx: ${seri} siparişi doğrulandı, teslim ${P.tarihTr(tarih.value)}` };
+        });
+        await Y.yazildi(seri);
+        kapat();
+        Y.bildir(`Doğrulandı: teslim ${P.tarihTr(tarih.value)}, belgeler güncellendi.${Y.denemeMi() ? ' Test modu: depoya yazılmadı.' : ''}`, true);
+      } catch (h) {
+        mesgul = tamam.disabled = vazgec.disabled = false;
+        durumYaz(`Kaydedilemedi: ${hataYazi(h)}`, 'hata');
+      }
+    });
+    document.body.appendChild(bu);
+    bu.showModal();
+    tarih.focus();
+  }
+
+  /** Belgelerin üstündeki satır: sipariş sayfasından açılan makinede doğrulama düğmesi, standart paket bilgisi */
+  function seritler(m) {
+    const paketSatiri = serit(m);
+    const durum = m.kayit && m.kayit.siparis;
+    if (!durum) return paketSatiri;
+    const kap = el('div', 'mk-paket');
+    const bekliyor = durum === 'bekliyor';
+    const d = dugme(`btn btn-sm${bekliyor ? ' btn-primary' : ''}`, bekliyor ? 'Doğrula' : 'Teslim tarihini değiştir', async () => {
+      d.disabled = true;
+      await siparisAc(m.seri);
+      d.disabled = false;
+    });
+    d.dataset.k = 'siparis';
+    kap.append(el('span', '', `Sipariş kaydı: ${bekliyor ? 'doğrulama bekliyor' : 'doğrulandı'}${m.kayit.teslim ? ` · Teslim ${P.tarihTr(m.kayit.teslim)}` : ''}`), d);
+    if (paketSatiri) kap.appendChild(paketSatiri);
+    return kap;
+  }
+
+  window.DocxPaket = { baglan: (y) => { Y = y; }, ac, uyan, tanimlaDugmesi, uymayan, serit: seritler };
 })();

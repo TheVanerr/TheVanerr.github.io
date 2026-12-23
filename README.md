@@ -201,7 +201,7 @@ hepsi geçerse site `araclar/site-hazirla.mjs` ile hazırlanıp GitHub Pages'e �
 olduğu için site alan adının kökündedir (https://thevanerr.github.io/). Yerelde denemek için: `node araclar/site-hazirla.mjs _site`.
 
 - `docx/`: DOCX. Deponun düzenindedir: kabuk `…/docx/`, uygulamalar `…/docx/apps/<uygulama>/`.
-- `KaliteX/`, `kalitex-ekip/`, `kalitex-gorev/`, `kalitex-pano/`, `P-PX/`: ayrı adreste açılan uygulamalar
+- `KaliteX/`, `kalitex-ekip/`, `kalitex-gorev/`, `kalitex-pano/`, `P-PX/`, `siparis/`: ayrı adreste açılan uygulamalar
   (`araclar/siteler.mjs`: kaynak klasör, yalnız depoda kalan geliştirme dosyaları). 08.12.2026'ya kadar her biri ayrı bir
   yayın deposuydu; adresler aynı kaldı, telefonlara / bilgisayarlara kurulu uygulamalar değişmez. Adres (büyük-küçük harf
   dahil) değiştirilmez.

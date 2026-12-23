@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Sipariş kaydı</title>
+  <link rel="icon" href="/docx/apps/warrantyx/assets/simge/simge-32.png">
+  <link rel="stylesheet" href="/docx/apps/warrantyx/codes/tema.css">
+  <link rel="stylesheet" href="/docx/apps/warrantyx/codes/belge.css">
+  <link rel="stylesheet" href="/docx/apps/warrantyx/codes/ce.css">
+  <link rel="stylesheet" href="siparis.css">
+</head>
+<body class="sp">
+  <main class="sp-kart">
+    <h1>Sipariş kaydı</h1>
+    <p id="durum" role="status">Yükleniyor…</p>
+    <button id="giris" class="sp-ana" type="button" hidden>Google ile giriş yap</button>
+    <form id="form" hidden>
+      <label>Seri numarası <input name="seri" inputmode="numeric" maxlength="7" pattern="[0-9]{7}" placeholder="7 rakam" autocomplete="off" required></label>
+      <label>Müşteri <input name="musteri" maxlength="120" placeholder="Firmanın belgede yazılacak tam adı" autocomplete="off" required></label>
+      <label>Makine modeli <input name="model" maxlength="60" placeholder="ör. LYM 1350 NS" autocomplete="off" required></label>
+      <label>Teslim tarihi <input name="teslim" type="date" min="2020-01-01" max="2099-12-31" required></label>
+      <label>Garanti süresi <select name="garanti" required><option value="">Seçin</option><option value="13ay">13 ay</option><option value="2yil">2 yıl</option></select></label>
+      <button id="gonder" class="sp-ana" type="submit">Kaydet ve belgeleri oluştur</button>
+    </form>
+    <section id="sonuc" hidden>
+      <div id="pdfler"></div>
+      <button id="yeni" type="button">Yeni sipariş</button>
+    </section>
+    <button id="cikis" class="sp-cikis" type="button" hidden>Çıkış yap</button>
+  </main>
+  <div id="printRoot"></div>
+  <script src="/docx/apps/warrantyx/ortak/wx-db.js"></script>
+  <script src="/docx/apps/warrantyx/assets/gomulu-gorsel.js"></script>
+  <script src="/docx/apps/warrantyx/codes/kayit.js"></script>
+  <script src="/docx/apps/warrantyx/codes/metin.js"></script>
+  <script src="/docx/apps/warrantyx/codes/belge.js"></script>
+  <script src="/docx/apps/warrantyx/codes/ce.js"></script>
+  <script src="/docx/apps/warrantyx/codes/pdf.js"></script>
+  <script src="/docx/apps/warrantyx/codes/pdf-dom.js"></script>
+  <script src="siparis.js"></script>
+</body>
+</html>

@@ -15,6 +15,8 @@ export const SITELER = [
   { yol: 'kalitex-pano', kaynak: 'kalitex/pano', haric: ['_test/', 'TEST MODU.cmd'] },
   // P&PX giriş ekranı; program girişten sonra bu deponun apps/ppx klasöründen iner (apps/ppx/pwa/ppx-kabuk.js)
   { yol: 'P-PX', kaynak: 'apps/ppx/pwa', haric: [] },
+  // Sipariş kaydı: dışarıdaki hesabın tek sayfası (kurulumu apps/warrantyx/siparis/KURULUM.md; işlevi Supabase'te çalışır)
+  { yol: 'siparis', kaynak: 'apps/warrantyx/siparis', haric: ['sunucu/', 'KURULUM.md'] },
 ];
 
 const kacis = (s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&');

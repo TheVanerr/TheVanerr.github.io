@@ -139,8 +139,8 @@ test('CE belgesi: ürün bilgileri taranmış belgedeki gibi gelir, silinen alan
   assert.equal(WxKayit.ceNormalize({ dil: 'tr' }).dil, 'tr');
   assert.equal(b.model, 'LYM 1350 NS');
   assert.equal(b.urunAdi, undefined, 'ürün adı belgede tutulmaz (eski kayıttaki de alınmaz): CE metninde sabit');
-  assert.equal(b.lvdRapor, '62024041.001');
-  assert.equal(b.riskRapor, 'RA62024041001');
+  assert.equal(b.lvdRapor, 'LVD-0299089-00');
+  assert.equal(b.riskRapor, 'RA-0299089');
   assert.equal(b.marka, '', 'silinen alan varsayılana dönmez');
   assert.equal(b.imza, '', 'geçersiz imza adı alınmaz');
   assert.equal(b.tarih, '');

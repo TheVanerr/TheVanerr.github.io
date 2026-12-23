@@ -1,0 +1,14 @@
+html, body.sp { height: auto; min-height: 100%; overflow: auto; }
+body.sp { display: block; margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+.sp [hidden] { display: none !important; }
+.sp-kart { box-sizing: border-box; max-width: 460px; margin: 0 auto; padding: 24px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; }
+.sp-kart h1 { margin: 0 0 8px; font-size: 22px; }
+#durum { margin: 0 0 16px; color: var(--text-2); overflow-wrap: anywhere; }
+#durum.hata { color: var(--dolfin-text); }
+.sp-kart label { display: block; margin-bottom: 14px; font-size: 14px; color: var(--text-2); }
+.sp-kart input, .sp-kart select { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line-3); border-radius: 8px; color-scheme: dark; }
+.sp-kart button { box-sizing: border-box; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 8px 12px; font: inherit; color: var(--text); background: var(--panel-3); border: 1px solid var(--line-3); border-radius: 8px; cursor: pointer; }
+.sp-kart button.sp-ana { background: var(--dolfin-deep); border-color: var(--dolfin-deep); color: #fff; font-weight: 600; }
+.sp-kart button:disabled { opacity: .55; cursor: default; }
+.sp-kart :focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+.sp-kart button.sp-cikis { margin: 6px 0 0; background: none; border: 0; color: var(--muted); }

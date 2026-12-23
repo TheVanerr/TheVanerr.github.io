@@ -238,6 +238,8 @@
     if (!/^\d{4}$/.test(k.yil)) k.yil = '';
     if (!tarihMi(k.teslim)) k.teslim = '';
     if (SERI.test(al('paket'))) k.paket = al('paket');
+    // Sipariş sayfasından açılan makine (apps/warrantyx/siparis): 'bekliyor' → doğrulanınca 'dogrulandi' (kabuk/paket.js)
+    if (['bekliyor', 'dogrulandi'].includes(al('siparis'))) k.siparis = al('siparis');
     k.guncelleme = al('guncelleme');
     return k;
   }

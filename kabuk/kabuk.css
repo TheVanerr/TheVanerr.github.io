@@ -793,6 +793,7 @@ button.mk-seviye:hover { filter: brightness(1.25); }
 .ky-durum.uyari { color: var(--warn-text); }
 .ky-durum.hata { color: var(--dolfin-text); }
 .ky-durum .btn { margin-left: 6px; }
+.sp-imza { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
 .ky-sil { color: var(--dolfin-text); }
 .ky-soru { flex-wrap: wrap; }
 .ky-soru-metin { font-size: 13px; }

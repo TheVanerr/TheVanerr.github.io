@@ -653,6 +653,8 @@
           model: v('model'),
           musteri: v('musteri'),
           tarih: v('tarih'),
+          lvdRapor: K.lvdNo(seri),
+          riskRapor: K.riskNo(seri),
           imalYili: v('imalYili'),
           dil,
           imza: K.yeniCeImzasi(state.ceBelgeler, imzaAdlari()),
@@ -708,8 +710,8 @@
     { key: 'musteri', label: 'Alıcı Firma', ph: 'Firma adı', help: 'Belgede yazmaz; listede kullanılır. PDF adında firma kodu: en çok 6 harf, Türkçe harfsiz (ORNEKFIRMA → ORNEKF)' },
     { section: 'Ürün bilgileri', hint: 'taranmış belgedeki değerlerle gelir' },
     { key: 'marka', label: 'Marka', ph: 'Dolfin®' },
-    { key: 'lvdRapor', label: 'LVD Test Raporu No', ph: '62024041.001' },
-    { key: 'riskRapor', label: 'Risk Değerlendirme Raporu No', ph: 'RA62024041001' },
+    { key: 'lvdRapor', label: 'LVD Test Raporu No', ph: 'LVD-0299089-00' },
+    { key: 'riskRapor', label: 'Risk Değerlendirme Raporu No', ph: 'RA-0299089' },
     { key: 'sapma', label: 'Standart sapmaları', ph: 'EN 60204-1: 9.1.1', help: 'Yalnız risk değerlendirmesinde gerekçelendirilip kabul edilmiş sapma. Biçim: standart kodu ve madde, birden çoksa noktalı virgülle ayrılır. Belgede standardın başlığına "(§9.1.1 hariç uygulanmıştır, bkz. <risk raporu>)" yazılır.' },
     { section: 'Distribütör', hint: 'AB içinde teknik dosya kişisi' },
     {
@@ -1013,6 +1015,11 @@
     }
     await kaydetSimdi();
     const oldPath = acik.path;
+    if (acik.tur === 'ce') {
+      // Rapor numarası seri numarasından geliyorsa onunla değişir; elle yazılmışsa kalır
+      if (acik.belge.lvdRapor === K.lvdNo(eski)) acik.belge.lvdRapor = K.lvdNo(yeni);
+      if (acik.belge.riskRapor === K.riskNo(eski)) acik.belge.riskRapor = K.riskNo(yeni);
+    }
     acik.belge.seriNo = yeni;
     acik.belge.guncelleme = nowIso();
     acik.path = newPath;
@@ -1295,7 +1302,7 @@
   /** CE belgesi tek sayfadır: yalnız dil seçilir */
   function cePdfPenceresi() {
     const b = state.acik.belge;
-    const langs = new Set(state.cePdfLangs && state.cePdfLangs.length ? state.cePdfLangs : [b.dil]);
+    const langs = new Set(state.cePdfLangs && state.cePdfLangs.length ? state.cePdfLangs : WxMetin.CE_DIL_SIRASI.map(([id]) => id));
     const order = () => dilSirasi('ce', [...langs]);
     const name = () => (order().length ? pdfAdi('ce', b) : '—');
     const langRow = () => WxMetin.CE_DIL_SIRASI.map(([id, code, title]) =>
@@ -1342,7 +1349,7 @@
       return;
     }
     const b = state.acik.belge;
-    const langs = new Set(state.pdfLangs && state.pdfLangs.length ? state.pdfLangs : [b.dil]);
+    const langs = new Set(state.pdfLangs && state.pdfLangs.length ? state.pdfLangs : WxMetin.DIL_SIRASI.map(([id]) => id));
     const bol = Object.assign({}, b.bolumler);
     const order = () => WxMetin.DIL_SIRASI.map(([id]) => id).filter((id) => langs.has(id));
     const name = () => (order().length ? pdfAdi('garanti', b) : '—');

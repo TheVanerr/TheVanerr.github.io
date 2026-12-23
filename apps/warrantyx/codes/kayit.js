@@ -196,14 +196,16 @@
       Ürün adı belgede tutulmaz: her makinede aynıdır, CE metninde sabittir (WxMetin.CE.<dil>.urun) */
   const CE_VARSAYILAN = Object.freeze({
     model: 'LYM 1350 NS',
-    marka: 'Dolfin®',
-    lvdRapor: '62024041.001',
-    riskRapor: 'RA62024041001'
+    marka: 'Dolfin®'
   });
+
+  /** Rapor numaraları seri numarasından çıkar: LVD-<seri>-00, RA-<seri> */
+  const lvdNo = (seri) => (clean(seri) ? `LVD-${clean(seri)}-00` : '');
+  const riskNo = (seri) => (clean(seri) ? `RA-${clean(seri)}` : '');
 
   function ceNormalize(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
-    const d = CE_VARSAYILAN;
+    const d = Object.assign({ lvdRapor: lvdNo(src.seriNo), riskRapor: riskNo(src.seriNo) }, CE_VARSAYILAN);
     // Yazılmamış alan varsayılanla gelir; silinen alan boş kalır
     const pick = (key) => (src[key] === undefined ? d[key] : clean(src[key]));
     const imza = clean(src.imza);
@@ -442,6 +444,8 @@
     GARANTI_SURELERI,
     VARSAYILAN_AYARLAR,
     CE_VARSAYILAN,
+    lvdNo,
+    riskNo,
     bugun,
     tarihYaz,
     ayarlariNormalize,

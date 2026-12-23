@@ -437,6 +437,25 @@
     return { yol: C.kayitYolu(H.seri), metin: C.kayitMetni(Object.assign({}, kimlik, { seri: H.seri, musteri: H.musteri, firma: H.firma, model: H.model, yil: kimlik.yil || H.yil, teslim: H.sevk, paket: paketSeri, guncelleme: simdi })) };
   }
 
+  /**
+   * Sipariş sayfasından açılan makinenin doğrulanması: teslim tarihi ve garanti süresi kayda, garanti belgesine ve CE'ye yazılır.
+   * v: { kayit, garanti, ce } dosyaların içi (olmayan null) · s: { teslim, garanti, imza: CE imzasızsa verilecek imza ya da '' }
+   * Döner: Map yol (docx-veri köküne göre) → metin. İmal yılı eski teslim yılıysa yenisiyle değişir
+   */
+  function siparisDogrula(seri, v, s, simdi) {
+    const out = new Map();
+    const eskiYil = String(v.kayit.teslim || '').slice(0, 4);
+    const yil = (y) => (!y || y === eskiYil ? s.teslim.slice(0, 4) : y);
+    out.set(`docx/${C.kayitYolu(seri)}`, C.kayitMetni(Object.assign({}, v.kayit, { seri, teslim: s.teslim, yil: yil(v.kayit.yil), siparis: 'dogrulandi', guncelleme: simdi })));
+    if (v.garanti) {
+      out.set(`warrantyx/${W.belgeYolu(seri)}`, cozJson(W.belgeNormalize(Object.assign({}, v.garanti, { teslimTarihi: s.teslim, garantiSuresi: s.garanti, guncelleme: simdi }))));
+    }
+    if (v.ce) {
+      out.set(`warrantyx/${W.ceYolu(seri)}`, cozJson(W.ceNormalize(Object.assign({}, v.ce, { tarih: s.teslim, imalYili: yil(v.ce.imalYili), imza: v.ce.imza || s.imza || '', guncelleme: simdi }))));
+    }
+    return out;
+  }
+
   /** Tanımlamadan önce eksik bilgi: '' yoksa kaydın hangi alanı yazılmalı */
   function kimlikEksigi(kimlik) {
     if (!kimlik) return 'Makine bulunamadı.';
@@ -451,6 +470,6 @@
     klasorAdi, tarihTr, kaynakKimlik, hedefKimlik, kimlikEksigi, metinMi, yolCevir, cevir, kalinti,
     formCoz, arsivdekiFormlar, sonForm, olcumDurumu, ekranPayi, olcumler, kontrolSonucu, atolyeSaati, degerYaz,
     olcumYaz, kontrolYaz, validasyonYaz, tarihIlerlet, bosOlcum, sonuclariYaz, SONUC_DOSYASI,
-    ceBelgesi, garantiBelgesi, makineKaydi
+    ceBelgesi, garantiBelgesi, makineKaydi, siparisDogrula
   };
 }));
