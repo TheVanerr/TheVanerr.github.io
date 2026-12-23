@@ -210,7 +210,8 @@
         const lib = LIB.standards.find((s) => norm(s.ref) === norm(ref) || norm(s.ref).startsWith(norm(ref)));
         if (lib) title = clone(lib.title);
       }
-      return { ref, title, _k: satirK(ctx, r) };
+      const refDil = r.ref && (r.ref.en || r.ref.de) ? { en: r.ref.en || '', de: r.ref.de || '' } : null; // çeviri satırındaki ad
+      return { ref, refDil, title, _k: satirK(ctx, r) };
     });
   };
 

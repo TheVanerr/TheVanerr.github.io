@@ -113,6 +113,12 @@
 
     /* ---------- 1–3 ---------- */
     {
+      // Referans adı rapor dilinde: çeviri satırında yazılıysa o; yoksa yönetmelik kısaltması çevrilir (AT → EC / EG, AB → EU)
+      const refAdi = (s) => {
+        if (lang === 'tr') return s.ref;
+        if (s.refDil && s.refDil[lang]) return s.refDil[lang];
+        return String(s.ref).replace(/(\d\/\d+)\/AT\b/g, `$1/${lang === 'de' ? 'EG' : 'EC'}`).replace(/(\d\/\d+)\/AB\b/g, '$1/EU').replace(/\/(EC|EG|EU) \((?:EC|EU)\)/g, '/$1').replace(/\((?:AB|AB \/ EU)\)/g, '(EU)');
+      };
       const v = { manufacturer: esc(m.manufacturer), brandModel: `${esc(m.brandName)} ${esc(m.model)}`.trim(), job: esc(m.job), area: L.areaSuffix(area) };
       const defs = [];
       for (let i = 0; i < L.defs.length; i += 2) defs.push(`<tr><td style="width:17mm"><b>${L.defs[i][0]}</b></td><td>${L.defs[i][1]}</td><td style="width:17mm"><b>${L.defs[i + 1] ? L.defs[i + 1][0] : ''}</b></td><td>${L.defs[i + 1] ? L.defs[i + 1][1] : ''}</td></tr>`);
@@ -123,12 +129,12 @@
         <p${p.purpose ? at(K.amac) : ''}>${p.purpose ? X(p.purpose) : L.purpose(v)}</p>
         ${ev.elec.any || p.elec.date ? `<p>${L.elecPara(p.elec.date ? esc(p.elec.date) : ph(L.fill), !ev.elec.any || ev.elec.hv.n > 0)}</p>` : ''}
         ${ev.thermal.any ? `<p>${L.thermoPara(TD.date ? esc(TD.date) : ph(L.fill)).replace(/\bD\b/, ev.annex.thermal)}</p>` : ''}
-        ${ev.noise.any ? `<p>${L.noisePara(ND.date ? esc(ND.date) : ph(L.fill), ev.annex.noise)}</p>` : ''}
+        ${ev.noise.any ? `<p>${L.noisePara(ND.date === '—' ? '' : ND.date ? esc(ND.date) : ph(L.fill), ev.annex.noise)}</p>` : ''}
         ${Xn(p.outOfScope) ? `<div class="note"${at(K.kapsamDisi)}><b>${L.outOfScope}</b> ${X(p.outOfScope)}</div>` : ''}
         <div class="gap"></div>
         ${h2('2', L.s2, null, null, K.standartlar)}
         <table class="t split"><thead><tr><th style="width:44mm">${L.stdCols[0]}</th><th>${L.stdCols[1]}</th></tr></thead>
-          <tbody>${p.standards.map((s) => `<tr${at(s._k)}><td>${rich(s.ref)}</td><td>${X(s.title)}</td></tr>`).join('') || emptyRow(2, NO_ROWS[lang])}</tbody></table>
+          <tbody>${p.standards.map((s) => `<tr${at(s._k)}><td>${rich(refAdi(s))}</td><td>${X(s.title)}</td></tr>`).join('') || emptyRow(2, NO_ROWS[lang])}</tbody></table>
         <div class="gap"></div>
         ${h2('3', L.s3)}
         <table class="t small split"><tbody>${defs.join('')}</tbody></table>` });
@@ -144,12 +150,13 @@
         const pw = Math.max(26, Math.min(70, (100 * s.w) / s.h));
         body = `<div class="grid2" style="grid-template-columns:1fr ${pw.toFixed(1)}mm;gap:5mm;align-items:start">${tech}<figure><img src="${img(pp.file)}" alt="" style="width:100%;height:${Math.min(100, (pw * s.h) / s.w).toFixed(1)}mm;object-fit:contain"><figcaption><b>${FIG[lang]} 1.</b> ${Xn(pp.caption) || L.figPanel}</figcaption></figure></div>`;
       }
+      const etiketEni = p.machine.panel.some((r) => String(r.label || '').length > 60) ? 58 : 34;
       sections.push({ newPage: true, html: `
         ${h2('4', L.s4, null, null, K.makine)}
         <p${at(K.makineMetni)}>${X(p.machine.desc)}</p>
         ${body}
         ${h3(L.panelTitle, at(K.panel))}
-        <table class="t split"><thead><tr><th style="width:34mm">${L.panelCols[0]}</th><th>${L.panelCols[1]}</th><th style="width:38mm">${L.panelCols[2]}</th></tr></thead>
+        <table class="t split"><thead><tr><th style="width:${etiketEni}mm">${L.panelCols[0]}</th><th>${L.panelCols[1]}</th><th style="width:38mm">${L.panelCols[2]}</th></tr></thead>
           <tbody>${p.machine.panel.map((r) => `<tr${at(r._k)}><td><b>${rich(r.label)}</b></td><td>${X(r.func)}</td><td>${Xn(r.safety) || '—'}</td></tr>`).join('') || emptyRow(3, NO_ROWS[lang])}</tbody></table>` });
     }
 
@@ -157,7 +164,7 @@
     {
       const li = p.limits;
       const LL = L.lim;
-      const misuse = li.misuse.length ? `<ul class="ul">${li.misuse.map((x) => `<li${at(x._k)}>${X(x.text)}</li>`).join('')}</ul>` : ph(L.fill);
+      const misuse = li.misuse.length ? `<ul class="ul">${li.misuse.map((x) => `<li${at(x._k)}><span class="nok">•</span>${X(x.text)}</li>`).join('')}</ul>` : ph(L.fill);
       const lk = (ad) => alan(li, ad);
       sections.push({ newPage: true, html: `
         ${h2('5', L.s5, L.s5ref, null, K.sinirlar)}
@@ -210,7 +217,8 @@
         const s = sizeOf(pp);
         const ar = s.w / s.h;
         const pins = p.points.map((pt) => `<span class="pin" style="left:${pt.x}%;top:${pt.y}%"><span>${esc(pt.no)}</span></span>`).join('');
-        fig = `<div class="pin-photo" style="width:min(100%, calc(118mm * ${ar.toFixed(4)}));aspect-ratio:${s.w}/${s.h}"><img src="${img(pp)}" alt="">${pins}</div>`;
+        const boy = p.points.length > 12 ? 90 : 118;
+        fig = `<div class="pin-photo" style="width:min(100%, calc(${boy}mm * ${ar.toFixed(4)}));aspect-ratio:${s.w}/${s.h}"><img src="${img(pp)}" alt="">${pins}</div>`;
       }
       const rel = (pt) => p.hazards.filter((h) => h.points.includes(pt.no)).map((h) => h.id).join(', ') || '—';
       sections.push({ newPage: true, html: `
@@ -241,7 +249,9 @@
       }).join('') || emptyRow(12, NO_HAZ[lang]);
       const a = ev.before;
       const b = ev.after;
-      const na = (p.notApplicable || []).length ? `${h3(L.na.title)}<table class="t small split"><thead><tr><th style="width:40mm">${L.na.cols[0]}</th><th>${L.na.cols[1]}</th></tr></thead><tbody>${p.notApplicable.map((n) => `<tr${at(n._k)}><td><b>${esc(n.group)}</b></td><td>${X(n.text)}</td></tr>`).join('')}</tbody></table>` : '';
+      // Grup adı "Titreşim / Vibration / Vibration" biçiminde üç dilli yazılabilir: rapor dilindeki gösterilir
+      const naAd = (g) => { const d = String(g).split(' / '); return d[{ tr: 0, en: 1, de: 2 }[lang]] || d[1] || d[0]; };
+      const na = (p.notApplicable || []).length ? `${h3(L.na.title)}<table class="t small split"><thead><tr><th style="width:40mm">${L.na.cols[0]}</th><th>${L.na.cols[1]}</th></tr></thead><tbody>${p.notApplicable.map((n) => `<tr${at(n._k)}><td><b>${esc(naAd(n.group))}</b></td><td>${X(n.text)}</td></tr>`).join('')}</tbody></table>` : '';
       sections.push({ newPage: true, html: `
         ${h2('8', L.s8, null, null, K.tehlikeler)}
         <table class="t rt split">
@@ -531,7 +541,7 @@
       const peak = ns.peakMax == null ? LN.notMeasured : ns.needPeak ? `${f1(ns.peakMax)} dB(C)` : `${f1(ns.peakMax)} dB(C) — ${LN.peakNo}`;
       sections.push({ newPage: true, html: `
         ${h2('E', LN.title, '', AX, K.gurultu)}
-        ${kv([[LN.kv[0], `${G.date ? esc(G.date) : ph(L.fill)}${G.time ? `, ${esc(G.time)}` : ''}${Xn(G.location) ? ` · ${X(G.location)}` : ''}`], [LN.kv[1], dev], [LN.kv[2], X(G.method)], [LN.kv[3], X(G.condition)], [LN.kv[4], G.testedBy ? rich(G.testedBy) : ph(L.fill)], [LN.kv[5], `K = ${f1(ns.K)} dB (EN ISO 4871)`]])}
+        ${kv([[LN.kv[0], G.date === '—' && Xn(G.location) ? X(G.location) : `${G.date ? esc(G.date) : ph(L.fill)}${G.time ? `, ${esc(G.time)}` : ''}${Xn(G.location) ? ` · ${X(G.location)}` : ''}`], [LN.kv[1], dev], [LN.kv[2], X(G.method)], [LN.kv[3], X(G.condition)], [LN.kv[4], G.testedBy ? rich(G.testedBy) : ph(L.fill)], [LN.kv[5], `K = ${f1(ns.K)} dB (EN ISO 4871)`]])}
         ${h3(LN.h1(AX))}
         <table class="t small"><thead><tr><th style="width:52mm">${LN.critCols[0]}</th><th>${LN.critCols[1]}</th></tr></thead><tbody>${LN.crit.map((r) => `<tr><td class="num-cell">${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table>
         <p class="small muted">${LN.bgNote}</p>
@@ -612,7 +622,7 @@
     return `<svg class="rg" viewBox="0 0 700 320" width="100%" role="img" aria-label="ISO 13849-1 risk graph">
       <path d="M30 160 V85 H150 M30 160 V235 H150 M150 85 V50 H280 M150 85 V120 H280 M150 235 V200 H280 M150 235 V270 H280 M280 50 V33 H420 M280 50 V67 H420 M280 120 V103 H420 M280 120 V137 H420 M280 200 V183 H420 M280 200 V217 H420 M280 270 V253 H420 M280 270 V287 H420" stroke="#94a3b8" stroke-width="1.6" fill="none"/>
       ${paths}<circle cx="30" cy="160" r="7" fill="#1a2540"/>
-      <text x="10" y="150" font-size="11" font-weight="700" fill="#1a2540">${L.graph.start}</text>
+      <text x="43" y="164" font-size="11" font-weight="700" fill="#1a2540">${L.graph.start}</text>
       <g font-size="13" font-weight="700" fill="#1a2540"><text x="80" y="79">S1</text><text x="80" y="229">S2</text><text x="205" y="44">F1</text><text x="205" y="114">F2</text><text x="205" y="194">F1</text><text x="205" y="264">F2</text></g>
       ${boxes}${notes}${scaleTop}${scaleBot}</svg>`;
   }
@@ -625,12 +635,16 @@
     const left = 10;
     const loadW = 84;
     const gap = 46;
-    const colW = (W - left - loadW - 20 - gap * (n - 1)) / n;
+    const colW = (W - left - loadW - 34 - gap * (n - 1)) / n;
     const dual = (s) => ['3', '4'].includes(s.cat);
     const short = (s, ch) => {
       const name = String(s.comp[lang] || s.comp.tr || '').split(' — ')[0].replace(/<[^>]+>/g, '').trim() || (L.roles[s.role] || '');
       const parts = name.split(/,\s*/);
-      return esc((ch === 2 && parts[1] ? parts[1] : parts[0]).slice(0, 18));
+      // Uzun ad ilk "ve" / ayraçtan önce, o da uzunsa sözcük sınırında kesilir (yarım sözcük kalmaz)
+      let ad = ch === 2 && parts[1] ? parts[1] : parts[0];
+      if (ad.length > 30) ad = ad.split(/\s+(?:ve|and|und)\s+|\s*[(:·]/)[0];
+      if (ad.length > 30) ad = ad.slice(0, 31).replace(/\s+\S*$/, '');
+      return esc(ad);
     };
     const pre = { input: 'I', logic: 'L', output: 'O', other: 'S' };
     // Kutu yazısı kutuya sığmazsa küçülür; en küçük boyutta da sığmayan kısa ad sonundan kısaltılır (tam ad alttaki tabloda)
@@ -702,7 +716,7 @@
     }
     const last = ports[ports.length - 1];
     const lx = W - loadW - 4;
-    g += last.dual ? arrow(`M${last.x + last.w} 56 H${lx - 18} V100 H${lx - 2}`) + arrow(`M${last.x + last.w} 164 H${lx - 18} V120 H${lx - 2}`) : arrow(`M${last.x + last.w} 110 H${lx - 2}`);
+    g += last.dual ? arrow(`M${last.x + last.w} 56 H${lx - 16} V100 H${lx - 2}`) + arrow(`M${last.x + last.w} 164 H${lx - 16} V120 H${lx - 2}`) : arrow(`M${last.x + last.w} 110 H${lx - 2}`);
     g += `<rect x="${lx}" y="70" width="${loadW}" height="80" rx="4" fill="#fdecea" stroke="#e2231a" stroke-width="1.5"/><text x="${lx + loadW / 2}" y="114" font-size="${fit(LOAD[lang], loadW, 10.5, true).size}" font-weight="700" fill="#1a2540" text-anchor="middle">${LOAD[lang]}</text>`;
     const legend = `<path d="M10 236 H44" stroke="#e2231a" stroke-width="1.4" stroke-dasharray="5 3"/><text x="52" y="240" font-size="10.5" fill="#64748b">${L.diag.legend}</text>`;
     return `<svg class="sfd" viewBox="0 0 720 248" width="100%" role="img" aria-label="${esc(sf.name.tr)}">${g}${legend}</svg>`;

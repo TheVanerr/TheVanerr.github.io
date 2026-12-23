@@ -387,7 +387,7 @@ const T = {
       sign: ["Hazırlayan", "Kontrol Eden", "Onaylayan", "Kontrol Eden ve Onaylayan"], preparedBy: "Hazırlayan"
     },
     na: { title: "Değerlendirme dışı kalan tehlike grupları (EN ISO 12100 Tablo B.1)", cols: ["Tehlike grubu", "Gerekçe"] },
-    noisePara: (d, a) => `${d} tarihinde ölçülen gürültü emisyonu Ek ${a}'de verilmiştir.`,
+    noisePara: (d, a) => (d ? `${d} tarihinde ölçülen gürültü emisyonu Ek ${a}'de verilmiştir.` : `Ölçülen gürültü emisyonu Ek ${a}'de verilmiştir.`),
     ns: {
       title: "Gürültü Emisyonu Ölçümü",
       kv: ["Ölçüm tarihi / yeri", "Ses seviye ölçer", "Yöntem", "Makinenin durumu", "Ölçümü yapan", "Belirsizlik"],
@@ -413,7 +413,7 @@ const T = {
       sign: ["Prepared by", "Checked by", "Approved by", "Checked and approved by"], preparedBy: "Prepared by"
     },
     na: { title: "Hazard groups not applicable (EN ISO 12100 Table B.1)", cols: ["Hazard group", "Justification"] },
-    noisePara: (d, a) => `The noise emission measured on ${d} is given in Annex ${a}.`,
+    noisePara: (d, a) => (d ? `The noise emission measured on ${d} is given in Annex ${a}.` : `The measured noise emission is given in Annex ${a}.`),
     ns: {
       title: "Noise Emission Measurement",
       kv: ["Date / place of measurement", "Sound level meter", "Method", "Machine state", "Measured by", "Uncertainty"],
@@ -427,7 +427,7 @@ const T = {
       decl: (v, K, cls) => cls === "decl70" ? "L<sub>pA</sub> ≤ 70 dB(A)" : `L<sub>pA</sub> = ${v} dB(A), K = ${K} dB`,
       lwaNeed: "required — to be measured (EN ISO 3744 / 3746)", lwaNo: "not required (L<sub>pA</sub> ≤ 80 dB(A))", peakNo: "130 dB(C) not exceeded", notMeasured: "not measured",
       exp: { decl70: "Below the lower action value (80 dB(A))", declare: "Below the lower action value (80 dB(A))", lower: "Lower action value exceeded — hearing protection recommended", upper: "Upper action value exceeded — hearing protection mandatory", limit: "Exposure limit value exceeded" },
-      conclRow: (a) => `Noise emission (Annex ${a})`, conclText: (v, n, cls) => `Measured at ${n} points · highest at the operator position <b>${v} dB(A)</b> · ${cls}`
+      conclRow: (a) => `Noise emission (Annex ${a})`, conclText: (v, n, cls) => `Measured at ${n} point${n === 1 ? '' : 's'} · highest at the operator position <b>${v} dB(A)</b> · ${cls}`
     },
     c5: "C.5 Noise measurements"
   });
@@ -439,7 +439,7 @@ const T = {
       sign: ["Erstellt", "Geprüft", "Freigegeben", "Geprüft und freigegeben"], preparedBy: "Erstellt von"
     },
     na: { title: "Nicht zutreffende Gefährdungsgruppen (EN ISO 12100 Tabelle B.1)", cols: ["Gefährdungsgruppe", "Begründung"] },
-    noisePara: (d, a) => `Die am ${d} gemessene Geräuschemission ist in Anhang ${a} angegeben.`,
+    noisePara: (d, a) => (d ? `Die am ${d} gemessene Geräuschemission ist in Anhang ${a} angegeben.` : `Die gemessene Geräuschemission ist in Anhang ${a} angegeben.`),
     ns: {
       title: "Messung der Geräuschemission",
       kv: ["Messdatum / -ort", "Schallpegelmesser", "Verfahren", "Maschinenzustand", "Gemessen von", "Unsicherheit"],
@@ -453,7 +453,7 @@ const T = {
       decl: (v, K, cls) => cls === "decl70" ? "L<sub>pA</sub> ≤ 70 dB(A)" : `L<sub>pA</sub> = ${v} dB(A), K = ${K} dB`,
       lwaNeed: "erforderlich — zu messen (EN ISO 3744 / 3746)", lwaNo: "nicht erforderlich (L<sub>pA</sub> ≤ 80 dB(A))", peakNo: "130 dB(C) nicht überschritten", notMeasured: "nicht gemessen",
       exp: { decl70: "Unter dem unteren Auslösewert (80 dB(A))", declare: "Unter dem unteren Auslösewert (80 dB(A))", lower: "Unterer Auslösewert überschritten — Gehörschutz empfohlen", upper: "Oberer Auslösewert überschritten — Gehörschutz Pflicht", limit: "Expositionsgrenzwert überschritten" },
-      conclRow: (a) => `Geräuschemission (Anhang ${a})`, conclText: (v, n, cls) => `Messung an ${n} Punkten · höchster Wert am Bedienerplatz <b>${v} dB(A)</b> · ${cls}`
+      conclRow: (a) => `Geräuschemission (Anhang ${a})`, conclText: (v, n, cls) => `Messung an ${n === 1 ? 'einem Punkt' : `${n} Punkten`} · höchster Wert am Bedienerplatz <b>${v} dB(A)</b> · ${cls}`
     },
     c5: "C.5 Geräuschmessungen"
   });

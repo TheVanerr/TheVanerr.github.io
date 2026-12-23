@@ -288,18 +288,20 @@
           continue;
         }
         it.remove();
-        if (placed === 0) {
+        // Grup başlığı satırı (tr.grp) sayfa sonunda tek başına kalmaz, ilk satırıyla sonraki sayfaya geçer
+        const bas = [];
+        while (cur.lastElementChild && cur.lastElementChild.matches('tr.grp')) { bas.unshift(cur.lastElementChild); cur.lastElementChild.remove(); }
+        if (placed <= bas.length) {
           const shell = cur.closest('table') || cur;
           shell.remove();
           moveToNewPage([shell]);
-          cur.appendChild(it);
         } else {
           const next = cloneShell();
           newPage();
           page.body.appendChild(next.shell);
           cur = next.body;
-          cur.appendChild(it);
         }
+        bas.concat(it).forEach((x) => cur.appendChild(x));
         placed = 1;
         if (!fits()) splitItem(it);
       }
@@ -360,7 +362,7 @@
     const rep = root.RaReport.buildReport(p, ev, lang, ctx);
     // İçindekiler sayfalamadan önce yazılır (yer kaplasın; sığmazsa satır satır sonraki sayfaya geçer), sayfa numaraları sonra
     const tocLi = (t, i) => `<li class="${t.sub ? 'sub' : ''}" data-toc="${i}"><a href="#${t.id}"><span class="n">${t.num}</span><span class="ti">${t.title}</span><span class="p"></span></a></li>`;
-    rep.sections.forEach((s) => { if (s.html && s.html.includes('<ol class="toc" id="toc"></ol>')) s.html = s.html.replace('<ol class="toc" id="toc"></ol>', `<ol class="toc split-grid" id="toc">${rep.toc.map(tocLi).join('')}</ol>`); });
+    rep.sections.forEach((s) => { if (s.html && s.html.includes('<ol class="toc" id="toc"></ol>')) s.html = s.html.replace('<ol class="toc" id="toc"></ol>', `<ol class="toc split-grid${rep.toc.length > 17 ? ' sik' : ''}" id="toc">${rep.toc.map(tocLi).join('')}</ol>`); });
     stage.replaceChildren();
     const pages = paginate(stage, rep.sections, makePageFactory(p, lang));
     const total = pages.length;

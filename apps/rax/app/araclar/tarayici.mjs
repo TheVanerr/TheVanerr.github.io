@@ -59,13 +59,36 @@ export async function tarayiciAc({ genislik = 1400, yukseklik = 1200 } = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rax-tarayici-'));
   const dbgPort = 9300 + Math.floor(Math.random() * 500);
   const browser = spawn(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${dbgPort}`, `--user-data-dir=${profile}`, `--window-size=${genislik},${yukseklik}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  // Edge açılışta kendini yeniden başlatır ve spawn'ın süreci kapanır: asıl sürecin numarası tarayıcıdan sorulur
+  let surec = 0;
+  const surecSor = async () => {
+    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${dbgPort}/json/version`)).json();
+    const w = new WebSocket(webSocketDebuggerUrl);
+    const yanit = await new Promise((r, x) => {
+      w.addEventListener('open', () => w.send(JSON.stringify({ id: 1, method: 'SystemInfo.getProcessInfo' })), { once: true });
+      w.addEventListener('message', (e) => r(JSON.parse(e.data)), { once: true });
+      w.addEventListener('error', x, { once: true });
+    });
+    w.close();
+    surec = ((yanit.result && yanit.result.processInfo) || []).filter((p) => p.type === 'browser').map((p) => p.id)[0] || 0;
+  };
+  // Kapanış: tarayıcı ve geçici profil klasörü (yaklaşık 450 MB) birlikte gider
+  const bitir = () => {
+    browser.kill();
+    try { if (surec) process.kill(surec); } catch (e) { /* kapalı */ }
+    for (let i = 0; i < 30; i += 1) {
+      try { fs.rmSync(profile, { recursive: true, force: true }); return; } catch (e) { /* kapanan süreç dosyayı bırakmadı */ }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let hedef = null;
   for (let i = 0; i < 60 && !hedef; i += 1) {
     try { hedef = (await (await fetch(`http://127.0.0.1:${dbgPort}/json`)).json()).find((t) => t.type === 'page'); } catch (e) { /* başlıyor */ }
     if (!hedef) await sleep(200);
   }
-  if (!hedef) { browser.kill(); throw new Error('Tarayıcıya bağlanılamadı'); }
+  if (!hedef) { bitir(); throw new Error('Tarayıcıya bağlanılamadı'); }
+  await surecSor().catch(() => {});
   const ws = new WebSocket(hedef.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
   let sayac = 0;
@@ -103,7 +126,7 @@ export async function tarayiciAc({ genislik = 1400, yukseklik = 1200 } = {}) {
     const g = await cdp('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale: 1 }, kutu), captureBeyondViewport: true });
     fs.writeFileSync(dosya, Buffer.from(g.data, 'base64'));
   };
-  const kapat = () => { try { ws.close(); } catch (e) { /* kapalı */ } browser.kill(); };
+  const kapat = () => { try { ws.close(); } catch (e) { /* kapalı */ } bitir(); };
   return { cdp, js, ac, goruntu, hatalar, kapat };
 }
 

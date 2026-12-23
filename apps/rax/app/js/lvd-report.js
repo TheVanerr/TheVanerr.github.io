@@ -15,6 +15,9 @@
   const brandsOf = () => ((typeof self !== 'undefined' && self.RA_LIB) || (typeof globalThis !== 'undefined' && globalThis.RA_LIB) || { brands: {}, preparedLogos: {} });
   const brandOf = (m) => { const B = brandsOf().brands || {}; return B[String(m.meta.brand || 'DOLFIN').toUpperCase()] || B.DOLFIN || { name: 'DOLFIN', accent: '#ff0000', footer: m.meta.manufacturer, logo: 'assets/logos/dolfin.png' }; };
 
+  /** Çevrilecek söz var mı: kod ve program adı her dilde aynıdır ("KaliteX K4002") */
+  const cevrilir = (s) => /[a-zçğıöşü]{3}/i.test(String(s).replace(/\bKaliteX\b/g, ''));
+
   /** Çok dilli metin → HTML; çeviri yoksa Türkçe (önizlemede işaretli) */
   function makeX(lang, stats) {
     const T = LIB.T[lang];
@@ -27,7 +30,7 @@
       if (v && String(v).trim()) return rich(v);
       const fb = o.tr || o.en || o.de;
       if (fb && String(fb).trim()) {
-        if (lang !== 'tr' && /[a-zçğıöşü]{3}/i.test(fb)) { stats.missing += 1; return `<span class="mt" title="Çeviri eksik">${rich(fb)}</span>`; }
+        if (lang !== 'tr' && cevrilir(fb)) { stats.missing += 1; return `<span class="mt" title="Çeviri eksik">${rich(fb)}</span>`; }
         return rich(fb);
       }
       return empty;
@@ -227,8 +230,9 @@
       const C = m.machine;
       const Mh = T.mach;
       const mk = (ad) => (C._kAlan || {})[ad];
-      const val = (s) => (s ? rich(s) : ph(T.fill));
-      const opt = (s) => (s ? rich(s) : '—');
+      const say = (s) => (lang === 'en' ? String(s).replace(/(\d),(\d)/g, '$1.$2') : s); // İngilizcede ondalık nokta: "21,64 kW" → "21.64 kW"
+      const val = (s) => (s ? rich(say(s)) : ph(T.fill));
+      const opt = (s) => (s ? rich(say(s)) : '—');
       const machRows = [
         [Mh.manufacturer, esc(M.manufacturer || '—'), ON.uretici], [Mh.model, esc(`${M.brandName ? `${M.brandName} ` : ''}${M.model}`), ON.model], [Mh.serial, `${esc(M.serial || M.job || '—')}${M.year ? ` · ${esc(M.year)}` : ''}`, ON['makine seri no'] || ON.no], [Mh.type, X(C.type), mk('type')],
         [Mh.supply, val(C.supply), mk('supply')], [Mh.current, val(C.current), mk('current')], [Mh.power, opt(C.power), mk('power')], [Mh.network, opt(C.network), mk('network')], [Mh.fuse, opt(C.fuse), mk('fuse')], [Mh.sccr, opt(C.sccr), mk('sccr')],
@@ -317,11 +321,13 @@
         const note = [Xn(v.note), rf ? `<span class="muted">(${rf})</span>` : ''].filter(Boolean).join(' ');
         return `${head}<tr${at(v._k)}><td class="c nowrap"><b>${esc(v.id)}</b></td><td>${text}</td><td class="nowrap small">${esc(clause)}</td><td class="c">${resPill(v.result)}</td><td>${note || '—'}</td></tr>`;
       }).join('');
+      // Açıklamaların çoğu uzunsa geniş sütun açıklamanındır, kısaysa kontrol maddesinin
+      const uzunNot = m.visual.filter((v) => Xn(v.note).replace(/<[^>]+>/g, '').length > 80).length > 3;
       sections.push({ newPage: true, html: `
         ${h2('6', T.s6, T.s6ref, null, KY.gozle)}
         <p>${T.p6}</p>
         ${cap(T.tbl.vis)}
-        <table class="t small split lvd-vis"><thead><tr><th class="c" style="width:12mm">${T.visCols[0]}</th><th>${T.visCols[1]}</th><th style="width:22mm">${T.visCols[2]}</th><th class="c" style="width:14mm">${T.visCols[3]}</th><th style="width:40mm">${T.visCols[4]}</th></tr></thead><tbody>${rows}</tbody></table>
+        <table class="t small split lvd-vis"><thead><tr><th class="c" style="width:12mm">${T.visCols[0]}</th><th${uzunNot ? ' style="width:58mm"' : ''}>${T.visCols[1]}</th><th style="width:22mm">${T.visCols[2]}</th><th class="c" style="width:14mm">${T.visCols[3]}</th><th${uzunNot ? '' : ' style="width:40mm"'}>${T.visCols[4]}</th></tr></thead><tbody>${rows}</tbody></table>
         <p class="small muted">${T.legend}</p>` });
     }
 
@@ -333,7 +339,7 @@
       const statusNote = (k) => {
         const s = m.meas[k].status;
         const t = s === 'site' ? T.status.site : s === 'na' ? T.status.na : s === 'skip' ? T.status.skip : T.status.none;
-        return `<div class="note small">${t}${Xn(m.meas[k].note) ? ` ${X(m.meas[k].note)}` : ''}</div>`;
+        return `<div class="note small" data-keep>${t}${Xn(m.meas[k].note) ? ` ${X(m.meas[k].note)}` : ''}</div>`;
       };
       const noteOf = (k) => (Xn(m.meas[k].note) && tests[k].rows.length ? `<p class="small muted">${X(m.meas[k].note)}</p>` : '');
       const crit = (k) => (typeof T.crit[k] === 'function' ? T.crit[k](Lf) : T.crit[k]);

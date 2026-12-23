@@ -157,8 +157,8 @@
       const rng = lo === hi ? `${hi} dB(A)` : `${lo}–${hi} dB(A)`;
       return {
         tr: `Gürültü ölçümü${dev}: ${g.n} noktada A-ağırlıklı ses basınç seviyesi ${rng}; operatör konumunda en yüksek değer ${f(g.opMax, 1, lang)} dB(A) (Ek ${g.annex})`,
-        en: `Noise measurement${dev}: A-weighted sound pressure level ${rng} at ${g.n} points; highest value at the operator position ${f(g.opMax, 1, lang)} dB(A) (Annex ${g.annex})`,
-        de: `Geräuschmessung${dev}: A-bewerteter Schalldruckpegel ${rng} an ${g.n} Punkten; höchster Wert am Bedienerplatz ${f(g.opMax, 1, lang)} dB(A) (Anhang ${g.annex})`
+        en: `Noise measurement${dev}: A-weighted sound pressure level ${rng} at ${g.n} point${g.n === 1 ? '' : 's'}; highest value at the operator position ${f(g.opMax, 1, lang)} dB(A) (Annex ${g.annex})`,
+        de: `Geräuschmessung${dev}: A-bewerteter Schalldruckpegel ${rng} an ${g.n === 1 ? 'einem Punkt' : `${g.n} Punkten`}; höchster Wert am Bedienerplatz ${f(g.opMax, 1, lang)} dB(A) (Anhang ${g.annex})`
       }[lang];
     },
     noiseDecl: (g, p, lang) => {
