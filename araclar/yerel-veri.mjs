@@ -65,11 +65,23 @@ export function makineleriBul(VERI) {
   return M.topla(kayitlar).sort((a, b) => a.seri.localeCompare(b.seri));
 }
 
+/** PDF'in yazıları (elektrik şeması): ELECTRICX'in pdf.js'i Node'da da çalışır */
+async function pdfOku(dosya) {
+  const klasor = path.join(ROOT, 'apps/electricx/SEMA/uygulama');
+  const pdfjs = require(path.join(klasor, 'pdf.min.js'));
+  pdfjs.GlobalWorkerOptions.workerSrc = path.join(klasor, 'pdf.worker.min.js');
+  return require(path.join(ROOT, 'kabuk/sema-cekirdek.js')).sayfalar(pdfjs, fs.readFileSync(dosya));
+}
+
 /** Belge okuyucu (kabuk/denetim-belgeler.js ile aynı arayüz) */
 export function okuyucu(VERI) {
   return {
     async oku(b, yol) {
       try { return fs.readFileSync(path.join(VERI, b.uygulama, yol), 'utf8'); } catch { return null; }
+    },
+    async pdf(b, yol) {
+      const dosya = path.join(VERI, b.uygulama, yol);
+      return fs.existsSync(dosya) ? pdfOku(dosya) : null;
     },
     async liste(b, klasor) {
       try { return fs.readdirSync(path.join(VERI, b.uygulama, klasor), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name); } catch { return null; }

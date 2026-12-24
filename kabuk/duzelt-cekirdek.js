@@ -525,6 +525,7 @@
     const o = k.olgu || {};
     if (String(k.belge).includes('::plaka')) return 'İsim plakası fotoğrafının açıklaması plakada yazanı anlatır; plaka yanlışsa plaka değiştirilir, açıklama değil.';
     if (o.olcum) return 'Ölçüm sonucu değiştirilmez; beyan edilen değer ölçüme göre düzeltilir.';
+    if (ky.pdf) return 'Değer elektrik şemasının PDF\'inde; şemanın doğru hâlini Şema programına yükleyin.';
     if (ky.klasor) return 'Değer klasör adında; klasörü uygulamada yeniden adlandırın.';
     if (!ky.dosya) return 'Belgedeki yeri bilinmiyor; uygulamada düzeltin.';
     if (ky.ayri || (ky.jsonlar && ky.jsonlar.length)) return 'Değer birden çok yere dağılmış; kaynağı elle düzenleyin.';

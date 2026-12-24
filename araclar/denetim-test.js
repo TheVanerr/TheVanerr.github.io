@@ -388,14 +388,69 @@ test('belge durumu: taslak yok (her zaman yayın), revizyon, kapandı ↔ açık
   assert.deepStrictEqual(r2.olgular.find((o) => o.konu === 'kilavuz-dil').orijinal, ['en', 'de']);
 });
 
-test('okunamayan belge raporlanır, öbürleri karşılaştırılır; PDF şema atlanır', async () => {
+test('okunamayan belge raporlanır, öbürleri karşılaştırılır; PDF okuyucu yoksa şema okunamadı sayılır', async () => {
   const m = ornekMakine();
   const eksikOkuyucu = { oku: async (b, yol) => (b.tur === 'bom' ? null : okuyucu.oku(b, yol)), liste: okuyucu.liste };
   const sema = { id: 'electricx|sema|x.pdf', uygulama: 'electricx', tur: 'sema', ad: 'x.pdf', dosyalar: [{ yol: 'SEMA/projeler/x/kaynak/x.pdf' }] };
   const r = await D.denetle(Object.assign({}, m, { belgeler: [...m.belgeler, sema] }), eksikOkuyucu);
   assert.strictEqual(r.belgeler.find((x) => x.belge.startsWith('bomx')).durum, 'okunamadi');
-  assert.strictEqual(r.belgeler.find((x) => x.belge === sema.id).durum, 'atlandi');
+  assert.strictEqual(r.belgeler.find((x) => x.belge === sema.id).durum, 'okunamadi');
   assert.ok(r.bulgular.some((x) => x.konu === 'guc'));
+});
+
+/* ─── Elektrik şeması (PDF) ─────────────────────────────── */
+
+const S = require(path.join(__dirname, '..', 'kabuk', 'sema-cekirdek.js'));
+const yz = (s, x, y) => ({ s, x, y, o: x });
+const SEMA_SAYFALARI = [
+  { no: 1, yazilar: [yz('380415 V 50 Hz', 100, 700), yz('63 A', 90, 600), yz('16 A', 90, 450), yz('SN 1234567', 400, 810), yz('KBN 1B 1000', 400, 820)] },
+  { no: 2, yazilar: [yz('-M1', 200, 700), yz('3 KW', 200, 712), yz('YIKAMA', 200, 735), yz('POMPASI', 200, 745), yz('-M2', 400, 700), yz('FAN', 400, 735),
+    yz('LR2K0314', 200, 400), yz('LC1D09M7', 200, 300), yz('A9F74210', 300, 300)] },
+  { no: 3, yazilar: [yz('-M1', 200, 700), yz('3 KW', 200, 712), yz('WASHING PUMP', 200, 735)] }
+];
+
+test('elektrik şeması: değerler yazıların yerinden okunur', () => {
+  const r = S.coz(SEMA_SAYFALARI);
+  assert.deepStrictEqual([r.seri, r.model], [{ ham: '1234567', s: 1 }, { ham: 'KBN 1B 1000', s: 1 }]);
+  assert.strictEqual(r.besleme.ham, '380–415 V 50 Hz', 'kaybolan aralık çizgisi');
+  assert.strictEqual(r.anaSalter.a, 63, 'besleme ucuna en yakın cihaz');
+  assert.deepStrictEqual(r.motorlar, [{ no: 'M1', kw: 3, ham: '3 KW', ad: 'YIKAMA POMPASI', s: 2 }], 'gücü yazmayan motor alınmaz, öbür dil yinelenmez');
+  assert.deepStrictEqual([...r.kodlar], [['LR2K0314', 2], ['LC1D09M7', 2], ['A9F74210', 2]]);
+  assert.deepStrictEqual(r.parcalar, [{ gorev: 'termik', kodlar: ['LR2K0314'], s: 2 }]);
+});
+
+test('elektrik şeması: okunacak PDF çıktının Türkçesidir; eski sürüm okunmaz', () => {
+  assert.strictEqual(S.dosyaSec(['p/kaynak/a.pdf', 'p/surumler/A TR.pdf', 'p/A EN.pdf', 'p/A TR.pdf']), 'p/A TR.pdf');
+  assert.strictEqual(S.dosyaSec(['p/kaynak/a.pdf', 'p/A DE.pdf', 'p/A EN.pdf']), 'p/A EN.pdf');
+  assert.strictEqual(S.dosyaSec(['p/kaynak/a.pdf', 'p/proje.json']), 'p/kaynak/a.pdf');
+  assert.strictEqual(S.dosyaSec(['p/proje.json']), null);
+});
+
+test('elektrik şeması denetime girer: pompa çelişkisi PDF sayfasını gösterir; taranmış PDF okunamadı sayılır', async () => {
+  const m = ornekMakine();
+  const yol = 'SEMA/projeler/x/kaynak/x.pdf';
+  const sema = { id: 'electricx|sema|x', uygulama: 'electricx', tur: 'sema', ad: 'x', dosyalar: [{ yol }] };
+  const makine = Object.assign({}, m, { belgeler: [...m.belgeler, sema] });
+  const kur = (sf) => Object.assign({}, okuyucu, { pdf: async (b, y) => { assert.strictEqual(y, yol); return sf; } });
+  const guclu = JSON.parse(JSON.stringify(SEMA_SAYFALARI).replace(/3 KW/g, '9 KW'));
+  const r = await D.denetle(makine, kur(guclu));
+  assert.strictEqual(r.belgeler.find((x) => x.belge === sema.id).durum, 'okundu');
+  const k = r.bulgular.filter((x) => x.konu === 'pompa').flatMap((x) => x.kayitlar).find((x) => x.belge === sema.id);
+  assert.deepStrictEqual(k.kaynak, { pdf: yol, sayfa: 2 });
+  const bos = (await D.denetle(makine, kur([{ no: 1, yazilar: [] }]))).belgeler.find((x) => x.belge === sema.id);
+  assert.strictEqual(bos.durum, 'okunamadi');
+  assert.match(JSON.stringify(bos), /taranmış/);
+});
+
+test('şemadaki pano parçası pano listesinde yoksa eksik, bir karakter farklıysa fark', () => {
+  const liste = { belge: 'electricx|pano|x', konu: 'parcalistesi', yer: 'Depo', ham: '', kalemler: [{ kodlar: ['LR2K0314', 'LC1D09M7'] }] };
+  const kodlu = (l) => ({ belge: 'electricx|sema|x', konu: 'semakod', yer: 'Şema', ham: '', semakodlar: new Map(l) });
+  const bul = (...o) => C.karsilastir(o).filter((x) => x.konu === 'semakod');
+  assert.deepStrictEqual(bul(liste, kodlu([['LR2K0314', 2]])), []);
+  assert.deepStrictEqual(bul(kodlu([['A9F74210', 3]])), [], 'pano listesi yoksa bakılmaz');
+  const b = bul(liste, kodlu([['LRK20314', 2], ['A9F74210', 3]]));
+  assert.deepStrictEqual(b.map((x) => x.seviye).sort(), ['eksik', 'fark']);
+  assert.match(b.find((x) => x.seviye === 'eksik').kayitlar[0].ham, /A9F74210 \(s\. 3\)/);
 });
 
 (async () => {

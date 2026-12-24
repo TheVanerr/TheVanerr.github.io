@@ -12,7 +12,7 @@ Kurallar ve dosya biçimleri `kabuk/NOTLAR.md`'de, konu konu. Bir dosyayı deği
 | `paket.js`, `paket-cekirdek.js` | Standart paket | `paket-test.js` |
 | `toplu-pdf.js` | Toplu PDF, P&ID sırası | `makine-test.js` |
 | `onay.js`, `onay-cekirdek.js` | Onay | `onay-test.js`, `toplu-onay-test.js` |
-| `denetim-cekirdek.js`, `denetim-belgeler.js` | Denetim, Künye, Belge durumu, Değer sahipliği | `denetim-test.js` |
+| `denetim-cekirdek.js`, `denetim-belgeler.js`, `sema-cekirdek.js` (elektrik şeması PDF'i) | Denetim, Künye, Belge durumu, Değer sahipliği | `denetim-test.js` |
 | `kilavuz-cekirdek.js` | Kılavuz verisi, Teknik dosya | `kilavuz-test.js` |
 | `karsilastir.js`, `duzelt-cekirdek.js` | Karşılaştırma ve düzeltme | `duzelt-test.js` |
 | `anahtar.js`, `google.js` | Veri bağlantısı | `anahtar-test.js`, `google-test.js` |

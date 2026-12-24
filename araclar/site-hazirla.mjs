@@ -121,6 +121,12 @@ fs.writeFileSync(anaSayfa, fs.readFileSync(anaSayfa, 'utf8').replace(/\b(src|hre
   if (yol.startsWith('apps/') && !kabukDosyalari.includes(yol)) kabukDosyalari.push(yol);
   return `${nitelik}="${yol}?v=${ozetOf(yol)}"`;
 }));
+// Denetim elektrik şemasını okurken PDF okuyucusunu sonradan yükler (kabuk/makine.js > PDFJS)
+for (const ad of ['pdf.min.js', 'pdf.worker.min.js']) {
+  const yol = `apps/electricx/SEMA/uygulama/${ad}`;
+  if (!fs.existsSync(path.join(DOCX, yol))) throw new Error(`${yol} yayında yok`);
+  if (!kabukDosyalari.includes(yol)) kabukDosyalari.push(yol);
+}
 if (!damgali) throw new Error('index.html: damgalanacak kabuk dosyası bulunamadı');
 
 // ── Kabuğun service worker'ı: sürüm ve çevrimdışı dosya listesi ──

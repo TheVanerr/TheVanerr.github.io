@@ -1649,6 +1649,31 @@
     return (await (await h.getFileHandle(parcalar[parcalar.length - 1])).getFile()).text();
   }
 
+  /** pdf.js (ELECTRICX'inki) yalnız denetlenen makinede elektrik şeması varsa yüklenir */
+  const PDFJS = 'apps/electricx/SEMA/uygulama/';
+  let pdfjsSozu = null;
+  function pdfjsYukle() {
+    if (!pdfjsSozu) {
+      pdfjsSozu = new Promise((coz, red) => {
+        const s = document.createElement('script');
+        s.src = `${PDFJS}pdf.min.js`;
+        s.onload = () => {
+          const p = window.pdfjsLib;
+          if (!p) { red(new Error('PDF okuyucu yüklenemedi')); return; }
+          p.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.js`;
+          coz(p);
+        };
+        s.onerror = () => { s.remove(); red(new Error('PDF okuyucu yüklenemedi')); };
+        document.head.appendChild(s);
+      });
+      pdfjsSozu.catch(() => { pdfjsSozu = null; });
+    }
+    return pdfjsSozu;
+  }
+  // PDF'ler sırayla okunur: ana ekran bütün makineleri arkada denetlerken bellekte tek büyük dosya durur
+  let pdfSirasi = Promise.resolve();
+  const pdfSayfalari = new Map(); // sha → Promise<sayfalar> (içerik sha ile değişmez)
+
   async function klasordenListe(kok, klasor) {
     let h = kok;
     for (const p of klasor.split('/').filter(Boolean)) h = await h.getDirectoryHandle(p);
@@ -1692,6 +1717,33 @@
         blobOnbellek.set(dosya.sha, p);
       }
       return blobOnbellek.get(dosya.sha);
+    },
+    /** PDF'in yazıları (kabuk/sema-cekirdek.js > sayfalar). Bu cihazdaki kopya eskiyse depodan; hiçbir yerde yoksa null */
+    async pdf(b, yol) {
+      const k = KAYNAK.get(b.uygulama);
+      const d = durumlar.get(b.uygulama);
+      const uzakta = d.uzak && d.uzak.get(yol);
+      const yerelde = d.yerel && d.yerel.get(yol);
+      const eski = !!(yerelde && !yerelde.bekliyor && yerelde.kimlik && uzakta && uzakta.sha && yerelde.kimlik !== uzakta.sha);
+      const dosya = b.dosyalar.find((f) => f.yol === yol);
+      const oku = async () => {
+        let bayt = k.vt && !eski ? await yerelBayt(k.vt, yol) : null;
+        const sha = (uzakta && uzakta.sha) || (dosya && dosya.sha);
+        if (!bayt && d.ayar && sha) {
+          if (dosya && dosya.boyut > BLOB_SINIRI) throw new Error('dosya çok büyük');
+          bayt = await sinirli(() => depoBayt(d.ayar, sha));
+        }
+        return bayt ? window.DocxSemaCekirdek.sayfalar(await pdfjsYukle(), bayt) : null;
+      };
+      const anahtar = yerelde && yerelde.bekliyor ? '' : (uzakta && uzakta.sha) || '';
+      if (anahtar && pdfSayfalari.has(anahtar)) return pdfSayfalari.get(anahtar);
+      const soz = pdfSirasi.then(oku);
+      pdfSirasi = soz.catch(() => {});
+      if (anahtar) {
+        pdfSayfalari.set(anahtar, soz);
+        soz.catch(() => pdfSayfalari.delete(anahtar));
+      }
+      return soz;
     },
     async liste(b, klasor) {
       const d = durumlar.get(b.uygulama);
@@ -2084,7 +2136,8 @@
   /** Telefonda / tablette kılavuz klasörü yoktur: kılavuza dokununca Drive'daki onaylı PDF'i açılır */
   const kilavuzPdfAcilir = (b) => b.uygulama === KILAVUZ && klasorSecilmedi() && !!window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
-  const denetimImzasi = (m) => JSON.stringify(C.denetlenenler(m).map((b) => [b.id, b.zaman, b.bekliyor, b.dosyalar.map((f) => f.sha || '')]));
+  const DENETIM_SURUMU = 2; // denetimin kapsamı değişince artar: saklanan sayılar yeniden hesaplanır (2: elektrik şeması)
+  const denetimImzasi = (m) => JSON.stringify([DENETIM_SURUMU, ...C.denetlenenler(m).map((b) => [b.id, b.zaman, b.bekliyor, b.dosyalar.map((f) => f.sha || '')])]);
 
   function ozetler() {
     const v = ayarOku(OZET_ANAHTARI);
@@ -2137,7 +2190,7 @@
     const eski = denetimler.get(m.seri);
     const klasor = klasorAcik(m);
     if (eski && eski.imza === imza && eski.klasor === klasor && (eski.durum === 'okunuyor' || (!zorla && eski.durum === 'bitti'))) return eski.soz || null;
-    if (zorla) blobOnbellek.clear();
+    if (zorla) { blobOnbellek.clear(); pdfSayfalari.clear(); }
     const durum = { imza, klasor, durum: 'okunuyor', ilerleme: [0, 0], sonuc: null, hata: '', soz: null };
     denetimler.set(m.seri, durum);
     denetimCiz(m.seri);
@@ -2284,7 +2337,7 @@
     if (okunamayan.length) kutu.appendChild(el('p', 'mk-denetim-not uyari', `Okunamadı: ${okunamayan.map((x) => `${belgeAdi(m, x.belge)} (${x.neden})`).join(' · ')}`));
     kutu.appendChild(aciklama('denetim', 'Neler karşılaştırılıyor?', [
       'Model, müşteri, seri ve rapor numaraları; besleme, güç, akım, ana şalter, IP, kumanda gerilimi, hava basıncı, tank, ısıtıcı, pompa, ' +
-      'sıcaklık, ağırlık, ölçüler, gürültü; aynı görevdeki parçaların kodları, pano ile BOM stok adetleri, P&ID / pnömatik / makine kaydı ' +
+      'sıcaklık, ağırlık, ölçüler, gürültü; aynı görevdeki parçaların kodları, elektrik şemasındaki pano parçaları, pano ile BOM stok adetleri, P&ID / pnömatik / makine kaydı ' +
       'kodları; kapaktaki revizyon, "kapandı" aksiyonun açık önlemi, değeri girilmemiş test, kılavuzun orijinal dili, metinde geçen seri ' +
       'numaraları. Serbest metindeki anlam farkları bu denetime girmez.',
       atlanan.length ? `Karşılaştırılmayan: ${atlanan.map((x) => `${belgeAdi(m, x.belge)} (${x.neden})`).join(' · ')}` : ''

@@ -832,6 +832,31 @@
     return out;
   }
 
+  /** Elektrik şemasındaki pano parçaları (sigorta, termik, kontaktör, sürücü) pano malzeme listesinde de olmalı.
+      Listede bir karakter farklısı varsa yazım farkıdır. Ters yönü bakılmaz: şemada her parçanın kodu yazmaz. */
+  function semaKonusu(olgular) {
+    const out = [];
+    const listeler = olgular.filter((o) => o.konu === 'parcalistesi' && /\|pano\|/.test(o.belge));
+    const panoda = new Set(listeler.flatMap((o) => o.kalemler.flatMap((k) => k.kodlar || [])));
+    if (!panoda.size) return out;
+    for (const s of olgular.filter((o) => o.konu === 'semakod')) {
+      const yazim = [];
+      const yok = [];
+      for (const [ham, sayfa] of s.semakodlar) {
+        const kod = sikistir(ham);
+        if ([...panoda].some((p) => p === kod || (Math.min(p.length, kod.length) >= 5 && (p.startsWith(kod) || kod.startsWith(p))))) continue;
+        const yakin = [...panoda].filter((p) => benzerKod(kod, p));
+        if (yakin.length) yazim.push(`${ham} (s. ${sayfa}) ↔ ${yakin.join(', ')}`); else yok.push(`${ham} (s. ${sayfa})`);
+      }
+      const ekle = (seviye, baslik, aciklama, l) => {
+        if (l.length) out.push({ seviye, konu: 'semakod', baslik, aciklama, kayitlar: [kayit(s, { ham: l.join(' · '), ayrik: true }), ...listeler.map((o) => kayit(o))] });
+      };
+      ekle('fark', 'Şema ile pano listesinde benzer ama farklı parça kodu', 'Kodlar bir iki karakter farklı: yazım hatası ya da aynı ailenin başka parçası olabilir.', yazim);
+      ekle('eksik', 'Şemadaki parça pano listesinde yok', 'Elektrik şemasında yazan parça kodu pano malzeme listesinde bulunamadı.', yok);
+    }
+    return out;
+  }
+
   const SIRA = { celiski: 0, fark: 1, eksik: 2 };
   /**
    * Olgular → bulgular (önce çelişkiler). secenek.seri: makinenin seri numarası; secenek.bulgular: çıkarıcıların
@@ -853,7 +878,7 @@
       else if (k.tur === 'kod') bulgular.push(...kodKonusu(k, liste, seri));
       else if (k.tur === 'test') bulgular.push(...testKonusu(k, liste));
     }
-    bulgular.push(...parcaKonulari(gorevleriDuzelt(olgular)), ...stokKonusu(olgular), ...mlKonusu(olgular));
+    bulgular.push(...parcaKonulari(gorevleriDuzelt(olgular)), ...stokKonusu(olgular), ...mlKonusu(olgular), ...semaKonusu(olgular));
     if (secenek && secenek.bulgular) bulgular.push(...secenek.bulgular);
     return bulgular.map((b, i) => [b, i]).sort((x, y) => SIRA[x[0].seviye] - SIRA[y[0].seviye] || x[1] - y[1]).map(([b]) => b);
   }

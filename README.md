@@ -74,7 +74,8 @@ kopyalar; Claude'a yapıştırılır.
   belge ekranları (risk analizi, BOM, layout, P&ID, pnömatik, garanti) dar ekranda tek sütun olur; yan paneller alttaki
   üç düğmeyle açılır.
 - **Tutarlılık denetimi:** Denetim sekmesinde, belgeler arası çelişkiler madde madde (besleme, güç,
-  akım, basınç, tank, ısıtıcı, pompa, ölçüler, parça kodları, stok adetleri, makine kodları, rapor numaraları …). Açık
+  akım, basınç, tank, ısıtıcı, pompa, ölçüler, parça kodları, stok adetleri, makine kodları, rapor numaraları …); elektrik şeması
+  PDF'inden okunur. Açık
   çelişkisi olan belge onaylanırken çelişkiler gösterilip sorulur.
 - **Karşılaştırma ve düzeltme:** bulguya tıklayınca belgeler yan yana açılır, çelişen satırlar işaretlenir. Altta doğru
   değer seçilir (ya da yazılır); öbür belgelerde değişecek satırlar önce / sonra gösterilir, istenirse düzeltilir,

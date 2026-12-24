@@ -53,6 +53,7 @@ Kendiliğinden yüklenmez: `kabuk/CLAUDE.md`'deki tablodan yalnız gereken böl�
 ## Denetim
 
 - Tutarlılık denetimi (makine sayfasının Denetim sekmesi): `kabuk/denetim-belgeler.js` her belge türünden olgu çıkarır (R&AX md ve DocumentX DATA için uygulamaların kendi ayrıştırıcıları: `apps/rax/app/js/md.js`, `apps/documentx/codes/web/data-file.js`), `kabuk/denetim-cekirdek.js` karşılaştırır. Test `node araclar/denetim-test.js` (genel örneklerle); gerçek veride `node araclar/denetim.mjs [seri]` (docx-veri'den okur). Bir uygulamanın belge biçimi değişirse (DATA anahtarları, R&AX başlıkları, KUTU HTML'i, JSON alanları) okuyucuyu da güncelle.
+- Elektrik şeması denetimde PDF'inden okunur (`kabuk/sema-cekirdek.js`; pdf.js ELECTRICX'inki, `kabuk/makine.js` > `pdfjsYukle` yalnız şema varken yükler). Yazılar konumlarından bağlanır: antet (seri, model), besleme, ana şalter, gücü yazan pompalar, parça kodları (`AILELER`, `PANO_KODU`); pano parçaları pano listesiyle karşılaştırılır (konu `semakod`). Emin olunamayan değer alınmaz. Olgunun yeri `{ pdf, sayfa }`; şema kabukta düzeltilmez. Şema paftası, antedi ya da parça markası değişirse burayı güncelle ve `node araclar/denetim.mjs` ile gerçek veride dene. Denetimin kapsamı değişince `makine.js` > `DENETIM_SURUMU` artırılır (ana ekrandaki sayılar yeniden hesaplanır).
   Her olgu belgedeki yerini taşır (`kaynak`: dosya, satır, çeviri satırları, JSON yolu); yeni okuyucuda `t.konum(...)` verilir.
 
 ## Künye

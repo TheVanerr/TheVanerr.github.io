@@ -282,6 +282,7 @@
       gs.isaretler = [];
     }
     if (ky.dosya) bilgi.appendChild(el('span', 'kr-dosya', `${dosyaAdi(ky.dosya)}${gs.ana ? ` · satır ${gs.ana}` : ''}`));
+    else if (ky.pdf) bilgi.appendChild(el('span', 'kr-dosya', `${ky.pdf.split('/').pop()} · sayfa ${ky.sayfa}`));
     else if (ky.klasor) bilgi.appendChild(el('span', 'kr-dosya', `klasör adı: ${ky.klasor}`));
     bilgi.title = ky.dosya || '';
     bas.appendChild(bilgi);
@@ -320,7 +321,7 @@
     kaynak.setAttribute('aria-label', `${K.ortam.belgeAdi(k.belge)} kaynağı`);
     kaynak.addEventListener('focus', () => { K.odakTaraf = taraf; });
     if (!ky.dosya) {
-      kaynak.appendChild(el('div', 'kr-bos', ky.klasor ? 'Bu değer klasör adında yazıyor; dosyada değil. Klasörü uygulamada yeniden adlandırın.' : 'Bu kaydın belgedeki yeri bilinmiyor.'));
+      kaynak.appendChild(el('div', 'kr-bos', ky.pdf ? `Bu değer PDF'in ${ky.sayfa}. sayfasında yazıyor. Şema burada düzeltilemez; doğru hâli Şema programına yeniden yüklenir.` : ky.klasor ? 'Bu değer klasör adında yazıyor; dosyada değil. Klasörü uygulamada yeniden adlandırın.' : 'Bu kaydın belgedeki yeri bilinmiyor.'));
     } else if (!K.metinler.has(anahtar(k.belge, ky.dosya))) {
       kaynak.appendChild(el('div', 'kr-bos', 'Okunuyor…'));
     } else if (metin == null) {

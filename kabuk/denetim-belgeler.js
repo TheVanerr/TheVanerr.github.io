@@ -1,15 +1,16 @@
 /* DOCX tutarlılık denetimi: belge okuyucuları. Her belge türünden karşılaştırılabilir olgular çıkarır
    (kabuk/denetim-cekirdek.js karşılaştırır). Dosyaya erişmez: okuyucu verilir.
      okuyucu.oku(belge, yol) → Promise<metin | null>   yol: uygulamanın veri klasörüne göre (makine sayfasındaki yollar)
+     okuyucu.pdf(belge, yol) → Promise<sayfalar | null>   PDF'in yazıları konumlarıyla (kabuk/sema-cekirdek.js > sayfalar)
      okuyucu.liste(belge, klasor) → Promise<[dosya adı] | null>   (DocumentX proje klasörü: DATA dosyasını bulmak için)
    Tarayıcıda kabuk/makine.js okuyucuyu bu cihazdaki kopyadan, klasörden ya da GitHub'dan kurar; Node'da
    araclar/denetim.mjs bilgisayardaki docx-veri klasöründen okur. Ayrıştırıcılar uygulamalarınkidir:
    R&AX md (apps/rax/app/js/md.js), DocumentX DATA (apps/documentx/codes/web/data-file.js). */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = factory(require('./denetim-cekirdek.js'), require('../apps/rax/app/js/md.js'), require('../apps/documentx/codes/web/data-file.js'), require('./makine-cekirdek.js'));
-  } else root.DocxDenetimBelgeler = factory(root.DocxDenetimCekirdek, root.RaMd, root.DXDataFile, root.DocxMakineCekirdek);
-})(typeof self !== 'undefined' ? self : this, function (C, RaMd, DXDataFile, M) {
+    module.exports = factory(require('./denetim-cekirdek.js'), require('../apps/rax/app/js/md.js'), require('../apps/documentx/codes/web/data-file.js'), require('./makine-cekirdek.js'), require('./sema-cekirdek.js'));
+  } else root.DocxDenetimBelgeler = factory(root.DocxDenetimCekirdek, root.RaMd, root.DXDataFile, root.DocxMakineCekirdek, root.DocxSemaCekirdek);
+})(typeof self !== 'undefined' ? self : this, function (C, RaMd, DXDataFile, M, Sema) {
   'use strict';
 
   const { bosluk, htmlsiz, sade, sikistir, tr } = C;
@@ -991,6 +992,42 @@
     }
   }
 
+  /* ─── ELECTRICX: elektrik şeması (PDF) ─────────────────── */
+
+  /** Yazılar konumlarından okunur (kabuk/sema-cekirdek.js). Olgunun yeri dosya satırı değil PDF sayfasıdır: { pdf, sayfa } */
+  async function semaOku(b, ok) {
+    const yol = Sema.dosyaSec(b.dosyalar.map((f) => f.yol));
+    if (!yol) throw new Error('şemanın PDF dosyası yok');
+    const sf = ok.pdf ? await ok.pdf(b, yol) : null;
+    if (!sf) throw new Error('PDF okunamadı');
+    const r = Sema.coz(sf);
+    if (!r.yazi) throw new Error('PDF taranmış görüntü; içinde okunacak yazı yok');
+    const t = toplayici(b);
+    const yerde = (s) => t.konum({ pdf: yol, sayfa: s });
+    if (r.seri) yerde(r.seri.s).kimlik('seri', r.seri.ham, `Antet (s. ${r.seri.s})`);
+    if (r.model) yerde(r.model.s).kimlik('model', r.model.ham, `Antet (s. ${r.model.s})`);
+    klasorKimligi(t, b);
+    if (r.besleme) yerde(r.besleme.s).etiket('Besleme', r.besleme.ham, `Besleme ucu (s. ${r.besleme.s})`);
+    if (r.anaSalter) {
+      const { a, ham, s } = r.anaSalter;
+      yerde(s).ekle({ konu: 'ana-salter', yer: `Ana şalter (s. ${s})`, ham, degerler: [{ min: a, max: a }] });
+    }
+    // Pompalar: pano listesinin yükleriyle aynı kural (birden çoksa toplamları da değer sayılır)
+    const pompalar = r.motorlar.filter((m) => C.etiketKonulari(m.ad).includes('pompa'));
+    if (pompalar.length) {
+      const degerler = pompalar.map((m) => ({ min: m.kw, max: m.kw }));
+      if (pompalar.length > 1) { const s = pompalar.reduce((a, m) => a + m.kw, 0); degerler.push({ min: s, max: s }); }
+      yerde(pompalar[0].s).ekle({ konu: 'pompa', yer: `Motorlar (s. ${[...new Set(pompalar.map((m) => m.s))].join(', ')})`,
+        ham: pompalar.map((m) => `${m.no} ${m.ad}: ${m.ham}`).join(' · '), degerler });
+    }
+    for (const p of r.parcalar) yerde(p.s).parca(p.gorev, p.kodlar.join(' · '), `Şema (s. ${p.s})`, { kesin: true });
+    if (r.kodlar.size) {
+      const ilk = [...r.kodlar.values()][0];
+      yerde(ilk).ekle({ konu: 'semakod', yer: 'Şemadaki pano parçaları', ham: `${r.kodlar.size} parça kodu`, semakodlar: r.kodlar });
+    }
+    return t;
+  }
+
   /* ─── LAYOUTX ───────────────────────────────────────────── */
 
   async function layoutOku(b, ok) {
@@ -1084,7 +1121,7 @@
   const OKUYUCULAR = {
     kayit: kayitOku,
     bom: bomOku, pid: pidOku, pnomatik: pnomatikOku, kodlar: kodlarOku, risk: riskOku, lvd: lvdOku,
-    kilavuz: kilavuzOku, pano: panoOku, layout: layoutOku, garanti: garantiOku, ce: ceOku
+    kilavuz: kilavuzOku, pano: panoOku, sema: semaOku, layout: layoutOku, garanti: garantiOku, ce: ceOku
   };
   /** Olgunun belgesi: "<belge>::plaka" (risk analizindeki isim plakası fotoğrafı) asıl belgeye bağlıdır */
   const anaBelge = (id) => String(id).split('::')[0];
@@ -1092,12 +1129,12 @@
   const altKaynak = (id) => ALT_KAYNAK[String(id).split('::')[1]] || '';
 
   /** Karşılaştırılmayan türler ve nedeni */
-  const ATLANAN = { etiket: 'Buton / lamba yerleşim etiketi; teknik değer içermiyor', sema: 'PDF; içeriği okunmuyor' };
+  const ATLANAN = { etiket: 'Buton / lamba yerleşim etiketi; teknik değer içermiyor' };
 
   /**
    * Makinenin belgelerini okur, karşılaştırır. Makine kaydı varsa karşılaştırmaya katılır (kimliğin sahibidir).
    * @param makine { seri, belgeler, kayitBelgesi } (makine sayfasının topla() çıktısı)
-   * @param okuyucu { oku(belge, yol), liste(belge, klasor) }
+   * @param okuyucu { oku(belge, yol), pdf(belge, yol), liste(belge, klasor) }
    * @param secenek { ilerleme(okunan, toplam) }
    * @returns { bulgular, olgular, belgeler: [{ belge, durum: 'okundu' | 'okunamadi' | 'atlandi', neden, olgu }] }
    */
