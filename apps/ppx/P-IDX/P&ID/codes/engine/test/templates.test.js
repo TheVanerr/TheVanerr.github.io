@@ -159,6 +159,43 @@ test('MST ECO 02 belge diliyle: adlar ve lejant İngilizce', () => {
   assert.ok(data.components.some((c) => c.name === 'Feed Pump'));
 });
 
+/* ─── MST LVB ───────────────────────────────────────────── */
+
+test('MST LVB: tek pompa, süzgeç ve metal filtre, kodlu tank ekipmanı; düzen temiz', () => {
+  const { sheet } = draw({}, 'tr', 'mst-lvb');
+  assert.deepEqual(tagsOf(sheet), ['LS01', 'R01', 'TC01']);
+  assert.equal(sheet.items.filter((it) => it.symbol === 'p.centrifugal').length, 1);
+  for (const name of ['Fırça Pompası', 'Yıkama Fırçası', 'Süzgeç', 'Metal Filtre', 'Tahliye Vanası', 'Seviye Lambası', 'Acil Stop', 'Ayak Pedalı', 'Isıtıcı Seçici (0-1)']) {
+    assert.equal(named(sheet, name).length, 1, name);
+  }
+  assert.ok(!sheet.items.some((it) => it.optional), 'opsiyon olmamalı');
+  assert.ok(!sheet.items.some((it) => Model.isLine(it) && it.kind === 'air'), 'makinede basınçlı hava yok');
+  assertLayout(sheet, 'MST LVB');
+});
+
+test('MST LVB bağlantı mantığı: acil stop ve alt seviye ısıtıcı ile pompayı durdurur; uyarı yok', () => {
+  const { drawing } = draw({}, 'tr', 'mst-lvb');
+  const data = Logic.analyze(drawing, { lang: 'tr', catalog });
+  assert.deepEqual(data.hints, []);
+  const texts = data.logic.map((r) => r.text);
+  const has = (re) => assert.ok(texts.some((t) => re.test(t)), String(re));
+  has(/^Acil stop basıldığında Fırça Pompası ve R01 .* durur\./);
+  has(/su yokken R01 .* ve Fırça Pompası çalışmaz/);
+  has(/^Ayak Pedalı ile Fırça Pompası çalıştırılır\.$/);
+  has(/^Isıtıcı Seçici \(0-1\) ile R01 .* çalıştırılır\.$/);
+  has(/Seviye Lambası üzerinde gösterilir/);
+  assert.deepEqual(data.safety.map((r) => r.fnKey).sort(), ['dryRun', 'estop', 'overTemp']);
+});
+
+test('MST LVB belge diliyle: tekne ve tank yazısı İngilizce ve Almanca', () => {
+  for (const [lang, sink] of [['en', 'WASH SINK'], ['de', 'WASCHBECKEN']]) {
+    const { drawing, res } = draw({}, lang, 'mst-lvb');
+    const svg = Sheet.sheetSvg({ dil: lang }, drawing, res.sheetIndex, { lang });
+    assert.ok(svg.includes(sink), sink);
+    assert.ok(!/YIKAMA|Fırça|Süzgeç/.test(svg), `${lang}: Türkçe yazı kaldı`);
+  }
+});
+
 test('bileşen adı: kod listesinde olan kodda katalog adı geçerli kalır', () => {
   const drawing = Model.createDrawing();
   const s = drawing.sheets[0];

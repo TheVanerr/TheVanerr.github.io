@@ -266,6 +266,80 @@
     }
   };
 
+  /* MST LVB: bütün boylar aynı akış; boy farkı yalnız teknenin ve tankın ölçüsüdür */
+  const MST_LVB = {
+    id: 'mst-lvb',
+    name: 'MST LVB (bütün boylar)',
+    summary: 'Tekneli elle yıkama makinesi: tek pompa, fırça, ısıtıcı',
+    size: 'A3',
+    standard: [
+      'Yıkama teknesi ve altında yıkama tankı (tekneden süzgeç ve metal filtreyle tanka dönüş)',
+      'Tank: 1 ısıtıcı (R01), 1 termokupl (TC01), 1 alt seviye sensörü (LS01)',
+      'Fırça pompası → yıkama fırçası (basınçsız sıvı)',
+      'Ayak pedalı: pompa yalnız pedala basılıyken çalışır',
+      'Isıtıcı seçici 0-1',
+      'Acil stop: ısıtıcıyı ve pompayı keser',
+      'Alt seviyede ısıtıcı ve pompa durur, seviye lambası yanar',
+      'El ile tahliye vanası'
+    ],
+    options: [],
+    draw(d) {
+      /* Tekne ve altındaki tank; dönüş süzgeçten ve metal filtreden geçer */
+      const sink = d.sym('e.cabin', 230, 64, { w: 170, h: 48, note: 'YIKAMA TEKNESİ' });
+      const tank = d.sym('e.tank', 230, 164, { w: 170, h: 48, note: 'YIKAMA TANKI' });
+      const strainer = d.sym('e.strainer', 230, 99, { rot: 90, ad: L3('Süzgeç', 'Strainer', 'Ablaufsieb') });
+      const filter = d.sym('e.filter', 230, 121, { ad: L3('Metal Filtre', 'Metal Filter', 'Metallfilter'), tagOffset: [15, -11] });
+      d.line(d.side(sink, 'B', 0.5), d.port(strainer, 'L'), { kind: 'process' });
+      d.line(d.port(strainer, 'R'), d.port(filter, 'U'), { kind: 'process' });
+      d.line(d.port(filter, 'D'), d.side(tank, 'T', 0.5), { kind: 'process' });
+
+      /* Tank: ısıtıcı tabanda; alt seviye sensörü ve termokupl sağ duvarda */
+      const heater = d.sym('h.resistance', 262, 174, { tag: 'R01' });
+      const level = d.sym('i.lsl', 336, 148, { tag: 'LS01' });
+      const temp = d.sym('i.temp', 336, 165, { tag: 'TC01' });
+      d.line(d.port(level, 'L'), d.at(tank, 'R', 148), { kind: 'signal' });
+      d.line(d.port(temp, 'L'), d.at(tank, 'R', 165), { kind: 'signal' });
+      // Termokupl ayar sıcaklığında ısıtıcıyı durdurur
+      d.line(d.port(temp, 'D'), d.port(heater, 'R'), { kind: 'signal', via: [[336, 182], [284, 182], [284, 174]] });
+
+      /* Pompa tankın altında: tank → pompa → teknedeki fırça */
+      const pumpY = 214;
+      const brush = d.sym('e.brush', 178, 68, { ad: L3('Yıkama Fırçası', 'Washing Brush', 'Waschbürste') });
+      const pump = d.sym('p.centrifugal', 168, pumpY, { flip: true, ad: L3('Fırça Pompası', 'Brush Pump', 'Bürstenpumpe') });
+      d.line(d.at(tank, 'B', 190), d.port(pump, 'L'), { kind: 'process', via: [[190, pumpY]] });
+      d.line(d.port(pump, 'R'), d.port(brush, 'L'), { kind: 'process', via: [[118, pumpY], [118, 69]] });
+
+      /* Tahliye: tank tabanından el vanasıyla */
+      const drainY = 206;
+      const drainValve = d.sym('v.ball', 316, drainY, { ad: L3('Tahliye Vanası', 'Drain Valve', 'Ablassventil') });
+      const drain = d.sym('l.drain', 340, 213.5, {});
+      d.line(d.at(tank, 'B', 300), d.port(drainValve, 'L'), { kind: 'process', via: [[300, drainY]] });
+      d.line(d.port(drainValve, 'R'), d.port(drain, 'U'), { kind: 'process', via: [[340, drainY]] });
+
+      /* Alt seviye: sıvı yokken ısıtıcı ve pompa çalışmaz, seviye lambası yanar */
+      const lamp = d.sym('i.lamp', 384, 148, { ad: L3('Seviye Lambası', 'Level Lamp', 'Füllstandsleuchte') });
+      const jLevel = d.junction(358, 148);
+      d.line(d.port(level, 'U'), d.port(heater, 'U'), { kind: 'signal', via: [[336, 134], [276, 134], [276, 164], [262, 164]] });
+      d.line(d.port(level, 'R'), d.port(jLevel, 'C'), { kind: 'signal' });
+      d.line(d.port(jLevel, 'C'), d.port(lamp, 'L'), { kind: 'signal' });
+      d.line(d.port(jLevel, 'C'), d.at(pump, 'T', 172), { kind: 'signal', via: [[358, 200], [172, 200]] });
+
+      /* Komutlar solda: ısıtıcı seçici, acil stop, ayak pedalı */
+      const x = 52;
+      const heatSel = d.sym('i.selector', x, 72, { ad: L3('Isıtıcı Seçici (0-1)', 'Heater Selector (0-1)', 'Wahlschalter Heizung (0-1)') });
+      d.line(d.port(heatSel, 'R'), d.port(heater, 'L'), { kind: 'signal', via: [[102, 72], [102, 174]] });
+      const estop = d.sym('s.estop', x, 112, { ad: L3('Acil Stop', 'Emergency Stop', 'Not-Halt') });
+      const jStop = d.junction(168, 195);
+      d.line(d.port(estop, 'R'), d.port(jStop, 'C'), { kind: 'signal', via: [[91, 112], [91, 195]] });
+      d.line(d.port(jStop, 'C'), d.at(pump, 'T', 168), { kind: 'signal' });
+      d.line(d.port(jStop, 'C'), d.at(heater, 'B', 270), { kind: 'signal', via: [[270, 195]] });
+      const pedal = d.sym('i.pedal', x, 150, { ad: L3('Ayak Pedalı', 'Foot Switch', 'Fußschalter') });
+      d.line(d.port(pedal, 'R'), d.at(pump, 'T', 164), { kind: 'signal', via: [[80, 150], [80, 202], [164, 202]] });
+
+      d.legend('bottom-left');
+    }
+  };
+
   /* ─── Ana çizimli seriler: LYM ve KBN 1B ───────────────
      Serinin tek P&ID'si masters.js'tedir ve bütün opsiyonları taşır; burada seçilmeyen opsiyonlar süzülür.
      LYM 950 / 1150 / 1350 tek çizimdir (sepet konum sensörü ve alt püskürtme kolu modele göre seçilir); LYM 1500'de iki
@@ -344,7 +418,7 @@
   ], [...ORTAK, 'isikPerdesi']);
 
   const GROUPS = [
-    { id: 'mst', name: 'MST', detail: 'Elle yıkama kabinleri', machines: [MST_ECO_02] },
+    { id: 'mst', name: 'MST', detail: 'Elle yıkama kabinleri', machines: [MST_ECO_02, MST_LVB] },
     { id: 'lym', name: 'LYM', detail: 'Döner sepetli parça yıkama', machines: [LYM, LYM_1500] },
     { id: 'kbn', name: 'KBN 1B', detail: 'Pnömatik kapaklı, döner sepetli yıkama kabini', machines: [KBN_1B] }
   ];
