@@ -1,6 +1,6 @@
 /* LVD test raporu — standart yapısı ve rapor metinleri (TR / EN / DE).
    Dayanak: EN 60204-1:2018 Bölüm 18 (Doğrulama), 2014/35/AB güvenlik hedefleri (2006/42/AT Ek I 1.5.1).
-   - TESTS: §18.1 test programı a–h (sıra standarttaki gibi; a, b, h zorunlu, c–g uygulanabilir olduğunda)
+   - TESTS: §18.1 test programı a–h (sıra standarttaki gibi; a, b, h zorunlu; c, hata koruması otomatik kesmeyle sağlanıyorsa zorunlu; d–g uygulanabilir olduğunda)
    - VISUAL: §18.1 a) gözle kontrol ve dokümantasyon doğrulaması maddeleri (madde numaralarıyla)
    - FUNC: §18.6 fonksiyon testleri için başlangıç listesi
    - LIMITS: varsayılan test parametreleri ve kabul kriterleri (risk analizindeki elektrik testleriyle aynı)
@@ -293,7 +293,7 @@
       devNote: 'EN 60204-1 §18.1, §18.2 ve §18.3 testleri için IEC 61557 serisine uygun ölçüm cihazlarının kullanılmasını öngörür.',
       calOk: 'geçerli', calExp: 'süresi dolmuş',
       s5: 'Test Programı ve Sonuç Özeti',
-      p5: 'EN 60204-1 §18.1\'e göre makineye özgü bir ürün standardı yoksa doğrulama en az a), b) ve h) maddelerini kapsar; c) – g) maddeleri uygulanabildiği ölçüde yapılır. Testler standartta önerilen sırayla yapılmıştır.',
+      p5: 'EN 60204-1 §18.1\'e göre makineye özgü bir ürün standardı yoksa doğrulama en az a), b), c) ve h) maddelerini kapsar (c: hata koruması beslemenin otomatik kesilmesiyle sağlanıyorsa); d) – g) maddeleri uygulanabildiği ölçüde yapılır. Testler standartta önerilen sırayla yapılmıştır.',
       progCols: ['Madde', 'Test', 'Kapsam', 'Kabul kriteri', 'Ölçülen', 'Sonuç'], critLabel: 'Kabul kriteri',
       req: 'zorunlu', opt: 'uygulanabilir', extra: 'ek test', mode: { on: 'aktif test', off: 'pasif test' },
       crit: {
@@ -320,7 +320,7 @@
       p72calc: (l) => `Hata döngüsü empedansı Z<sub>s</sub> hesaplanmış (§18.2.3 a) ve koruma cihazının açma akımı I<sub>a</sub> ile karşılaştırılmıştır: Z<sub>s</sub> ≤ U<sub>0</sub> / I<sub>a</sub> (U<sub>0</sub> = ${l.u0} V).`,
       p72: (l) => `Hata döngüsü empedansı Z<sub>s</sub> ölçülmüş ve aşırı akım koruma cihazının açma akımı I<sub>a</sub> ile karşılaştırılmıştır: Z<sub>s</sub> ≤ U<sub>0</sub> / I<sub>a</sub> (U<sub>0</sub> = ${l.u0} V; I<sub>a</sub> anlık açma akımı: B 5 · I<sub>n</sub>, C 10 · I<sub>n</sub>, D 20 · I<sub>n</sub>).`,
       h73: 'Yalıtım direnci (§18.3)',
-      p73: (l) => `Yalıtım direnci, güç devresi iletkenleri ile koruyucu bağlama devresi arasında ve iletken çiftleri arasında ${l.isoU} V DC ile ${l.isoT} s süreyle ölçülmüştür. Kabul kriteri: ≥ ${l.isoMin} MΩ.`,
+      p73: (l) => `Yalıtım direnci, güç devresi iletkenleri ile koruyucu bağlama devresi arasında${l.isoCift ? ' ve iletken çiftleri arasında' : ''} ${l.isoU} V DC ile ${l.isoT} s süreyle ölçülmüştür. Kabul kriteri: ≥ ${l.isoMin} MΩ.`,
       h74: 'Gerilim testi (§18.4)',
       p74: (l) => `Test gerilimi, tüm devrelerin iletkenleri ile koruyucu bağlama devresi arasında ${l.hvU} V AC (50 Hz) olarak ${l.hvT} s uygulanmıştır. Standart, anma besleme geriliminin iki katı veya 1000 V'tan büyük olanını ve en az 1 s süreyi öngörür. Kabul kriteri: delinme olmaması (test cihazının kaçak akım sınırı ${l.hvMax} mA).`,
       h75: 'Artık gerilimlere karşı koruma (§18.5)',
@@ -370,7 +370,7 @@
         res: { pass: 'Sonuç: <b>uygun</b>.', fail: 'Sonuç: <b>uygun değil</b>.', warn: 'Sonuç: <b>koşullu</b> (§8.2.6).', open: 'Sonuç: <b>açık</b> (eksik değer).' }
       },
       tab: 'Tablo', fig: 'Şekil', lot: 'Tablolar', lof: 'Şekiller',
-      tbl: { mach: 'Makine ve elektrik beslemesi', cond: 'Test koşulları', dev: 'Test cihazları', prog: 'Test programı ve sonuç özeti (EN 60204-1 §18.1)', vis: 'Gözle kontrol ve dokümantasyon doğrulaması', rpe: 'Koruyucu bağlama devresinin sürekliliği — ölçüm sonuçları', vd: 'Gerilim düşümü — ölçüm sonuçları', loop: 'Hata döngüsü empedansı — ölçüm sonuçları', iso: 'Yalıtım direnci — ölçüm sonuçları', hv: 'Gerilim testi — ölçüm sonuçları', res: 'Artık gerilim — ölçüm sonuçları', leak: 'Koruma iletkeni akımı — ölçüm sonuçları', pwr: 'Çalışma testi — ölçülen değerler', func: 'Fonksiyon testleri', sum: 'Sonuç özeti', sign: 'Onay' },
+      tbl: { mach: 'Makine ve elektrik beslemesi', cond: 'Test koşulları', dev: 'Test cihazları', prog: 'Test programı ve sonuç özeti (EN 60204-1 §18.1)', vis: 'Gözle kontrol ve dokümantasyon doğrulaması', rpe: 'Koruyucu bağlama devresinin sürekliliği — ölçüm sonuçları', vd: 'Gerilim düşümü — ölçüm sonuçları', loop: 'Hata döngüsü empedansı — ölçüm sonuçları', loopCalc: 'Hata döngüsü empedansı — hesap sonuçları', iso: 'Yalıtım direnci — ölçüm sonuçları', hv: 'Gerilim testi — ölçüm sonuçları', res: 'Artık gerilim — ölçüm sonuçları', leak: 'Koruma iletkeni akımı — ölçüm sonuçları', pwr: 'Çalışma testi — ölçülen değerler', func: 'Fonksiyon testleri', sum: 'Sonuç özeti', sign: 'Onay' },
       figA: (g) => `${g} — ölçüm ekranları`, figB: 'Makine, etiket ve test kurulumu fotoğrafları',
       discTitle: 'Geçerlilik ve yasal uyarı',
       disc: [
@@ -413,7 +413,7 @@
       devNote: 'EN 60204-1 §18.1 specifies measuring equipment in accordance with the IEC 61557 series for the tests of §18.2 and §18.3.',
       calOk: 'valid', calExp: 'expired',
       s5: 'Test Programme and Summary of Results',
-      p5: 'According to EN 60204-1 §18.1, where there is no dedicated product standard for the machine, the verification shall include at least items a), b) and h); items c) – g) are performed as applicable. The tests have been performed in the sequence recommended by the standard.',
+      p5: 'According to EN 60204-1 §18.1, where there is no dedicated product standard for the machine, the verification shall include at least items a), b), c) and h) (c: where fault protection is provided by automatic disconnection of supply); items d) – g) are performed as applicable. The tests have been performed in the sequence recommended by the standard.',
       progCols: ['Item', 'Test', 'Scope', 'Acceptance criterion', 'Measured', 'Result'], critLabel: 'Acceptance criterion',
       req: 'mandatory', opt: 'as applicable', extra: 'additional test', mode: { on: 'active test', off: 'passive test' },
       crit: {
@@ -440,7 +440,7 @@
       p72calc: (l) => `The fault loop impedance Z<sub>s</sub> has been calculated (§18.2.3 a) and compared with the operating current I<sub>a</sub> of the protective device: Z<sub>s</sub> ≤ U<sub>0</sub> / I<sub>a</sub> (U<sub>0</sub> = ${l.u0} V).`,
       p72: (l) => `The fault loop impedance Z<sub>s</sub> has been measured and compared with the operating current I<sub>a</sub> of the overcurrent protective device: Z<sub>s</sub> ≤ U<sub>0</sub> / I<sub>a</sub> (U<sub>0</sub> = ${l.u0} V; instantaneous tripping current I<sub>a</sub>: B 5 · I<sub>n</sub>, C 10 · I<sub>n</sub>, D 20 · I<sub>n</sub>).`,
       h73: 'Insulation resistance (§18.3)',
-      p73: (l) => `The insulation resistance has been measured between the power circuit conductors and the protective bonding circuit and between conductor pairs at ${l.isoU} V DC for ${l.isoT} s. Acceptance criterion: ≥ ${l.isoMin} MΩ.`,
+      p73: (l) => `The insulation resistance has been measured between the power circuit conductors and the protective bonding circuit${l.isoCift ? ' and between conductor pairs' : ''} at ${l.isoU} V DC for ${l.isoT} s. Acceptance criterion: ≥ ${l.isoMin} MΩ.`,
       h74: 'Voltage test (§18.4)',
       p74: (l) => `The test voltage has been applied between the conductors of all circuits and the protective bonding circuit at ${l.hvU} V AC (50 Hz) for ${l.hvT} s. The standard requires twice the rated supply voltage or 1000 V, whichever is greater, for at least 1 s. Acceptance criterion: no breakdown (leakage current limit of the tester ${l.hvMax} mA).`,
       h75: 'Protection against residual voltages (§18.5)',
@@ -490,7 +490,7 @@
         res: { pass: 'Result: <b>compliant</b>.', fail: 'Result: <b>not compliant</b>.', warn: 'Result: <b>conditional</b> (§8.2.6).', open: 'Result: <b>open</b> (values missing).' }
       },
       tab: 'Table', fig: 'Figure', lot: 'List of tables', lof: 'List of figures',
-      tbl: { mach: 'Machine and electrical supply', cond: 'Test conditions', dev: 'Test equipment', prog: 'Test programme and summary of results (EN 60204-1 §18.1)', vis: 'Visual inspection and verification of documentation', rpe: 'Continuity of the protective bonding circuit — results', vd: 'Voltage drop — results', loop: 'Fault loop impedance — results', iso: 'Insulation resistance — results', hv: 'Voltage test — results', res: 'Residual voltage — results', leak: 'Protective conductor current — results', pwr: 'Operating test — measured values', func: 'Functional tests', sum: 'Summary of results', sign: 'Approval' },
+      tbl: { mach: 'Machine and electrical supply', cond: 'Test conditions', dev: 'Test equipment', prog: 'Test programme and summary of results (EN 60204-1 §18.1)', vis: 'Visual inspection and verification of documentation', rpe: 'Continuity of the protective bonding circuit — results', vd: 'Voltage drop — results', loop: 'Fault loop impedance — results', loopCalc: 'Fault loop impedance — calculation results', iso: 'Insulation resistance — results', hv: 'Voltage test — results', res: 'Residual voltage — results', leak: 'Protective conductor current — results', pwr: 'Operating test — measured values', func: 'Functional tests', sum: 'Summary of results', sign: 'Approval' },
       figA: (g) => `${g} — measurement screens`, figB: 'Machine, nameplate and test set-up photographs',
       discTitle: 'Validity and legal disclaimer',
       disc: [
@@ -533,7 +533,7 @@
       devNote: 'EN 60204-1 §18.1 sieht für die Prüfungen nach §18.2 und §18.3 Messgeräte nach der Normenreihe IEC 61557 vor.',
       calOk: 'gültig', calExp: 'abgelaufen',
       s5: 'Prüfprogramm und Ergebnisübersicht',
-      p5: 'Nach EN 60204-1 §18.1 umfasst die Prüfung, wenn keine Produktnorm für die Maschine besteht, mindestens die Punkte a), b) und h); die Punkte c) – g) werden soweit anwendbar durchgeführt. Die Prüfungen wurden in der von der Norm empfohlenen Reihenfolge durchgeführt.',
+      p5: 'Nach EN 60204-1 §18.1 umfasst die Prüfung, wenn keine Produktnorm für die Maschine besteht, mindestens die Punkte a), b), c) und h) (c: wenn der Fehlerschutz durch automatische Abschaltung der Versorgung erfolgt); die Punkte d) – g) werden soweit anwendbar durchgeführt. Die Prüfungen wurden in der von der Norm empfohlenen Reihenfolge durchgeführt.',
       progCols: ['Punkt', 'Prüfung', 'Umfang', 'Annahmekriterium', 'Gemessen', 'Ergebnis'], critLabel: 'Annahmekriterium',
       req: 'verpflichtend', opt: 'soweit anwendbar', extra: 'zusätzliche Prüfung', mode: { on: 'aktive Prüfung', off: 'passive Prüfung' },
       crit: {
@@ -560,7 +560,7 @@
       p72calc: (l) => `Die Fehlerschleifenimpedanz Z<sub>s</sub> wurde berechnet (§18.2.3 a) und mit dem Abschaltstrom I<sub>a</sub> der Schutzeinrichtung verglichen: Z<sub>s</sub> ≤ U<sub>0</sub> / I<sub>a</sub> (U<sub>0</sub> = ${l.u0} V).`,
       p72: (l) => `Die Fehlerschleifenimpedanz Z<sub>s</sub> wurde gemessen und mit dem Abschaltstrom I<sub>a</sub> der Überstromschutzeinrichtung verglichen: Z<sub>s</sub> ≤ U<sub>0</sub> / I<sub>a</sub> (U<sub>0</sub> = ${l.u0} V; unverzögerter Auslösestrom I<sub>a</sub>: B 5 · I<sub>n</sub>, C 10 · I<sub>n</sub>, D 20 · I<sub>n</sub>).`,
       h73: 'Isolationswiderstand (§18.3)',
-      p73: (l) => `Der Isolationswiderstand wurde zwischen den Leitern der Hauptstromkreise und dem Schutzleitersystem sowie zwischen Leiterpaaren mit ${l.isoU} V DC für ${l.isoT} s gemessen. Annahmekriterium: ≥ ${l.isoMin} MΩ.`,
+      p73: (l) => `Der Isolationswiderstand wurde zwischen den Leitern der Hauptstromkreise und dem Schutzleitersystem${l.isoCift ? ' sowie zwischen Leiterpaaren' : ''} mit ${l.isoU} V DC für ${l.isoT} s gemessen. Annahmekriterium: ≥ ${l.isoMin} MΩ.`,
       h74: 'Spannungsprüfung (§18.4)',
       p74: (l) => `Die Prüfspannung wurde zwischen den Leitern aller Stromkreise und dem Schutzleitersystem mit ${l.hvU} V AC (50 Hz) für ${l.hvT} s angelegt. Die Norm fordert den größeren Wert aus dem Zweifachen der Bemessungsspannung oder 1000 V für mindestens 1 s. Annahmekriterium: kein Durchschlag (Ableitstromgrenze des Prüfgeräts ${l.hvMax} mA).`,
       h75: 'Schutz gegen Restspannungen (§18.5)',
@@ -610,7 +610,7 @@
         res: { pass: 'Ergebnis: <b>in Ordnung</b>.', fail: 'Ergebnis: <b>nicht in Ordnung</b>.', warn: 'Ergebnis: <b>bedingt</b> (§8.2.6).', open: 'Ergebnis: <b>offen</b> (Werte fehlen).' }
       },
       tab: 'Tabelle', fig: 'Bild', lot: 'Tabellenverzeichnis', lof: 'Abbildungsverzeichnis',
-      tbl: { mach: 'Maschine und elektrische Versorgung', cond: 'Prüfbedingungen', dev: 'Prüfmittel', prog: 'Prüfprogramm und Ergebnisübersicht (EN 60204-1 §18.1)', vis: 'Sichtprüfung und Prüfung der Dokumentation', rpe: 'Durchgängigkeit des Schutzleitersystems — Ergebnisse', vd: 'Spannungsfall — Ergebnisse', loop: 'Fehlerschleifenimpedanz — Ergebnisse', iso: 'Isolationswiderstand — Ergebnisse', hv: 'Spannungsprüfung — Ergebnisse', res: 'Restspannung — Ergebnisse', leak: 'Schutzleiterstrom — Ergebnisse', pwr: 'Betriebsprüfung — Messwerte', func: 'Funktionsprüfungen', sum: 'Ergebnisübersicht', sign: 'Freigabe' },
+      tbl: { mach: 'Maschine und elektrische Versorgung', cond: 'Prüfbedingungen', dev: 'Prüfmittel', prog: 'Prüfprogramm und Ergebnisübersicht (EN 60204-1 §18.1)', vis: 'Sichtprüfung und Prüfung der Dokumentation', rpe: 'Durchgängigkeit des Schutzleitersystems — Ergebnisse', vd: 'Spannungsfall — Ergebnisse', loop: 'Fehlerschleifenimpedanz — Ergebnisse', loopCalc: 'Fehlerschleifenimpedanz — Berechnungsergebnisse', iso: 'Isolationswiderstand — Ergebnisse', hv: 'Spannungsprüfung — Ergebnisse', res: 'Restspannung — Ergebnisse', leak: 'Schutzleiterstrom — Ergebnisse', pwr: 'Betriebsprüfung — Messwerte', func: 'Funktionsprüfungen', sum: 'Ergebnisübersicht', sign: 'Freigabe' },
       figA: (g) => `${g} — Messanzeigen`, figB: 'Fotos der Maschine, des Typschilds und des Prüfaufbaus',
       discTitle: 'Gültigkeit und rechtlicher Hinweis',
       disc: [

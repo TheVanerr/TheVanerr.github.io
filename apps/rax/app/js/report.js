@@ -311,11 +311,13 @@
           <table class="t small"><thead><tr><th style="width:22mm">${L.plCols[0]}</th><th class="c">${L.plCols[1]}</th><th class="c">${L.plCols[2]}</th><th class="c">${L.plCols[3]}</th><th class="c">${L.plCols[4]}</th><th>${L.plCols[5]}</th><th class="c" style="width:16mm">${L.plCols[6]}</th></tr></thead>
             <tbody>${plRows}<tr><td colspan="6">${L.combined(id, e.low || '—', e.n, e.pl || '—', e.plr || '—')}${sf.pfh ? ` · ${L.pfh}: ${rich(sf.pfh)}` : ''}</td><td class="c">${e.pl && e.plr ? pill(e.ok, `${e.pl} ${e.ok ? '≥' : '<'} ${e.plr} ${e.ok ? '✓' : '✗'}`) : '—'}</td></tr></tbody></table>`;
       });
+      // Kategori 2–4 alt sistem yoksa ve puan verilmemişse boş puan tablosu (0 ✗) yerine gerekçe basılır
+      const ccfYok = !p.ccf.some((c) => c.applied) && !p.sfs.some((s) => s.subs.some((x) => ['2', '3', '4'].includes(x.cat)));
       const ccfRows = p.ccf.map((c) => `<tr${at(c._k)}><td class="c">${esc(c.no)}</td><td>${X(c.measure)}</td><td>${X(c.evidence)}</td><td class="c">${c.max}</td><td class="c">${c.applied ? `<b>${c.max}</b>` : '0'}</td></tr>`).join('');
       html += `
         ${h3(`10.${p.sfs.length + 1} ${L.hCCF}`)}
-        <table class="t small split"><thead><tr><th class="c" style="width:9mm">${L.ccfCols[0]}</th><th>${L.ccfCols[1]}</th><th style="width:60mm">${L.ccfCols[2]}</th><th class="c" style="width:13mm">${L.ccfCols[3]}</th><th class="c" style="width:13mm">${L.ccfCols[4]}</th></tr></thead>
-          <tbody>${ccfRows}<tr><td colspan="3" class="r"><b>${L.ccfTotal}</b></td><td class="c">${p.ccf.reduce((s, c) => s + c.max, 0)}</td><td class="c">${pill(ccf >= 65, `${ccf} ${ccf >= 65 ? '✓' : '✗'}`)}</td></tr></tbody></table>
+        ${ccfYok ? `<p class="small">${L.ccfNone}</p>` : `<table class="t small split"><thead><tr><th class="c" style="width:9mm">${L.ccfCols[0]}</th><th>${L.ccfCols[1]}</th><th style="width:60mm">${L.ccfCols[2]}</th><th class="c" style="width:13mm">${L.ccfCols[3]}</th><th class="c" style="width:13mm">${L.ccfCols[4]}</th></tr></thead>
+          <tbody>${ccfRows}<tr><td colspan="3" class="r"><b>${L.ccfTotal}</b></td><td class="c">${p.ccf.reduce((s, c) => s + c.max, 0)}</td><td class="c">${pill(ccf >= 65, `${ccf} ${ccf >= 65 ? '✓' : '✗'}`)}</td></tr></tbody></table>`}
         ${h3(`10.${p.sfs.length + 2} ${L.hSys}`)}<p class="small"${at(K.sistematik)}>${X(p.systematic)}</p>`;
       sections.push({ newPage: true, html });
     }

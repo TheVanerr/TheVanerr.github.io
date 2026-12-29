@@ -346,7 +346,7 @@
       const table = (k, head, cells) => {
         const rows = tests[k].rows;
         if (!doneK(k) || !rows.length) return `${statusNote(k)}<p class="small muted">${T.critLabel}: ${crit(k)}</p>`;
-        return `${cap(T.tbl[k])}<table class="t small split"><thead><tr>${head.map(([t, w, c]) => `<th${c ? ' class="c"' : ''}${w ? ` style="width:${w}mm"` : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => `<tr${at(x.r && x.r._k)}>${cells(x).join('')}</tr>`).join('')}</tbody></table>${evalPara(k)}${noteOf(k)}`;
+        return `${cap(hesap(k) ? T.tbl.loopCalc : T.tbl[k])}<table class="t small split"><thead><tr>${head.map(([t, w, c]) => `<th${c ? ' class="c"' : ''}${w ? ` style="width:${w}mm"` : ''}>${t}</th>`).join('')}</tr></thead><tbody>${rows.map((x) => `<tr${at(x.r && x.r._k)}>${cells(x).join('')}</tr>`).join('')}</tbody></table>${evalPara(k)}${noteOf(k)}`;
       };
       const rf = (k, x) => `<td class="c">${photoRef[`${k}:${x.r.tag}`] || '—'}</td>`;
       const valCell = (k, x) => `<td class="c num-cell"><b>${x.v ? `${fmtM(x.v)} ${unit[k]}` : ph('[ ]')}</b></td>`;
@@ -377,6 +377,8 @@
       B.pwr = table('pwr', [[C.no, 8, 1], [C.state], [C.u, 14, 1], [C.dun, 15, 1], [C.i, 14, 1], [C.pf, 11, 1], [C.p, 15, 1], [C.s, 15, 1], [C.q, 16, 1], [C.ev, 9, 1], [C.photo, 9, 1]],
         (x) => [tagCell(x), ptCell(x.r.point), `<td class="c num-cell"><b>${numCell(x.r.u, 'V')}</b></td>`, `<td class="c num-cell">${sgn(x.du)}</td>`, `<td class="c num-cell">${numCell(x.r.i, 'A')}</td>`, `<td class="c num-cell">${numCell(x.r.pf)}</td>`, `<td class="c num-cell">${numCell(x.r.p, 'kW')}</td>`, `<td class="c num-cell">${numCell(x.r.s, 'kVA')}</td>`, `<td class="c num-cell">${numCell(x.r.q, 'kVAR')}</td>`, evCell('pwr', x), rf('pwr', x)]);
       const H = { rpe: T.h71, vd: T.h7vd, loop: T.h72, iso: T.h73, hv: T.h74, res: T.h75, leak: T.h76, pwr: T.h7pwr };
+      // İletken çifti (L–N, L1–L2 …) ölçülmediyse 7.x giriş cümlesi çiftlerden söz etmez
+      Lf.isoCift = tests.iso.rows.some((x) => /^(L\d?|N)\s*[-–]\s*(L\d?|N)$/i.test(String(x.r.tag || '').trim()) && String(x.r.value || '').trim());
       const Pp = { rpe: T.p71, vd: T.p7vd, loop: hesap('loop') ? T.p72calc : T.p72, iso: T.p73, hv: T.p74, res: T.p75, leak: T.p76, pwr: T.p7pwr };
       // Önce bölüm başlığı (içindekiler sırası), sonra alt başlıklar
       const head = h2('7', T.s7, T.s7ref, null, KY.olcumler);

@@ -1043,7 +1043,7 @@
       $('lsSide').innerHTML = `<div class="sum-card"><h3>Anlık sonuç</h3><div class="sum-row"><span>Genel</span><span class="v">${chip(c, t)}</span></div>
         ${LIB.TESTS.map((x) => `<div class="sum-row"><span><b>${x.letter})</b> ${SHORT[x.key]}</span><span class="v">${stateChip(ev.tests[x.key].state, x.req)}</span></div>`).join('')}</div>
         <div class="hint">Kabul: R<sub>PE</sub> ≤ ${decStr(L.rpeMax)} Ω (I ≥ ${decStr(L.rpeI)} A) · R<sub>ISO</sub> ≥ ${decStr(L.isoMin)} MΩ (${decStr(L.isoU)} ±${decStr(L.isoTol)} V) · HV ≤ ${decStr(L.hvMax)} mA (${decStr(L.hvU)} ±${decStr(L.hvTol)} V) · I<sub>PE</sub> ≤ ${decStr(L.leakMax)} mA · artık gerilim ≤ ${decStr(L.resMax)} V / ${decStr(L.resT)} s · Z<sub>s</sub> ≤ U<sub>0</sub> / I<sub>a</sub> · ΔU ≤ sınır · çalışma testi U<sub>n</sub> ±${decStr(L.uTol)} %</div>
-        <div class="hint"><b>a)</b>, <b>b)</b> ve <b>h)</b> zorunludur (EN 60204-1 §18.1); diğerleri uygulanabildiği ölçüde yapılır. Yapılmayan test için Ölçümler'de durum seçin (kurulum yerinde / uygulanamaz / yapılmadı).</div>
+        <div class="hint"><b>a)</b>, <b>b)</b>, <b>c)</b> ve <b>h)</b> zorunludur (EN 60204-1 §18.1; c: hata koruması otomatik kesmeyle sağlanıyorsa, ölçümle ya da hesapla); diğerleri uygulanabildiği ölçüde yapılır. Yapılmayan test için Ölçümler'de durum seçin (kurulum yerinde / uygulanamaz / yapılmadı).</div>
         <div class="hint">Kaydet'e basınca <b>lvd.md</b> yazılır ve rapor yeniden oluşur.${store.mode === 'github' ? ' GitHub\'da her kayıt bir commit\'tir.' : ''}</div>
         ${ev.checks.filter((x) => x.level !== 'info').slice(0, 8).map((x) => `<div class="check-row"><span class="check-dot ${x.level}"></span><span>${esc(x.msg)}</span></div>`).join('')}`;
     }, 120);
