@@ -53,6 +53,7 @@ const CEKIRDEK = [
   'SEMA/uygulama/hafiza.js',
   'SEMA/uygulama/icerik.js',
   'SEMA/uygulama/logo.js',
+  'SEMA/uygulama/markalar.js',
   'SEMA/uygulama/pdf-lib.min.js',
   'SEMA/uygulama/pdf.min.js',
   'SEMA/uygulama/pdf.worker.min.js',

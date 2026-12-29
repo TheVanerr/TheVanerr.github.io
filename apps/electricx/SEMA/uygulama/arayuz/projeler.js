@@ -27,7 +27,7 @@
   /** Şu anki çeviri ayarı (üst şerit, tasarım, kaydetme biçimi) */
   function suankiAyar(ad) {
     const diller = U.seciliDiller();
-    return { ad: ad != null ? ad : $("ad").value, tarih: $("tarih").value, diller, tasarim: Tasarim.secimOku(), ayri: $("bicimAyri").checked && diller.length > 1 };
+    return { ad: ad != null ? ad : $("ad").value, tarih: $("tarih").value, diller, tasarim: Tasarim.markaEkle(Tasarim.secimOku(), $("marka").value), ayri: $("bicimAyri").checked && diller.length > 1 };
   }
 
   /**
@@ -75,7 +75,7 @@
     acilisAyari = null;
     return ProjeKayit.ciktiKoy({
       depo: depo(), klasor: sec.klasor, kaynakAdi: sec.kaynakDosya.name, kaynakBayt: sec.kaynakBayt,
-      ad: sec.ad, tarih: $("tarih").value, tasarim: Tasarim.secimOku(), cikti: sec.cikti, kim: kim(),
+      ad: sec.ad, tarih: $("tarih").value, tasarim: Tasarim.markaEkle(Tasarim.secimOku(), $("marka").value), cikti: sec.cikti, kim: kim(),
     });
   }
 
@@ -101,7 +101,7 @@
       if (ay.tasarim && Object.keys(ay.tasarim).length) { Tasarim.secimYaz(ay.tasarim); Ayarlar.tasarimYaz(Tasarim.secimOku()); }
       if (ay.ayri != null) $(ay.ayri ? "bicimAyri" : "bicimTek").checked = true;
       U.sekmeAc("onizleme");
-      await U.belgeAc(f, { bayt, ad: ay.ad, tarih: ay.tarih, diller: ay.diller, proje: p.klasor });
+      await U.belgeAc(f, { bayt, ad: ay.ad, tarih: ay.tarih, diller: ay.diller, marka: (ay.tasarim || {}).marka, proje: p.klasor });
       return hal.dosya === f;
     } catch (e) {
       U.durum("Kaynak açılamadı: " + hata(e), "hata");

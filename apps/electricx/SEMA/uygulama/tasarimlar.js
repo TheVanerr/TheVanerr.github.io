@@ -1,4 +1,4 @@
-// Kapak, Safety Regulations ve Cable Color Coding sayfalarının üç tasarımı. Tema: kırmızı ve beyaz.
+// Kapak, Safety Regulations ve Cable Color Coding sayfalarının üç tasarımı. Tema: markanın ana rengi (Dolfin: kırmızı) ve beyaz.
 // Sayfa A3 yatay (420 x 297 mm). Tüm yerleşim mm ızgarasına oturur.
 (function () {
   "use strict";
@@ -7,10 +7,16 @@
   const LOGO = window.LOGO;
 
   const W = 420, H = 297;
-  const R = "#E30613";     // marka kırmızısı
-  const RA = "#FDF0F0";    // açık kırmızı zemin
-  const RC = "#F2BDC0";    // açık kırmızı çizgi
-  const RT = "#F4656D";    // kırmızı üstünde açık çizim
+  const MARKALAR = window.MARKALAR;
+  // Sayfanın markası (markalar.js); sayfa() her çizimden önce kurar
+  let MARKA, R, RA, RC, RT; // ana renk · açık zemin · açık çizgi · ana renk üstünde açık çizim
+  const markaKodu = (kod) => (MARKALAR[kod] ? kod : "DOLFIN");
+  function markaKur(kod) {
+    MARKA = MARKALAR[markaKodu(kod)];
+    R = MARKA.ana; RA = MARKA.zemin; RC = MARKA.cizgi; RT = MARKA.ince;
+  }
+  markaKur();
+  const TK = "#E30613";    // tehlike paneli: her markada kırmızı
   const B = "#FFFFFF";
   const M = "#1A1A1A";     // metin
   const G = "#5E6166";     // ikincil metin
@@ -41,14 +47,21 @@
     return { dil, t, ad: temiz, sonek: t.sema, baslik: (temiz ? temiz + " " : "") + t.sema, tarih: tarihYaz(tarih), hazirlayan: I.hazirlayan, sirket: I.sirket, web: I.web };
   }
 
+  /** Kablo renk tablosunun satırı; markanın kumanda gerilimi başkaysa (ENVA 240 V) o yazılır */
+  const satirAdi = (s) => (MARKA.kumanda ? s.replace("24-220VAC", MARKA.kumanda) : s);
+
   const buyuk = (s, dil) => s.toLocaleUpperCase(dil === "TR" ? "tr" : "en");
 
   /**
-   * Dolfin logosu. g: "Dolfin" kelimesinin genişliği (mm); TM sağa taşar, slogan aynı genişliktedir.
+   * Markanın logosu. g: genişlik (mm); Dolfin'de "Dolfin" kelimesininki, TM sağa taşar, slogan aynı genişliktedir.
    * Dönüş: kelime + sloganın yüksekliği (mm).
    */
   function logo(L, x, y, g, renk, sec) {
     sec = sec || {};
+    if (MARKA.logo) {
+      L.yol(MARKA.logo.d, { x, y, o: g / MARKA.logo.g, dolgu: renk });
+      return logoYuk(g);
+    }
     const o = g / LOGO.kelime.g;
     L.yol(LOGO.kelime.d, { x, y, o, dolgu: renk, cift: true });
     L.yol(LOGO.tm.d, { x, y, o, dolgu: renk });
@@ -59,7 +72,7 @@
     }
     return LOGO.slogan.alt * o;
   }
-  const logoYuk = (g) => (LOGO.slogan.alt * g) / LOGO.kelime.g;
+  const logoYuk = (g) => (MARKA.logo ? (MARKA.logo.y * g) / MARKA.logo.g : (LOGO.slogan.alt * g) / LOGO.kelime.g);
 
   /** Elektrik tehlikesi üçgeni. zemin: üçgen rengi, simge: şimşek rengi. */
   function ucgen(L, x, y, g, zemin, simge) {
@@ -156,7 +169,7 @@
       const x2 = 400 - genis(v.t.kapak.hazirlayan, v.hazirlayan);
       const x1 = x2 - 12 - genis(v.t.kapak.tarih, v.tarih);
       const sutun = (x, et, de) => {
-        L.yazi(et, x, 14.6, { f: "m", pt: 8.5, renk: "#FFD9DB" });
+        L.yazi(et, x, 14.6, { f: "m", pt: 8.5, renk: MARKA.yazi });
         L.yazi(de, x, 21.8, { f: "b", pt: 12, renk: B });
       };
       sutun(x1, v.t.kapak.tarih, v.tarih);
@@ -172,7 +185,7 @@
       const PG = 140;
       L.dolgu(0, 0, PG, H, R);
       // panelde tek motor kolu, açık tonda
-      motorKolu(L, PG / 2, 88, 1, 0.66, { renk: "#F79298", zemin: R, k: 0.3 });
+      motorKolu(L, PG / 2, 88, 1, 0.66, { renk: MARKA.desen, zemin: R, k: 0.3 });
       // üç faz hattı: panelden sayfaya uzanır, alt uçta bilgi alanını ayırır
       const lg = 100;
       logo(L, 20, 26, lg, B);
@@ -200,9 +213,9 @@
       L.blok(g.alt_baslik, 200, 42, 200, 12, { f: "b", pt: 11, min: 8, dikey: "alt", renk: R, hiza: "sag", ls: 0.25 });
       // tehlike paneli
       const py = 60, ph = 106, pg = 112;
-      L.dolgu(20, py, pg, ph, R);
+      L.dolgu(20, py, pg, ph, TK);
       const ug = 62, ux = 20 + (pg - ug) / 2;
-      ucgen(L, ux, py + 13, ug, B, R);
+      ucgen(L, ux, py + 13, ug, B, TK);
       L.blok(g.tehlike, 20, py + 76, pg, 18, { f: "x", pt: 36, min: 20, renk: B, hiza: "orta", dikey: "orta" });
       // dört kritik madde
       const kx = 138, kg = 400 - kx, ara = 3.5, kh = (ph - 3 * ara) / 4;
@@ -235,7 +248,7 @@
         const y = sy + i * sh;
         if (i % 2 === 1) L.dolgu(20, y, 380, sh, RA);
         if (i < 6) L.cizgi(20, y + sh, 400, y + sh, RC, 0.25);
-        L.blok(k.aciklama[i], x[0] + 6, y, x[1] - x[0] - 10, sh, { f: "s", pt: 13.5, min: 10, renk: M, dikey: "orta" });
+        L.blok(satirAdi(k.aciklama[i]), x[0] + 6, y, x[1] - x[0] - 10, sh, { f: "s", pt: 13.5, min: 10, renk: M, dikey: "orta" });
         kablo(L, x[1] + 6, y + (sh - 6.4) / 2, 58, 6.4, s.renk);
         L.blok(k.renk[i], x[1] + 70, y, x[2] - x[1] - 72, sh, { f: "r", pt: 12.5, min: 9, renk: M, dikey: "orta" });
         L.blok(s.kod, x[2] + 6, y, x[3] - x[2] - 8, sh, { f: "b", pt: 13.5, renk: M, dikey: "orta" });
@@ -308,9 +321,9 @@
       L.cizgi(xo, yu, xo, ya, R, 0.4);
       // sol: tehlike başlığı ve kritik maddeler
       const dh = 46;
-      L.dolgu(X0, yu, xo - X0, dh, R);
+      L.dolgu(X0, yu, xo - X0, dh, TK);
       const ug = 40, ugy = (dh - (106 * ug) / 120) / 2;
-      ucgen(L, X0 + 12, yu + ugy, ug, B, R);
+      ucgen(L, X0 + 12, yu + ugy, ug, B, TK);
       L.blok(g.tehlike, X0 + 60, yu, xo - X0 - 66, dh, { f: "x", pt: 36, min: 20, renk: B, dikey: "orta" });
       const sh = (ya - yu - dh) / 4;
       const kpt = Cizim.ortakBoyut(g.kritik, "s", xo - X0 - 20, sh - 6, 14, 9.5, 1.34);
@@ -348,7 +361,7 @@
       I.kablo_satirlari.forEach((s, i) => {
         const y = yu + bh + i * sh;
         if (i > 0) L.cizgi(X0, y, X1, y, RC, 0.25);
-        L.blok(k.aciklama[i], x[0] + 7, y, x[1] - x[0] - 12, sh, { f: "s", pt: 13.5, min: 10, renk: M, dikey: "orta" });
+        L.blok(satirAdi(k.aciklama[i]), x[0] + 7, y, x[1] - x[0] - 12, sh, { f: "s", pt: 13.5, min: 10, renk: M, dikey: "orta" });
         kablo(L, x[1] + 7, y + (sh - 4.6) / 2, 50, 4.6, s.renk);
         L.blok(k.renk[i], x[1] + 63, y, x[2] - x[1] - 65, sh, { f: "r", pt: 12.5, min: 9, renk: M, dikey: "orta" });
         L.blok(s.kod, x[2] + 7, y, x[3] - x[2] - 9, sh, { f: "b", pt: 13.5, renk: M, dikey: "orta" });
@@ -400,9 +413,9 @@
       const g = v.t.guvenlik;
       c.ust(L, v);
       const by = 35, bh = 46;
-      L.dolgu(0, by, W, bh, R);
+      L.dolgu(0, by, W, bh, TK);
       const ug = 38, uh = (106 * ug) / 120;
-      ucgen(L, 20, by + (bh - uh) / 2, ug, B, R);
+      ucgen(L, 20, by + (bh - uh) / 2, ug, B, TK);
       const t = L.blok(g.tehlike, 66, by, 92, bh, { f: "x", pt: 36, min: 20, renk: B, dikey: "orta" });
       L.cizgi(164, by + 11, 164, by + bh - 11, RT, 0.3);
       L.blok(g.baslik, 174, by + 11, 226, 12, { f: "b", pt: 26, min: 14, renk: B, dikey: "alt" });
@@ -452,7 +465,7 @@
           L.dolgu(x + 4, y + bh - 16, gnis, 12, B);
         }
         L.yazi(s.kod, x + 8, y + bh - 6.4, { f: "x", pt: 25, renk: koyu ? M : B });
-        L.blok(k.aciklama[i], x + 8, y + bh + 7, cg - 16, 22, { f: "b", pt: 13.5, min: 10, satir: 1.28, renk: M, dikey: "ust" });
+        L.blok(satirAdi(k.aciklama[i]), x + 8, y + bh + 7, cg - 16, 22, { f: "b", pt: 13.5, min: 10, satir: 1.28, renk: M, dikey: "ust" });
         const gy = y + chh - 15;
         L.yazi(k.sutunlar[1], x + 8, gy, { f: "m", pt: 8, renk: G });
         L.yazi(k.renk[i], x + 8, gy + 7.2, { f: "b", pt: 12.5, renk: M });
@@ -471,6 +484,7 @@
 
   /** Bir sayfanın çizim listesini üretir. */
   function sayfa(tip, kod, sec) {
+    markaKur(sec.marka);
     const v = veri(sec.dil, sec.ad, sec.tarih);
     const L = new Liste();
     L.dolgu(0, 0, W, H, B);
@@ -492,15 +506,18 @@
   }
   function secimYaz(tip, kod) {
     const s = secimOku();
-    if (typeof tip === "object") Object.assign(s, tip); else s[tip] = kod;
+    if (typeof tip === "object") { for (const t of Object.keys(s)) if (tip[t]) s[t] = tip[t]; } else s[tip] = kod;
     for (const t of Object.keys(s)) if (!AILE[s[t]]) s[t] = "A";
     bellek = s;
     try { localStorage.setItem(SECIM_ANAHTARI, JSON.stringify(s)); } catch (e) { /* depolama kapalıysa bu oturumda kalır */ }
     return s;
   }
 
+  /** Üretimin tasarım kaydına marka: { kapak, guvenlik, kablo, marka? }. Dolfin yazılmaz (varsayılan); seçilen tasarımla birlikte saklanmaz */
+  const markaEkle = (secim, kod) => (markaKodu(kod) === "DOLFIN" ? secim : Object.assign({}, secim, { marka: markaKodu(kod) }));
+
   window.Tasarim = {
-    sayfa, veri, adTemizle, tarihYaz, W, H, secimOku, secimYaz, SECIM_ANAHTARI,
+    sayfa, veri, adTemizle, tarihYaz, W, H, secimOku, secimYaz, SECIM_ANAHTARI, markaKodu, markaEkle,
     KODLAR: ["A", "B", "C"],
     BILGI: {
       A: { ad: "Kırmızı Panel", aciklama: "Kırmızı panel ve üst bant, güçlü başlık" },

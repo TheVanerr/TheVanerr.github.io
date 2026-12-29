@@ -176,7 +176,7 @@
     const uyari = [];
     for (const dil of diller) {
       listeler[dil] = TIPLER.map((tip) => {
-        const L = Tasarim.sayfa(tip, sec.tasarim[tip], { dil, ad: sec.ad, tarih: sec.tarih });
+        const L = Tasarim.sayfa(tip, sec.tasarim[tip], { dil, ad: sec.ad, tarih: sec.tarih, marka: sec.tasarim.marka });
         L.fontlar.forEach((f) => kullanilan.add(f));
         L.uyari.forEach((u) => uyari.push(`${dil} ${tip}: ${u}`));
         return L;
@@ -238,7 +238,7 @@
       let cv = null;
       if (cevrilecekMi(sec, dil)) { cv = await semaCevir(sec, dil, yeni, semaFont, cikti); ceviri.push(cv); }
       await nefes();
-      TIPLER.forEach((tip, i) => sayfaBilgi.push({ dil, tur: "on", tip, imza: `on|${dil}|${tip}|${sec.tasarim[tip]}|${sec.ad}|${sec.tarih}|${icerikSurum}` }));
+      TIPLER.forEach((tip, i) => sayfaBilgi.push({ dil, tur: "on", tip, imza: `on|${dil}|${tip}|${sec.tasarim[tip]}${sec.tasarim.marka || ""}|${sec.ad}|${sec.tarih}|${icerikSurum}` }));
       yeni.forEach((_, i) => sayfaBilgi.push({ dil, tur: "sema", kaynakSayfa: i + 1, imza: `sema|${dil}|${i}|${cv ? cv.plan.sayfalar[i].imza : "ozgun"}|${sec.kutuGoster ? 1 : 0}` }));
       linkleriYaz(cikti, yeni, kaynak.plan, cikti.getPages().indexOf(yeni[0]));
       const b = I_bolum(dil);

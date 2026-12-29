@@ -78,7 +78,7 @@ Kaydet her basışta yeni çıktı üretir (PDF'in içinde oluşturma zamanı ya
 
 ## Tasarımlar sekmesi
 
-Kapak, Safety Regulations ve Cable Color Coding için üçer tasarım: Kırmızı Panel, Teknik Pafta, Kurumsal Bant. Galeride görülen sayfa PDF'e basılanla birebir aynıdır.
+Kapak, Safety Regulations ve Cable Color Coding için üçer tasarım: Kırmızı Panel, Teknik Pafta, Kurumsal Bant. Logo ve ana renk üst şeritteki **Marka** alanından gelir (DOLFIN, ENVA; `uygulama/markalar.js`); marka projenin ayarında saklanır, tehlike paneli her markada kırmızıdır. Galeride görülen sayfa PDF'e basılanla birebir aynıdır.
 
 ## Çeviri nasıl yapılır
 

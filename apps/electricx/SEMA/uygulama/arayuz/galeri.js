@@ -53,7 +53,7 @@
         if (tuval.width !== w || tuval.height !== h) { tuval.width = w; tuval.height = h; }
         const ctx = tuval.getContext("2d");
         ctx.setTransform(w / Tasarim.W, 0, 0, w / Tasarim.W, 0, 0);
-        Cizim.cizCanvas(ctx, Tasarim.sayfa(s.dataset.tip, k.dataset.kod, { dil: g.dil, ad: $("ad").value || "1234567-FİRMA-LYM 1150", tarih: $("tarih").value || U.bugun() }));
+        Cizim.cizCanvas(ctx, Tasarim.sayfa(s.dataset.tip, k.dataset.kod, { dil: g.dil, ad: $("ad").value || "1234567-FİRMA-LYM 1150", tarih: $("tarih").value || U.bugun(), marka: $("marka").value }));
         const secili = secim[s.dataset.tip] === k.dataset.kod;
         k.classList.toggle("secili", secili);
         const b = k.querySelector(".kullan");

@@ -11,6 +11,7 @@
      --dil EN,DE           diller; varsayılan EN,DE (TR, EN, DE ve uygulamanın Ayarlar'ında etkin ek diller)
      --tek                 bütün diller tek PDF'te (varsayılan: her dil ayrı PDF)
      --tasarim A,A,A       kapak, Safety, Cable tasarımı; varsayılan: veritabanındaki seçim
+     --marka ENVA          ön sayfaların logosu ve rengi (uygulama/markalar.js); varsayılan: DOLFIN
      --koy                 projeye yaz; verilmezse yalnız denenir, hiçbir yere yazılmaz
      --proje <klasör>      proje klasörü; varsayılan: aynı kaynağı taşıyan proje ya da dosya adından (<seri>-<FİRMA KODU>-<MODEL>; yeni klasörde firma
                            en çok 6 harflik koda iner: ORNEKFIRMA → ORNEKF)
@@ -33,12 +34,12 @@ const DOCX = path.resolve(SEMA, '..', '..', '..');
 const KIM = 'claude'; // proje kaydında «kim»: Projeler sekmesinde kimin koyduğu
 
 // Uygulamanın arayüz dışı kodu, SEMA/index.html'deki sırayla (önizleme, arayüz ve depo bağlantısı gerekmez)
-const BETIKLER = ['pdf-lib.min.js', 'fontkit.umd.min.js', 'fontlar.js', 'font-sema.js', 'logo.js', 'icerik.js', 'cizim.js',
+const BETIKLER = ['pdf-lib.min.js', 'fontkit.umd.min.js', 'fontlar.js', 'font-sema.js', 'logo.js', 'markalar.js', 'icerik.js', 'cizim.js',
   'tasarimlar.js', 'ayarlar.js', 'sozluk.js', 'hafiza.js', 'ceviri.js', 'birlestir.js', 'proje-kayit.js', 'yerel-yetenek.js']
   .map((b) => `uygulama/${b}`);
 
 const BILGI = `Kullanım: node apps/electricx/SEMA/araclar/cevir.mjs <pdf> [--ad <kapak adı>] [--tarih YYYY-AA-GG] [--dil EN,DE]
-  [--tek] [--tasarim A,A,A] [--koy] [--proje <klasör>] [--yine-de] [--cikis <klasör>] [--veri <docx-veri>] [--json]`;
+  [--tek] [--tasarim A,A,A] [--marka ENVA] [--koy] [--proje <klasör>] [--yine-de] [--cikis <klasör>] [--veri <docx-veri>] [--json]`;
 
 export function argumanlar(argv) {
   const a = { dil: ['EN', 'DE'], tek: false, koy: false, yineDe: false, json: false };
@@ -51,6 +52,7 @@ export function argumanlar(argv) {
     if (x === '--ad') a.ad = deger();
     else if (x === '--tarih') a.tarih = deger();
     else if (x === '--dil') a.dil = deger().split(/[,\s]+/).filter(Boolean).map((d) => d.toUpperCase());
+    else if (x === '--marka') a.marka = deger().toUpperCase();
     else if (x === '--tasarim') a.tasarim = deger().split(/[,/\s]+/).filter(Boolean).map((d) => d.toUpperCase());
     else if (x === '--cikis') a.cikis = deger();
     else if (x === '--proje') a.proje = deger();
@@ -209,7 +211,8 @@ export async function cevir(a) {
     if (a.tasarim.length !== 3 || a.tasarim.some((k) => !Tasarim.KODLAR.includes(k))) throw new Error(`--tasarim kapak,safety,cable olmalı, her biri ${Tasarim.KODLAR.join('/')}`);
     Tasarim.secimYaz({ kapak: a.tasarim[0], guvenlik: a.tasarim[1], kablo: a.tasarim[2] });
   }
-  const tasarim = Tasarim.secimOku();
+  if (a.marka && Tasarim.markaKodu(a.marka) !== a.marka) throw new Error(`marka tanınmıyor: ${a.marka} (uygulama/markalar.js)`);
+  const tasarim = Tasarim.markaEkle(Tasarim.secimOku(), a.marka);
   const kaynakAdi = path.basename(pdf);
   const yedekAd = kaynakAdi.replace(/\.pdf$/i, '');
   const ad = a.ad != null ? a.ad : yedekAd;
@@ -289,7 +292,7 @@ function yazdir(o) {
   s.push(`Şema: ${o.kaynak.ad} · ${o.kaynak.sayfa} sayfa · ${o.kaynak.etiket} etiket`);
   const git = k.git ? `, docx-veri ${k.git.bas} ${k.git.tarih}${k.git.geride ? `, GitHub'dakinden ${k.git.geride} commit geride: önce docx-veri'yi güncelleyin` : ''}` : '';
   s.push(`Kütüphane: ${k.terim} terim (sozluk.js + ${k.eklenen} eklenen${git})`);
-  s.push(`Kapak: ${o.ayar.kapak} · ${trTarih(o.ayar.tarih)} · ${o.ayar.diller.join(', ')}${o.ayar.ayri ? ' (her dil ayrı PDF)' : ''} · tasarım ${o.ayar.tasarim.kapak}/${o.ayar.tasarim.guvenlik}/${o.ayar.tasarim.kablo}`);
+  s.push(`Kapak: ${o.ayar.kapak} · ${trTarih(o.ayar.tarih)} · ${o.ayar.diller.join(', ')}${o.ayar.ayri ? ' (her dil ayrı PDF)' : ''} · tasarım ${o.ayar.tasarim.kapak}/${o.ayar.tasarim.guvenlik}/${o.ayar.tasarim.kablo}${o.ayar.tasarim.marka ? ` · marka ${o.ayar.tasarim.marka}` : ''}`);
   for (const d of o.diller) {
     s.push(`${d.dil}: ${d.cevrilen} etiket çevrildi · ${d.eksik} eksik · ${d.kucuk.length} küçültüldü${d.fontYok.length ? ` · ${d.fontYok.length} fontta yok` : ''}`);
   }

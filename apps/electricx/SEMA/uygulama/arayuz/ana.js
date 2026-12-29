@@ -75,6 +75,7 @@
     const kayit = depo.oku("sema:pdf:" + f.name, null);
     $("ad").value = sec.ad != null ? sec.ad : kayit && kayit.ad != null ? kayit.ad : U.kok();
     $("tarih").value = sec.tarih || (kayit && kayit.tarih) || U.bugun();
+    $("marka").value = Tasarim.markaKodu(sec.proje ? sec.marka : sec.marka || (kayit && kayit.marka));
     if (sec.diller && sec.diller.length) {
       hal.diller = new Set(sec.diller.filter((d) => U.secilebilir().includes(d)));
       dilDugmeleri();
@@ -122,7 +123,7 @@
 
   function ayarSakla() {
     depo.yaz("sema:son", { diller: [...hal.diller] });
-    if (hal.dosya) depo.yaz("sema:pdf:" + hal.dosya.name, { ad: $("ad").value, tarih: $("tarih").value });
+    if (hal.dosya) depo.yaz("sema:pdf:" + hal.dosya.name, { ad: $("ad").value, tarih: $("tarih").value, marka: $("marka").value });
   }
 
   /** Taramanın uyarıları: çevrilemeyecek yapıdaki PDF'ler. */
@@ -138,7 +139,7 @@
     return "";
   }
 
-  const ortakAyar = (kaynak, diller, ad) => ({ kaynak, diller, ad, tarih: $("tarih").value, tasarim: Tasarim.secimOku() });
+  const ortakAyar = (kaynak, diller, ad) => ({ kaynak, diller, ad, tarih: $("tarih").value, tasarim: Tasarim.markaEkle(Tasarim.secimOku(), $("marka").value) });
 
   async function yenile() {
     clearTimeout(zamanlayici);
@@ -307,8 +308,11 @@
   $("ad").addEventListener("keydown", (e) => { if (e.key === "Enter") yenile(); });
   $("tarih").addEventListener("change", () => { if (!$("tarih").value) $("tarih").value = U.bugun(); if (hal.kaynak) gecikmeliYenile(150); });
 
+  $("marka").addEventListener("change", () => { if (hal.sekme === "tasarimlar") olay.emit("sekme", hal.sekme); if (hal.kaynak && hal.diller.size) gecikmeliYenile(100); });
+
   // ---------------------------------------------------------------- başlangıç
   $("hazirlayan").textContent = window.ICERIK.hazirlayan;
+  $("marka").replaceChildren(...Object.keys(window.MARKALAR).map((m) => new Option(m, m)));
   $("tarih").value = U.bugun();
   const son = depo.oku("sema:son", null);
   (son && son.diller ? son.diller : ["EN"]).forEach((d) => hal.diller.add(d));
