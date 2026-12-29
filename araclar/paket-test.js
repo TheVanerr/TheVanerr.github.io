@@ -24,41 +24,42 @@ const AN = '2026-12-10T09:00:00.000Z';
 
 /* ─── Örnek paket ve depo ───────────────────────────────── */
 
-const PAKET = { surum: 1, seri: '1200135', ad: 'KBN 1B P OTO 1350', model: 'KBN 1B P OTO 1350', musteri: 'STANDART PAKET', tarih: '2026-12-01', yil: '2026', sapma: 'EN 60204-1: 9.1.1', kabul: ['NS'], anlatir: 'Örnek donanım.' };
-const PAD = '1200135-STANDA-KBN 1B P OTO 1350';
-const SLUG = '1200135-standa-kbn-1b-p-oto-1350';
+const PAKET = { surum: 1, ad: 'KBN 1B P OTO 1350', model: 'KBN 1B P OTO 1350', musteri: 'STANDART PAKET', tarih: '2026-12-01', yil: '2026', sapma: 'EN 60204-1: 9.1.1', kabul: ['NS'], anlatir: 'Örnek donanım.' };
+const PAD = 'KBN 1B P OTO 1350'; // paketin adı ve klasörleri: makinenin modeli
+const KOD = 'KBN-1B-P-OTO-1350'; // belgelerde seri numarasının yerinde
+const SLUG = 'kbn-1b-p-oto-1350';
 const MAD = '1234567-ORNEKF-KBN 1B 1350';
 const olcumTablosu = (baslik, satirlar) => [`## ${baslik}`, '| Nokta | Saat | Değer | Fotoğraf |', '|---|---|---|---|', ...satirlar.map((s) => `| ${s} |  |  |  |`), ''];
 const CIFTLER = ['L1-PE', 'L2-PE', 'L3-PE', 'N-PE', 'L1-L2', 'L1-L3', 'L2-L3', 'L1-N', 'L2-N', 'L3-N'];
 const OLCUM = [...olcumTablosu('Süreklilik (R_PE)', ['1', '2', '3', '4', '5']), ...olcumTablosu('Yalıtım (R_ISO)', CIFTLER), ...olcumTablosu('Gerilim (HV)', CIFTLER)];
-const on = (tur, dokuman) => ['---', `tur: ${tur}`, 'no: 1200135', 'musteri: STANDART PAKET', 'model: KBN 1B P OTO 1350', 'yil: 2026', `dokuman: ${dokuman}`, 'tarih: 01.12.2026'];
+const on = (tur, dokuman) => ['---', `tur: ${tur}`, `no: ${KOD}`, 'musteri: STANDART PAKET', 'model: KBN 1B P OTO 1350', 'yil: 2026', `dokuman: ${dokuman}`, 'tarih: 01.12.2026'];
 const RISK = {
-  '00-proje.md': [...on('proje', 'RA-1200135'), '---', '# Revizyonlar', '| Rev | Tarih | Açıklama |', '|---|---|---|', '| 00 | 01.12.2026 | İlk yayın |', ''],
+  '00-proje.md': [...on('proje', `RA-${KOD}`), '---', '# Revizyonlar', '| Rev | Tarih | Açıklama |', '|---|---|---|', '| 00 | 01.12.2026 | İlk yayın |', ''],
   '05-validasyon.md': ['# Validasyon', '## V-01 · SF-01', '- test: Kapak', '- sonuç:', '- tarih:', '- not: K4001, K4002', '', '## V-02 · SF-02', '- test: Işık perdesi', '- sonuç:', '- tarih:', '- not: K4003', '',
     '## V-03 · SF-03', '- test: Acil durdurma', '- sonuç:', '- tarih:', '- not: K4004', '', '## V-04 · SF-04', '- test: Tip doğrulaması', '- sonuç: U', '- tarih: 05.11.2026', '- not: örnek makine', ''],
   '06-olcumler.md': ['# Elektrik Testleri', '- tarih:', '- saat:', '', ...OLCUM]
 };
-const LVD = [...on('lvd', 'LVD-1200135-00'), `risk analizi: projects/${PAD}`, 'risk analizi no: RA-1200135', '---', '# Makine', '- kurulu güç: 10 kW', '',
+const LVD = [...on('lvd', `LVD-${KOD}-00`), `risk analizi: projects/${PAD}`, `risk analizi no: RA-${KOD}`, '---', '# Makine', '- kurulu güç: 10 kW', '',
   '# Test Koşulları', '- tarih:', '- saat:', '- test eden: Örnek Kişi', '', '# Gözle Kontrol', '| No | Sonuç | Not |', '|---|---|---|', '| G-01 | U | etiket |', '| G-02 |  | KaliteX K4001 |', '| G-03 |  | KaliteX K4003 |', '',
   '# Fonksiyon Testleri', '| No | Test | Sonuç | Tarih | Not |', '|---|---|---|---|---|', '| F-01 | Kapak |  |  | KaliteX K4001, K4002 |', '| F-02 | Sıcaklık |  |  | KaliteX K4011 |', '| F-03 | Acil |  |  | KaliteX K4004 |', '',
   '# Ölçümler', ...OLCUM];
-const BOM = { id: PAD, seriNo: '1200135', musteri: 'STANDART PAKET', model: 'KBN 1B P OTO 1350', tarih: '2026-12-01', revizyonlar: [{ rev: '00', tarih: '2026-12-01' }], kalemler: [{ kod: '10 00001', ad: 'SEPET KBN 1B P OTO 1350', miktar: 1 }], zamanlar: { musteri: '2026-12-01T08:00:00.000Z' } };
+const BOM = { id: PAD, seriNo: KOD, musteri: 'STANDART PAKET', model: 'KBN 1B P OTO 1350', tarih: '2026-12-01', revizyonlar: [{ rev: '00', tarih: '2026-12-01' }], kalemler: [{ kod: '10 00001', ad: 'SEPET KBN 1B P OTO 1350', miktar: 1 }], zamanlar: { musteri: '2026-12-01T08:00:00.000Z' } };
 
 /** Paketin depodaki dosyaları: yol (depo köküne göre) → metin */
 function paketDosyalari() {
   const m = (l) => l.join('\n');
   return {
-    'docx/paketler/1200135.json': JSON.stringify(PAKET),
-    [`layoutx/projects/${PAD}/${SLUG}-layout-veri.json`]: JSON.stringify({ makine: { seri_no: '1200135', musteri: 'STANDART PAKET', model: 'KBN 1B P OTO 1350' }, belge: { dosya: '1200135-STANDA-KBN-1B-P-OTO-1350-Layout', not: 'Yerleşim verisi — standart paket.' } }, null, 2),
+    [`docx/paketler/${PAD}.json`]: JSON.stringify(PAKET),
+    [`layoutx/projects/${PAD}/${SLUG}-layout-veri.json`]: JSON.stringify({ makine: { seri_no: KOD, musteri: 'STANDART PAKET', model: 'KBN 1B P OTO 1350' }, belge: { dosya: `${KOD}-Layout`, not: 'Yerleşim verisi — standart paket.' } }, null, 2),
     [`layoutx/projects/${PAD}/views/view_iso.png`]: 'resim-iso',
-    [`ppx/P&ID/projects/${PAD}/proje.json`]: JSON.stringify({ isNo: '1200135', musteri: 'STANDART PAKET', model: 'KBN 1B P OTO 1350', tarih: '2026-12-01' }),
+    [`ppx/P&ID/projects/${PAD}/proje.json`]: JSON.stringify({ isNo: KOD, musteri: 'STANDART PAKET', model: 'KBN 1B P OTO 1350', tarih: '2026-12-01' }),
     [`ppx/P&ID/projects/${PAD}/pid/cizim.json`]: JSON.stringify({ sheets: [{ items: [{ tag: '=CM1-GP1' }] }] }),
     [`bomx/BOM/projeler/${PAD}/proje.json`]: `${JSON.stringify(BOM, null, 1)}\n`,
     ...Object.fromEntries(Object.entries(RISK).map(([ad, l]) => [`rax/projects/${PAD}/${ad}`, m(l)])),
-    [`rax/projects/${PAD}/foto/tip-etiketi.svg`]: '<svg><text>STANDART PAKET</text><text>1200135</text><text>2026</text><text>K 2026</text></svg>',
+    [`rax/projects/${PAD}/foto/tip-etiketi.svg`]: '<svg><text>STANDART PAKET</text><text>—</text><text>2026</text><text>K 2026</text></svg>',
     [`rax/lvd/${PAD}/lvd.md`]: m(LVD),
     [`documentx/projects/${PAD}/project.yaml`]: `proje_adi: ${PAD}\nkapak:\n  musteri: STANDART PAKET\n`,
-    [`documentx/projects/${PAD}/${PAD} DATA`]: 'Model: KBN 1B P OTO 1350\nİş numarası: 1200135\nÜretim yılı: 2026\nTarih: 01.12.2026\nStandart: EN 60204-1:2018, 2026\n',
+    [`documentx/projects/${PAD}/${PAD} DATA`]: `Model: KBN 1B P OTO 1350\nİş numarası: ${KOD}\nÜretim yılı: 2026\nTarih: 01.12.2026\nStandart: EN 60204-1:2018, 2026\n`,
     [`documentx/projects/${PAD}/assets/kapak.png`]: 'resim-kapak'
   };
 }
@@ -80,11 +81,11 @@ function listele(dosyalar) {
     if (!uygulamalar.has(u)) uygulamalar.set(u, new Map());
     const y = u === 'documentx' ? `projects/${r[1]}/` : r.join('/');
     let icerik = null;
-    if (/^(docx|warrantyx)$/.test(u)) { try { icerik = JSON.parse(metin); } catch (e) { /* json değil */ } }
+    if (/^(docx|warrantyx)$/.test(u) || /-layout-veri\.json$/.test(y)) { try { icerik = JSON.parse(metin); } catch (e) { /* json değil */ } }
     uygulamalar.get(u).set(y, { sha: crypto.createHash('sha1').update(metin).digest('hex'), icerik });
   }
   const kayitlar = [...uygulamalar].flatMap(([u, m]) => C.birlestir(u, null, m));
-  return C.paketleriAyir(C.topla(kayitlar), kayitlar);
+  return C.paketleriAyir(C.topla(kayitlar));
 }
 const ornekPaket = () => listele(Object.entries(paketDosyalari())).paketler[0];
 
@@ -93,11 +94,13 @@ const ornekPaket = () => listele(Object.entries(paketDosyalari())).paketler[0];
 test('paket makine listesine girmez; belgeleri ve tanımıyla ayrı durur', () => {
   const { makineler, paketler } = listele([...Object.entries(paketDosyalari()), [`bomx/BOM/projeler/${MAD}/proje.json`, '{}']]);
   assert.deepStrictEqual(makineler.map((m) => m.seri), ['1234567']);
-  assert.deepStrictEqual(paketler.map((p) => [p.seri, p.paket.ad, p.paket.kabul]), [['1200135', 'KBN 1B P OTO 1350', ['NS']]]);
+  assert.deepStrictEqual(paketler.map((p) => [p.seri, p.paket.ad, p.paket.kabul]), [[PAD, 'KBN 1B P OTO 1350', ['NS']]]);
   assert.deepStrictEqual(P.paketTurleri(paketler[0]), ['layout', 'pid', 'bom', 'risk', 'lvd', 'kilavuz', 'garanti', 'ce']);
   assert.ok(C.paketMi(paketler[0]) && !C.paketMi(makineler[0]));
-  assert.ok(!C.paketMi({ seri: '1200135', firma: 'ORNEKF' }), 'ayrılmış seri numarası tek başına yetmez');
-  const tanimsiz = listele(Object.entries(paketDosyalari()).filter(([y]) => !y.startsWith('docx/'))).paketler;
+  assert.deepStrictEqual([paketler[0].model, C.makineAdi(paketler[0]), C.paketKodu(PAD)], ['KBN 1B P OTO 1350', PAD, KOD], 'seri numarası ve firma kodu taşımaz');
+  const tanimdan = (metin) => listele(Object.entries(paketDosyalari()).flatMap(([y, x]) => (!y.startsWith('docx/') ? [[y, x]] : metin ? [[y, metin]] : [])));
+  assert.deepStrictEqual(tanimdan(''), { makineler: [], paketler: [] }, 'tanımı olmayan, yalnız modelle adlanmış klasör paket sayılmaz');
+  const tanimsiz = tanimdan('bozuk').paketler;
   assert.strictEqual(tanimsiz[0].paket, null);
   assert.strictEqual(P.paketBul('KBN 1B 1350', tanimsiz), null, 'tanımı okunamayan paket kullanılmaz');
 });
@@ -110,20 +113,21 @@ test('modele uyan paket: aile, bölme ve boyut aynı olmalı; paketin anlatmadı
 
 test('markalı paket yalnız o markanın makinesine: firma kodundan ya da modeldeki marka adından', () => {
   const dosyalar = Object.entries(paketDosyalari());
+  const MARKALI = `${PAD} ÖRNEKMARKA`;
   const markali = dosyalar.map(([y, x]) => {
-    const metin = String(x).split('1200135').join('1200136');
-    return [y.split('1200135').join('1200136'), y.startsWith('docx/') ? JSON.stringify(Object.assign(JSON.parse(metin), { ad: 'KBN 1B P OTO 1350 ÖRNEKMARKA', marka: 'Örnek Marka'.replace(' ', ''), firmalar: ['Alıcı'] })) : metin];
+    const metin = String(x).split(KOD).join(`${KOD}-ÖRNEKMARKA`);
+    return [y.split(PAD).join(MARKALI), y.startsWith('docx/') ? JSON.stringify(Object.assign(JSON.parse(metin), { ad: MARKALI, marka: 'Örnek Marka'.replace(' ', ''), firmalar: ['Alıcı'] })) : metin];
   });
   const l = listele([...dosyalar, ...markali]).paketler;
-  assert.deepStrictEqual(l.map((p) => p.seri), ['1200135', '1200136']);
+  assert.deepStrictEqual(l.map((p) => p.seri), [PAD, MARKALI]);
   const sec = (model, firma) => { const p = P.paketBul(model, l, firma); return p && p.seri; };
-  assert.strictEqual(sec('KBN 1B 1350'), '1200135');
-  assert.strictEqual(sec('KBN 1B 1350', 'BASKA'), '1200135');
-  assert.strictEqual(sec('KBN 1B 1350', C.firmaKodu('Alıcı Ltd.')), '1200136');
-  assert.strictEqual(sec('KBN 1B 1350', C.firmaKodu('Örnek Marka')), '1200136');
-  assert.strictEqual(sec('KBN 1B 1350', 'ALICIL'), '1200136');
-  assert.strictEqual(sec('KBN 1B 1350', 'ALI'), '1200135');
-  assert.strictEqual(sec('KBN 1B 1350 ÖRNEKMARKA', 'BASKA'), '1200136');
+  assert.strictEqual(sec('KBN 1B 1350'), PAD);
+  assert.strictEqual(sec('KBN 1B 1350', 'BASKA'), PAD);
+  assert.strictEqual(sec('KBN 1B 1350', C.firmaKodu('Alıcı Ltd.')), MARKALI);
+  assert.strictEqual(sec('KBN 1B 1350', C.firmaKodu('Örnek Marka')), MARKALI);
+  assert.strictEqual(sec('KBN 1B 1350', 'ALICIL'), MARKALI);
+  assert.strictEqual(sec('KBN 1B 1350', 'ALI'), PAD);
+  assert.strictEqual(sec('KBN 1B 1350 ÖRNEKMARKA', 'BASKA'), MARKALI);
   assert.strictEqual(sec('KBN 1B E 1350', C.firmaKodu('Alıcı Ltd.')), null);
   assert.strictEqual(P.paketBul('KBN 1B 1350', l.filter((p) => p.paket.marka)), null, 'markalı paket başkasına verilmez');
 });
@@ -131,7 +135,7 @@ test('markalı paket yalnız o markanın makinesine: firma kodundan ya da modeld
 test('uyan paket yoksa serinin paketleri söylenir; modeli yazılmamış makinede seri numarasından', () => {
   const l = [ornekPaket()];
   const say = (model, seri = '1234567') => P.serininPaketleri({ model, seri }, l).length;
-  assert.deepStrictEqual([say('KBN 1B 1500'), say('KBN 2B 1500'), say('VDL 50'), say(''), say('', '9934567')], [1, 0, 0, 1, 0]);
+  assert.deepStrictEqual([say('KBN 1B 1500'), say('KBN 2B 1500'), say('VDL 50'), say('', '0334567'), say('', '9934567')], [1, 0, 0, 1, 0]);
 });
 
 test('yalnız makinede olmayan belgeler eklenir', () => {
@@ -199,7 +203,7 @@ test('malzeme listesi: kimlik, tarih ve yazılma anları makinenin; parça adlar
 
 test('elektrik şeması yalnız paketinde varsa verilir: kimlik ve çıktı adları değişir, kapağın tarihi ve PDF özetleri kalır', () => {
   const kok = `electricx/SEMA/projeler/${PAD}/`;
-  const proje = { seri: '1200135', firma: 'STANDA', model: 'KBN 1B P OTO 1350', kaynak: { ad: 'KBN.pdf', sha: 'a1' }, ayar: { ad: 'KBN', tarih: '2026-12-01' }, ciktilar: [{ ad: `${PAD} ELECTRICAL SCHEMATIC TR.pdf`, sha: 'b2' }] };
+  const proje = { seri: KOD, firma: '', model: 'KBN 1B P OTO 1350', kaynak: { ad: 'KBN.pdf', sha: 'a1' }, ayar: { ad: 'KBN', tarih: '2026-12-01' }, ciktilar: [{ ad: `${PAD} ELECTRICAL SCHEMATIC TR.pdf`, sha: 'b2' }] };
   const p = listele([...Object.entries(paketDosyalari()), [`${kok}proje.json`, JSON.stringify(proje, null, 1)], [`${kok}${PAD} ELECTRICAL SCHEMATIC TR.pdf`, 'pdf']]).paketler[0];
   assert.ok(P.paketTurleri(p).includes('sema') && !P.paketTurleri(ornekPaket()).includes('sema'));
   const ic = `SEMA/projeler/${PAD}/`;
@@ -207,6 +211,21 @@ test('elektrik şeması yalnız paketinde varsa verilir: kimlik ve çıktı adla
   assert.deepStrictEqual(JSON.parse(metin), Object.assign({}, proje, { seri: '1234567', firma: 'ORNEKF', model: 'KBN 1B 1350', ciktilar: [{ ad: `${MAD} ELECTRICAL SCHEMATIC TR.pdf`, sha: 'b2' }] }));
   assert.strictEqual(P.kalinti(metin, K()), '');
   assert.strictEqual(P.yolCevir(`${ic}${PAD} ELECTRICAL SCHEMATIC TR.pdf`, K(), H()), `SEMA/projeler/${MAD}/${MAD} ELECTRICAL SCHEMATIC TR.pdf`);
+});
+
+test('paketin adı makinenin modeliyle aynıdır: klasör adı ile model yerinden ayrılır, makinenin adındaki model bozulmaz', () => {
+  const h = H({ model: PAD }); // makinenin modeli paketinkiyle aynı yazılmış
+  const ad = `1234567-ORNEKF-${PAD}`;
+  const cev = (tur, yol, metin, x = h) => { const s = P.cevir(tur, yol, metin, K(), x, AN); assert.strictEqual(P.kalinti(s, K(), x, tur), '', s); return s; };
+  assert.strictEqual(cev('risk', 'projects/x/00-proje.md', `| K1 | ${PAD} ELECTRICAL SCHEMATIC — ${PAD} şeması | RA-${KOD} · SN ${KOD} (LVD-${KOD}-00) |`),
+    `| K1 | ${ad} ELECTRICAL SCHEMATIC — ${PAD} şeması | RA-1234567 · SN 1234567 (LVD-1234567-00) |`);
+  assert.strictEqual(cev('kilavuz', 'projects/x/project.yaml', `proje_adi: ${PAD}\nmodel: ${PAD}\nseri_no: '${KOD}'\n`), `proje_adi: ${ad}\nmodel: ${PAD}\nseri_no: '1234567'\n`);
+  assert.strictEqual(cev('pnomatik', 'x/proje.json', `{ "pidProje": "${PAD}", "model": "${PAD}" }`), `{ "pidProje": "${ad}", "model": "${PAD}" }`);
+  assert.deepStrictEqual(JSON.parse(cev('layout', 'x/a-layout-veri.json', JSON.stringify({ proje: PAD, model: PAD, seri_no: KOD, dosya_adi: `${KOD}-Layout` }))),
+    { proje: ad, model: PAD, seri_no: '1234567', dosya_adi: `1234567-ORNEKF-${KOD}-Layout` });
+  assert.strictEqual(cev('risk', 'x/a.md', `model: ${PAD}`, H({ model: `${PAD} NS` })), `model: ${PAD} NS`, 'modelin uzatılmış yazımı iki kez uzamaz');
+  assert.strictEqual(P.yolCevir(`projects/${PAD}/foto/${PAD} önden.png`, K(), h), `projects/${ad}/foto/${PAD} önden.png`, 'belgenin gösterdiği fotoğrafın adı kalır');
+  assert.strictEqual(P.kalinti(`{"kod":"${KOD}-A"}`, K(), h, 'bom'), '', 'parça kodu iz değildir');
 });
 
 test('çevrilen dosyalarda paketten iz kalmaz; kalan iz bulunur', () => {
@@ -217,7 +236,11 @@ test('çevrilen dosyalarda paketten iz kalmaz; kalan iz bulunur', () => {
     assert.strictEqual(P.kalinti(P.cevir(tur, r.join('/'), metin, K(), H(), AN), K()), '', yol);
   }
   assert.strictEqual(P.kalinti('Müşteri: STANDART PAKET', K()), 'STANDART PAKET');
-  assert.strictEqual(P.kalinti(PAD, K()), '1200135');
+  assert.strictEqual(P.kalinti(`no: RA-${KOD}`, K(), H()), KOD);
+  assert.strictEqual(P.kalinti(`risk analizi: projects/${PAD}`, K(), H()), `projects/${PAD}`);
+  assert.strictEqual(P.kalinti(`${MAD} ELECTRICAL SCHEMATIC, model ${PAD}`, K(), H()), '', 'modelin kendisi iz değildir');
+  assert.strictEqual(P.yolKalintisi(`projects/${PAD}/foto/a.png`, K()), PAD);
+  assert.strictEqual(P.yolKalintisi(`projects/1234567-ORNEKF-${PAD}/${PAD} önden.png`, K()), '');
   assert.ok(P.metinMi(`x/${PAD} DATA`) && P.metinMi('a/b.md') && !P.metinMi('a/b.PNG') && !P.metinMi('a/b.step'));
 });
 
@@ -341,16 +364,16 @@ test('CE beyanı ve garanti belgesi sevk tarihiyle; imza öbür CE belgelerinink
   assert.strictEqual(JSON.parse(markali.metin).marka, 'ÖRNEK', 'markalı paketin CE beyanında o marka yazar');
   const g = P.garantiBelgesi(H(), AN);
   assert.deepStrictEqual([g.yol, JSON.parse(g.metin).teslimTarihi, JSON.parse(g.metin).musteri], ['belgeler/1234567.json', '2027-01-20', KIMLIK.musteri]);
-  const k = P.makineKaydi(Object.assign({ tamAd: 'Örnek makine', guncelleme: '' }, KIMLIK), H(), '1200135', AN);
+  const k = P.makineKaydi(Object.assign({ tamAd: 'Örnek makine', guncelleme: '' }, KIMLIK), H(), PAD, AN);
   assert.strictEqual(k.yol, C.kayitYolu('1234567'));
-  assert.deepStrictEqual(C.kayitCoz(JSON.parse(k.metin), '1234567'), { seri: '1234567', musteri: KIMLIK.musteri, firma: 'ORNEKF', model: 'KBN 1B 1350', tamAd: 'Örnek makine', yil: '2027', teslim: '2027-01-20', paket: '1200135', guncelleme: AN });
+  assert.deepStrictEqual(C.kayitCoz(JSON.parse(k.metin), '1234567'), { seri: '1234567', musteri: KIMLIK.musteri, firma: 'ORNEKF', model: 'KBN 1B 1350', tamAd: 'Örnek makine', yil: '2027', teslim: '2027-01-20', paket: PAD, guncelleme: AN });
 });
 
 /* ─── Denetim: pakette test sonucu aranmaz ──────────────── */
 
 test('denetim: paketin boş test sonuçları bulgu sayılmaz, makineninki sayılır', async () => {
   const say = async (ad) => {
-    const m = new Map(Object.entries(paketDosyalari()).filter(([y]) => y.startsWith('rax/')).map(([y, x]) => [y.split(PAD).join(ad), x]));
+    const m = new Map(Object.entries(paketDosyalari()).filter(([y]) => /^(rax|docx)\//.test(y)).map(([y, x]) => [y.split(PAD).join(ad), x]));
     const l = listele(m);
     const makine = l.paketler[0] || l.makineler[0];
     const r = await D.denetle(makine, { oku: async (b, yol) => m.get(`${b.uygulama}/${yol}`) || null, liste: async () => null });
@@ -473,7 +496,7 @@ const oku = (depo, yol) => depo.metin(yol).split('\n');
 test('pencere: yalnız sevk tarihi sorulur; bütün belgeler tek commit\'te eklenir, ölçümler formdan yazılır', async () => {
   const depo = sahteDepo(Object.assign(paketDosyalari(), kayitDosyasi(), arsiv(form())));
   const w = pencere(depo);
-  assert.strictEqual(w.X.uyan(w.bul('1234567')).seri, '1200135');
+  assert.strictEqual(w.X.uyan(w.bul('1234567')).seri, PAD);
   const p = await w.ac('1234567');
   assert.deepStrictEqual(p.hepsi().filter((e) => e.tagName === 'INPUT').map((e) => e.id), ['pkSevk']);
   assert.ok(p.textContent.includes(`KBN 1B P OTO 1350 → ${MAD}`) && p.textContent.includes('Örnek donanım.') && p.textContent.includes('25 LVD ölçümünün hepsi hazır'));
@@ -484,7 +507,7 @@ test('pencere: yalnız sevk tarihi sorulur; bütün belgeler tek commit\'te ekle
   assert.deepStrictEqual(depo.gecmis(), ['docx: 1234567 standart paket KBN 1B P OTO 1350 tanımlandı (8 belge)', 'ilk']);
   assert.deepStrictEqual(w.bildirim, ['✓ KBN 1B P OTO 1350 paketi tanımlandı: 8 belge eklendi.']);
   const m = w.bul('1234567');
-  assert.deepStrictEqual([m.turler, m.kayit.paket, m.kayit.teslim], [['layout', 'pid', 'bom', 'risk', 'lvd', 'kilavuz', 'garanti', 'ce'], '1200135', '2027-01-20']);
+  assert.deepStrictEqual([m.turler, m.kayit.paket, m.kayit.teslim], [['layout', 'pid', 'bom', 'risk', 'lvd', 'kilavuz', 'garanti', 'ce'], PAD, '2027-01-20']);
   assert.strictEqual(w.X.uyan(m), null, 'eklenecek belge kalmadı');
   assert.strictEqual(satir(depo.metin(`rax/lvd/${MAD}/lvd.md`), '1'), '| 1 | 10:00 | 0,10 |  |');
   assert.strictEqual(depo.metin(`layoutx/projects/${MAD}/views/view_iso.png`), 'resim-iso');

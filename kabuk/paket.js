@@ -239,7 +239,7 @@
       for (const d of await paketOku(dep, kayit, p, turler)) {
         const yol = P.yolCevir(d.yol, K, H);
         const metin = d.metin === undefined ? undefined : P.cevir(d.tur, d.yol, d.metin, K, H, an, risk ? klasoru(risk.dosyalar[0].yol) : '');
-        const iz = P.kalinti(yol, K) || (metin === undefined ? '' : P.kalinti(metin, K));
+        const iz = P.yolKalintisi(yol, K) || (metin === undefined ? '' : P.kalinti(metin, K, H, d.tur));
         if (iz) throw new Error(`paketin "${d.yol}" dosyasında "${iz}" değiştirilemedi`);
         dosyalar.set(`${d.uygulama}/${yol}`, metin === undefined ? { sha: d.sha } : { metin });
         if (d.uygulama === RAX && P.SONUC_DOSYASI.test(yol)) raporlar.set(yol, metin);

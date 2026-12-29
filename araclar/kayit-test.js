@@ -470,12 +470,12 @@ test('pencere: kaydederken tarayıcı kapatırsa (ikinci Esc) sonuç bildirilir,
 });
 
 test('pencere: makineye tanımlanan standart paket kayıt düzeltilince kaybolmaz', async () => {
-  const p = kayitPenceresi({ depo: { metin: C.kayitMetni(Object.assign({}, KAYIT, { paket: '9900001' })) } });
+  const p = kayitPenceresi({ depo: { metin: C.kayitMetni(Object.assign({}, KAYIT, { paket: 'KBN 1B 1350' })) } });
   p.ac('1234567');
   await bekle(10);
   p.yaz('kyYil', '2025');
   await p.kaydet();
-  assert.deepStrictEqual([p.depoda().yil, p.depoda().paket], ['2025', '9900001']);
+  assert.deepStrictEqual([p.depoda().yil, p.depoda().paket], ['2025', 'KBN 1B 1350']);
 });
 
 test('pencere: kaydedilince ardındaki iş başlar (standart paketin penceresi); yazılamazsa ya da vazgeçilirse başlamaz', async () => {

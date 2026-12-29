@@ -1,7 +1,8 @@
 /* DOCX kabuğunun gezinme çekirdeği: adres (#…) → bulunulan yer, yer → üst çubuktaki iz (Ana ekran › Makineler › seri › belge).
    Tarayıcıya bağlı değildir; Node testi aynı kodu çalıştırır (araclar/gezinti-test.js).
    Adresler: '' ya da #ana: ana ekran · #makine: makine listesi · #makine/<seri>: makinenin belgeleri ·
-   #makine/<seri>/<sekme>: makine sayfasının öbür sekmeleri (SEKMELER) · #<uygulama>.
+   #makine/<seri>/<sekme>: makine sayfasının öbür sekmeleri (SEKMELER) · #<uygulama>. Standart paketin sayfasında seri yerine
+   paketin adı yazar (#makine/KBN%201B%201350).
    Uygulama makine sayfasındaki bir belgeden açıldıysa (kabuk.js > belgeAc, bağlam) iz makineden geçer:
    Ana ekran › Makineler › 1234567 · MODEL › Risk analizi (R&AX). Bağlam uygulamanın çerçevesine aittir: çerçeve o belgeyi
    gösterdikçe (çubuktan başka uygulamaya geçip dönünce de) iz aynı kalır. */
@@ -11,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const SERI = /^[0-9]{7}$/;
+  const SERI = /^(?:[0-9]{7}|[A-ZÇĞİÖŞÜ]{2,}(?: [A-ZÇĞİÖŞÜ0-9]+)+)$/; // paketin adı: kabuk/makine-cekirdek.js > PAKET_ADI
   const SEKMELER = ['belgeler', 'denetim', 'kunye', 'teknik', 'kilavuz']; // makine sayfası; ilki adreste yazılmaz
 
   /** hash ('#makine/1234567', '#makine/1234567/denetim', '#rax', '', '#ana') →
@@ -32,7 +33,7 @@
 
   /** Yerin adresi (#…) */
   function adresi(yer) {
-    if (yer.tur === 'makine') return yer.seri ? `#makine/${yer.seri}${yer.sekme && yer.sekme !== SEKMELER[0] ? `/${yer.sekme}` : ''}` : '#makine';
+    if (yer.tur === 'makine') return yer.seri ? `#makine/${encodeURIComponent(yer.seri)}${yer.sekme && yer.sekme !== SEKMELER[0] ? `/${yer.sekme}` : ''}` : '#makine';
     if (yer.tur === 'uygulama') return `#${yer.id}`;
     return '#ana';
   }
@@ -45,7 +46,7 @@
     const o = ortam || {};
     const liste = [{ ad: 'Ana ekran', ek: '', adres: '#ana', simge: 'ev' }];
     const makineler = () => liste.push({ ad: 'Makineler', ek: '', adres: '#makine', simge: 'makine' });
-    const makine = (seri, model) => liste.push({ ad: seri, ek: model || '', adres: `#makine/${seri}`, simge: '' });
+    const makine = (seri, model) => liste.push({ ad: seri, ek: model || '', adres: `#makine/${encodeURIComponent(seri)}`, simge: '' });
 
     if (yer.tur === 'makine') {
       makineler();

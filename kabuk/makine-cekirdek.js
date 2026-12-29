@@ -124,6 +124,10 @@
       .replace(/[ÇĞİÖŞÜÂÎÛ]/g, (c) => FIRMA_HARF[c]).replace(/[^A-Z0-9]/g, '').slice(0, FIRMA_EN);
   }
 
+  /** Standart paketin adı: makinenin modeli ("KBN 1B P OTO 1350"), seri numarası ve firma taşımaz. Paketin klasörleri bu adı
+      taşır; tanımı olmayan ad (yalnız modelle adlanmış başka klasör) paket sayılmaz (topla) */
+  const PAKET_ADI = /^[A-ZÇĞİÖŞÜ]{2,}(?: [A-ZÇĞİÖŞÜ0-9]+)+$/;
+
   /** "<seri>-<FİRMA>-<MODEL>" → { firma, model }; biçim farklıysa boş */
   function adCoz(ad, sonEk) {
     const m = String(ad || '').match(/^\s*[0-9]{7}\s*-\s*([^-]+?)\s*-\s*(.+?)\s*$/);
@@ -146,6 +150,7 @@
 
   /** Uygulamanın yolu bir belgeyse { tur, ad, anahtar, seri, firma, model, adYok, icerik, ac }; değilse null.
       icerik: dosyanın içi (JSON); adında seri olmayan seriIcerik kuralında seri buradan okunur.
+      Klasörün adı paket adı olabiliyorsa paket: true, seri paketin adıdır (paket mi, topla tanımına bakar).
       Belgenin yan dosyasıysa { tur, ad, anahtar, yan: true } */
   function eslestir(uygulama, yol, icerik) {
     const kurallar = UYGULAMA_KURALLARI.get(uygulama);
@@ -160,12 +165,17 @@
       const c = k.coz ? k.coz(m) : { ad: m[1], anahtar: m[1] };
       let seri = seriBul(c.ad);
       let isim = null;
-      if (!seri) {
-        if (!k.seriIcerik || !icerik) return null;
+      if (!seri && k.seriIcerik) {
+        if (!icerik) return null;
         seri = seriBul(metinOf(String(k.seriIcerik(icerik) || '')));
-        if (!seri) return null;
-        const a = k.adIcerik ? k.adIcerik(icerik) || {} : {};
-        isim = { firma: metinOf(a.firma), model: metinOf(a.model) };
+        const a = seri && k.adIcerik ? k.adIcerik(icerik) || {} : {};
+        if (seri) isim = { firma: metinOf(a.firma), model: metinOf(a.model) };
+      }
+      const paket = !seri;
+      if (paket) {
+        if (k.coz || k.adYok || !PAKET_ADI.test(c.ad)) return null;
+        seri = c.ad;
+        isim = { firma: '', model: '' };
       }
       if (!isim) isim = k.adYok ? { firma: '', model: '' } : adCoz(c.ad, k.sonEk);
       return {
@@ -178,7 +188,8 @@
         model: isim.model,
         adYok: !!k.adYok,
         icerik: !!k.icerik,
-        ac: k.ac(c.ad, c.anahtar)
+        ac: k.ac(c.ad, c.anahtar),
+        ...(paket ? { paket: true } : {})
       };
     }
     return null;
@@ -217,7 +228,6 @@
   const KAYIT_SURUM = 1;
   const KAYIT_DESENI = /^makineler\/([0-9]{7})\.json$/;
   const KAYIT_ALANLARI = ['musteri', 'firma', 'model', 'tamAd', 'yil', 'teslim'];
-  const SERI = /^[0-9]{7}$/;
   const kayitYolu = (seri) => `makineler/${seri}.json`;
   /** Yol bir makine kaydıysa seri numarası, değilse null */
   function kayitSerisi(uygulama, yol) {
@@ -228,7 +238,7 @@
 
   /** Dosyanın içi (JSON nesnesi) → { seri, musteri, firma, model, tamAd, yil, teslim[, paket], guncelleme }; kayıt değilse null.
       seri dosya adından; firma kodu kurala göre düzelir (yazılmamışsa müşteri adından). paket: makineye tanımlanan standart
-      paketin seri numarası (kabuk/paket.js yazar; yalnız varsa) */
+      paketin adı (kabuk/paket.js yazar; yalnız varsa) */
   function kayitCoz(veri, seri) {
     if (!veri || typeof veri !== 'object' || Array.isArray(veri)) return null;
     const al = (a) => bosluk(typeof veri[a] === 'string' || typeof veri[a] === 'number' ? veri[a] : '');
@@ -237,7 +247,7 @@
     k.firma = firmaKodu(k.firma || k.musteri);
     if (!/^\d{4}$/.test(k.yil)) k.yil = '';
     if (!tarihMi(k.teslim)) k.teslim = '';
-    if (SERI.test(al('paket'))) k.paket = al('paket');
+    if (PAKET_ADI.test(al('paket'))) k.paket = al('paket');
     // Sipariş sayfasından açılan makine (apps/warrantyx/siparis): 'bekliyor' → doğrulanınca 'dogrulandi' (kabuk/paket.js)
     if (['bekliyor', 'dogrulandi'].includes(al('siparis'))) {
       k.siparis = al('siparis');
@@ -269,46 +279,40 @@
   }
 
   /* ─── Standart paket: standart makinenin hazır belge seti ──
-     Paket, ayrılmış seri numaralı bir makine gibi durur: yıl hanesi 00 (0200095), müşterisi PAKET_MUSTERI. Belgeleri
+     Paket bir makine gibi durur ama seri numarası yoktur: klasörlerinin ve sayfasının adı makinenin modelidir (PAKET_ADI,
+     ör. "KBN 1B P OTO 1350"; markalı sürümde sonunda marka), müşterisi PAKET_MUSTERI. Belgelerin seri numarası yazan yerinde
+     modelin tireli hâli durur (paketKodu, "KBN-1B-P-OTO-1350"): tanımlanırken makinenin seri numarası olur. Belgeleri
      uygulamaların kendi klasörlerindedir ve orada düzenlenir; makine listesinde, aramada ve sayılarda görünmez, yalnız kendi
-     sayfası vardır. Tanımı docx-veri/docx/paketler/<seri>.json. Makineye tanımlanması: kabuk/paket.js, paket-cekirdek.js. */
+     sayfası vardır. Tanımı docx-veri/docx/paketler/<ad>.json. Makineye tanımlanması: kabuk/paket.js, paket-cekirdek.js. */
   const PAKET_MUSTERI = 'STANDART PAKET';
-  const PAKET_FIRMA = firmaKodu(PAKET_MUSTERI);
-  const PAKET_SERISI = /^[0-9]{2}00[0-9]{3}$/;
-  const PAKET_DESENI = /^paketler\/([0-9]{7})\.json$/;
-  /** Yol bir paketin tanımıysa seri numarası, değilse null */
-  function paketSerisi(uygulama, yol) {
+  const PAKET_DESENI = /^paketler\/([^/]+)\.json$/;
+  /** Yol bir paketin tanımıysa paketin adı, değilse null */
+  function paketTanimi(uygulama, yol) {
     const m = uygulama === KAYIT.uygulama ? PAKET_DESENI.exec(String(yol || '')) : null;
-    return m ? m[1] : null;
+    return m && PAKET_ADI.test(m[1]) ? m[1] : null;
   }
-  /** Listedeki makine bir standart paket mi */
-  const paketMi = (m) => !!m && PAKET_SERISI.test(m.seri) && m.firma === PAKET_FIRMA;
+  /** Listedeki makine bir standart paket mi: seri numarası yerinde paketin adı durur */
+  const paketMi = (m) => !!m && PAKET_ADI.test(m.seri);
+  /** Paketin belgelerinde seri numarası yerinde yazan: adının tireli hâli */
+  const paketKodu = (ad) => String(ad).replace(/ /g, '-');
 
-  /** Paketin tanımı → { seri, ad, model, tarih, yil, sapma, kabul: [model eki], marka, firmalar: [firma kodu], anlatir }; okunamıyorsa null.
+  /** Paketin tanımı (dosyanın içi, paketin adı) → { ad, model, tarih, yil, sapma, kabul: [model eki], marka, firmalar: [firma kodu], anlatir }; okunamıyorsa null.
       tarih, yil: paketin belgelerinde yazan (tanımlanırken makineninkiyle değişir) · sapma: CE belgesindeki standart sapmaları
       kabul: modelde bulunması paketi değiştirmeyen ekler (NS) · marka, firmalar: makinenin başka markayla satılan sürümü ve
       o sürümü alan müşterilerin firma kodları (markanın kendisi yazılmasa da sayılır); marka boşsa paket herkes içindir · anlatir: belgelerin hangi donanımı anlattığı (pencerede yazar) */
-  function paketCoz(veri, seri) {
+  function paketCoz(veri, ad) {
     if (!veri || typeof veri !== 'object' || Array.isArray(veri)) return null;
     const al = (a) => bosluk(typeof veri[a] === 'string' || typeof veri[a] === 'number' ? veri[a] : '');
-    const p = { seri: String(seri || al('seri')), model: al('model'), tarih: al('tarih'), yil: al('yil'), sapma: al('sapma'), anlatir: al('anlatir') };
-    p.ad = al('ad') || p.model;
+    const p = { ad: String(ad), model: al('model'), tarih: al('tarih'), yil: al('yil'), sapma: al('sapma'), anlatir: al('anlatir') };
     p.kabul = (Array.isArray(veri.kabul) ? veri.kabul : []).map((x) => bosluk(x).toLocaleUpperCase('tr')).filter(Boolean);
     p.marka = al('marka').toLocaleUpperCase('tr');
     p.firmalar = p.marka ? [p.marka, ...(Array.isArray(veri.firmalar) ? veri.firmalar : [])].map(firmaKodu).filter(Boolean) : [];
     return p.model && tarihMi(p.tarih) && /^\d{4}$/.test(p.yil) ? p : null;
   }
 
-  /** topla'nın çıktısı ikiye ayrılır: gerçek makineler ve paketler (tanımı m.paket; tanım dosyası yoksa null).
-      kayitlar: birlestir çıktısı (tanımlar oradan okunur) */
-  function paketleriAyir(hepsi, kayitlar) {
-    const tanimlar = new Map();
-    for (const k of kayitlar) {
-      const seri = paketSerisi(k.uygulama, k.yol);
-      if (seri) tanimlar.set(seri, paketCoz(k.icerik, seri));
-    }
-    const paketler = hepsi.filter(paketMi).map((m) => Object.assign(m, { paket: tanimlar.get(m.seri) || null }));
-    return { makineler: hepsi.filter((m) => !paketMi(m)), paketler: paketler.sort((a, b) => a.seri.localeCompare(b.seri)) };
+  /** topla'nın çıktısı ikiye ayrılır: gerçek makineler ve paketler (m.paket: tanımı; okunamıyorsa null) */
+  function paketleriAyir(hepsi) {
+    return { makineler: hepsi.filter((m) => !paketMi(m)), paketler: hepsi.filter(paketMi).sort((a, b) => a.seri.localeCompare(b.seri, 'tr', { numeric: true })) };
   }
 
   /** Müşterinin tam adı, belgelerdeki yazımlardan: firma koduna uyanların en çok yazılanı. Yalnız kod biliniyorsa ''
@@ -407,11 +411,18 @@
    *   belge: { id, uygulama, tur, ad, anahtar, seri, ac, yerel, uzak, bekliyor, zaman, dosyalar: [{ yol, sha, boyut }] }
    *   musteri: müşterinin tam adı (biliniyorsa) · kayit: makine kaydı ya da null · kayitBelgesi: kaydın dosyası, belge
    *   biçiminde (denetim ve karşılaştırma ekranı okur, düzeltir) · kayitBozuk: kayıt dosyası var ama okunamıyor
+   *   Standart paketler de listededir (paketleriAyir ayırır): seri paketin adıdır, paket tanımı (okunamıyorsa null). Tanım
+   *   dosyası olmayan paket adı (yalnız modelle adlanmış klasör) listeye girmez
    */
   function topla(kayitlar) {
     const belgeler = new Map();
     const yanlar = []; // [belge kimliği, dosya]: belgeler bittikten sonra eklenir (sıra önemsiz, ilk dosya belgenin kendisidir)
     const kayitDosyalari = new Map(); // seri → { kayit, belge }
+    const tanimlar = new Map(); // paketin adı → tanımı
+    for (const k of kayitlar) {
+      const ad = paketTanimi(k.uygulama, k.yol);
+      if (ad) tanimlar.set(ad, paketCoz(k.icerik, ad));
+    }
     for (const k of kayitlar) {
       const kayitli = kayitSerisi(k.uygulama, k.yol);
       if (kayitli) {
@@ -423,7 +434,7 @@
         continue;
       }
       const e = eslestir(k.uygulama, k.yol, k.icerik);
-      if (!e) continue;
+      if (!e || (e.paket && !tanimlar.has(e.seri))) continue;
       const id = `${k.uygulama}|${e.tur}|${e.anahtar}`;
       if (e.yan) { yanlar.push([id, k]); continue; }
       let b = belgeler.get(id);
@@ -473,9 +484,10 @@
       const dosya = kayitDosyalari.get(m.seri) || null;
       const kayit = dosya ? dosya.kayit : null;
       const firma = (kayit && kayit.firma) || oyla(firmalar.map(firmaKodu)); // eski yazımlar (ORNEKFIRMA, Ornekf) aynı koda düşer
+      const paket = tanimlar.get(m.seri) || null;
       out.push({
         seri: m.seri,
-        model: (kayit && kayit.model) || oyla(modeller),
+        model: (kayit && kayit.model) || (paket ? paket.model : oyla(modeller)),
         firma,
         musteri: (kayit && kayit.musteri) || tamAdSec(adlar.map((b) => (b.icerikAd ? b.icerikAd.firma : '')), firma),
         belgeler: m.belgeler,
@@ -484,7 +496,8 @@
         son: m.belgeler.reduce((n, b) => Math.max(n, b.zaman || 0), 0) || kayitZamani(kayit),
         kayit,
         kayitBelgesi: kayit ? dosya.belge : null,
-        kayitBozuk: !!dosya && !kayit
+        kayitBozuk: !!dosya && !kayit,
+        ...(tanimlar.has(m.seri) ? { paket } : {})
       });
     }
     return out;
@@ -658,9 +671,10 @@
     return bosluk(String(s == null ? '' : s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')).replace(/[. ]+$/, '');
   }
 
-  /** Makinenin adı: "<seri>-<FİRMA>-<MODEL>" (makine kaydından, kaydı yoksa proje klasör adlarından; boş olan atlanır) */
+  /** Makinenin adı: "<seri>-<FİRMA>-<MODEL>" (makine kaydından, kaydı yoksa proje klasör adlarından; boş olan atlanır).
+      Standart paketinki kendi adıdır */
   function makineAdi(m) {
-    return dosyaTemizle([m.seri, m.firma, m.model].filter(Boolean).join('-'));
+    return paketMi(m) ? m.seri : dosyaTemizle([m.seri, m.firma, m.model].filter(Boolean).join('-'));
   }
 
   /** Toplu PDF'in klasörü: "<seri>-<FİRMA>-<MODEL> TECHNICAL DOCUMENTS" */
@@ -691,6 +705,6 @@
     GRUPLAR, TURLER, TUR, KURALLAR, seriBul, adCoz, icerikCoz, eslestir, yanMi, seriIcerikGerekir, icerikOkunur, birlestir, topla, sirala, ara, oyla,
     dosyaTemizle, makineAdi, topluKlasorAdi, topluPlan, firmaKodu, FIRMA_EN, modelGrubu, grupla, gorunumMu, gorunumYolu, kartResimleri,
     KAYIT, kayitYolu, kayitSerisi, kayitCoz, kayitMetni, kayitHatalari, kayitZamani, kimlik, belgeBul, denetlenenler, kayitMi,
-    PAKET_MUSTERI, PAKET_FIRMA, paketSerisi, paketMi, paketCoz, paketleriAyir
+    PAKET_MUSTERI, paketTanimi, paketMi, paketKodu, paketCoz, paketleriAyir
   };
 });

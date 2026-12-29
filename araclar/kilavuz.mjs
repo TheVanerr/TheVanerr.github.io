@@ -5,7 +5,7 @@
      --yaz   DATA'daki boş anahtarlara sahibinden gelen değerler yazılır (yalnız bu makinenin DATA dosyası; dolu ve
              farklı değerlere dokunulmaz, ekrandaki listede kalır; commit yapılmaz).
      --fark  temel alınacak makine (aynı model; verilmezse kılavuzu olan aynı modeldeki en yeni makine): künye, BOM ve
-             DATA farkı. Yeni makinenin kılavuzu temelin kılavuzundan yalnız farklar değiştirilerek yazılır.
+             DATA farkı. Standart paket de olur: adı yazılır ("KBN 1B P OTO 1350"). Yeni makinenin kılavuzu temelin kılavuzundan yalnız farklar değiştirilerek yazılır.
      --json  sonuç JSON olarak. Belgeler yalnız okunur. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +23,7 @@ const argv = process.argv.slice(2);
 const YAZ = argv.includes('--yaz');
 const JSONLA = argv.includes('--json');
 const VERI = veriKlasoru(argv);
-const seri = argv.find((a, i) => /^\d{7}$/.test(a) && argv[i - 1] !== '--veri' && argv[i - 1] !== '--fark');
+const seri = argv.find((a, i) => (/^\d{7}$/.test(a) || M.paketMi({ seri: a })) && argv[i - 1] !== '--veri' && argv[i - 1] !== '--fark');
 const farkSeri = argv.includes('--fark') ? argv[argv.indexOf('--fark') + 1] : null;
 if (!seri) {
   console.error('Kullanım: node araclar/kilavuz.mjs <seri> [--yaz] [--json] [--veri <klasör>]');

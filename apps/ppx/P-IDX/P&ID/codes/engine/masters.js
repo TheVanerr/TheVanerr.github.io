@@ -2,7 +2,7 @@
    LYM (950, 1150, 1350), LYM 1500 ve KBN 1B (bütün boylar). templates.js seçilen opsiyonlarla süzer.
    Öğedeki "ops": öğe bu opsiyonlardan biri seçiliyse çizilir; "ops" yoksa standarttır. Hattın opsiyonu uçlarından çıkar:
    ucu çizilmeyen hat da çizilmez. Standart paketlerin P&ID'leri de bu çizimlerin bütün opsiyonlu hâlidir
-   (docx-veri: 02000xx, 03000xx): burada bir şey değişirse o paketler de yeniden yazılır. */
+   (docx-veri: LYM ve KBN 1B paketleri): burada bir şey değişirse o paketler de yeniden yazılır. */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) module.exports = factory();
   else root.PidMasters = factory();

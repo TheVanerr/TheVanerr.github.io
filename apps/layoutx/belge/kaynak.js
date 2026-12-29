@@ -648,12 +648,13 @@ ${js}
   }
 
   /* Çıktı adı (uzantısız), DOCX'in ortak biçimi: "<proje klasörü> INSTALLATION LAYOUT". Klasör "<seri>-<FİRMA KODU>-<MODEL>";
-     eski, yalnız modelle adlanmış klasörde ad seri, müşterinin firma kodu ve modelden kurulur. Dil ve bölüm seçimi adı değiştirmez. */
+     eski, yalnız modelle adlanmış klasörde ad seri, müşterinin firma kodu ve modelden kurulur. Standart paketin klasörü de
+     modelle adlanır, seri numarası yerinde onun tireli hâli yazar: ad olduğu gibi kalır. Dil ve bölüm seçimi adı değiştirmez. */
   const OUT_DOC = 'INSTALLATION LAYOUT';
   function outName(m) {
     m = m || {};
     let base = str(m.proje).trim();
-    if (!/^\d{7}-/.test(base)) {
+    if (!/^\d{7}-/.test(base) && !(base && base.replace(/ /g, '-') === str(m.seri_no).trim())) {
       const mus = isObj(m.musteri) ? l3(m.musteri)[0] : str(m.musteri);
       base = [str(m.seri_no).trim(), firmaKodu(mus), str(m.model).trim()].filter(Boolean).join('-') || base || 'Layout';
     }

@@ -111,6 +111,20 @@ test('yol kuralları: her uygulamanın belgesi ve açılış adresi', () => {
   assert.strictEqual(e('bilinmeyen', 'projects/1234567/'), null);
 });
 
+test('standart paket: klasörü düz modeldir; layout klasörü makinenin de olabilir, içindeki seri numarası esastır', () => {
+  const e = C.eslestir;
+  const p = e('rax', 'projects/KBN 1B P OTO 1350/00-proje.md');
+  assert.deepStrictEqual([p.seri, p.firma, p.model, p.paket], ['KBN 1B P OTO 1350', '', '', true]);
+  for (const ad of ['kbn-1b', 'KBN', 'README', 'YARIM-KBN 1B 1350', 'KBN 1B 1350 kopya']) assert.strictEqual(e('rax', `projects/${ad}/00-proje.md`), null, ad);
+  assert.strictEqual(e('warrantyx', 'ce/KBN 1B 1350.json'), null, 'CE ve garanti belgesi pakette yoktur');
+  const yol = 'projects/KBN 2B 1650/a-layout-veri.json';
+  assert.strictEqual(e('layoutx', yol), null, 'içi okunmadan karar verilmez');
+  assert.ok(C.seriIcerikGerekir('layoutx', yol));
+  assert.deepStrictEqual([e('layoutx', yol, { makine: { seri_no: '1234567' } }).seri, e('layoutx', yol, { makine: { seri_no: 'KBN-2B-1650' } }).seri], ['1234567', 'KBN 2B 1650']);
+  assert.strictEqual(C.paketTanimi('docx', 'paketler/KBN 1B P OTO 1350.json'), 'KBN 1B P OTO 1350');
+  assert.strictEqual(C.paketTanimi('docx', 'paketler/not.json'), null);
+});
+
 test('birleştirme: yerelde silinen ve başka cihazda silinen dosya görünmez', () => {
   const yerel = new Map([
     ['a', { tabanli: true }],

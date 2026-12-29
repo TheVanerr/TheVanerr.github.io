@@ -67,11 +67,12 @@
   const PDF_DOC = { risk: 'RISK ASSESSMENT REPORT', lvd: 'LVD TEST REPORT' };
   const fileSafe = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-').replace(/\s+/g, ' ').trim();
   /** Proje klasör adı <seri>-<FİRMA>-<MODEL>; sonEk: sondaki sıra eki (-01, LVD yeniden test) atılır.
-      Adda 7 haneli seri yoksa [seri, müşteri, model] alanlarından kurulur (boş olan atlanır; müşteri firma koduna iner). */
+      Adda 7 haneli seri yoksa [seri, müşteri, model] alanlarından kurulur (boş olan atlanır; müşteri firma koduna iner).
+      Standart paketin adı modelidir ("KBN 1B 1350"), belgesindeki no da onun tireli hâli: ad olduğu gibi kalır. */
   function pdfBase(folder, fields, sonEk) {
     let f = fileSafe(folder);
     if (sonEk) f = f.replace(/\s*-\s*[0-9]{1,2}$/, '');
-    if (/(?:^|[^0-9])[0-9]{7}(?![0-9])/.test(f)) return f;
+    if (/(?:^|[^0-9])[0-9]{7}(?![0-9])/.test(f) || (f && f.replace(/ /g, '-') === String((fields || [])[0] || ''))) return f;
     const k = (fields || []).map((v, i) => (i === 1 ? firmaKodu(v) : fileSafe(v))).filter(Boolean).join('-');
     return k || f || 'rapor';
   }

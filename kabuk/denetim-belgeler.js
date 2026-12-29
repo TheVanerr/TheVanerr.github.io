@@ -1167,7 +1167,7 @@
     olgular.sort((a, b) => s(a.belge) - s(b.belge));
     // Standart pakette test sonucu olmaz: makineye tanımlanırken kalite formundan yazılır (kabuk/paket.js)
     const ic = M.paketMi(makine) ? icBulgular.filter((x) => !x.sonucsuz) : icBulgular;
-    const bulgular = C.karsilastir(olgular, { seri: makine.seri, bulgular: ic });
+    const bulgular = C.karsilastir(olgular, { seri: M.paketMi(makine) ? C.sikistir(makine.seri) : makine.seri, bulgular: ic });
     return { bulgular, olgular, belgeler };
   }
 

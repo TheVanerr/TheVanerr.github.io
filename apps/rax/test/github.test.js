@@ -339,5 +339,6 @@ test('yeni klasör adı: <iş no>-<FİRMA KODU>-<MODEL>; makine raporu <iş no>-
   // Eski adlı klasör olduğu gibi PDF adı olur; adında seri yoksa alanlardan, müşteri firma koduna iner
   assert.equal(U.pdfName(U.pdfBase('1234567-ORNEKFIRMA-MAKINE 1', ['1234567', 'Örnek Firma', 'MAKINE 1']), 'risk'), '1234567-ORNEKFIRMA-MAKINE 1 RISK ASSESSMENT REPORT.pdf');
   assert.equal(U.pdfName(U.pdfBase('makine1', ['1234567', 'Örnek Firma GmbH', 'MAKINE 1']), 'risk'), '1234567-ORNEKF-MAKINE 1 RISK ASSESSMENT REPORT.pdf');
+  assert.equal(U.pdfName(U.pdfBase('MAKINE 1', ['MAKINE-1', 'STANDART PAKET', 'MAKINE 1']), 'risk'), 'MAKINE 1 RISK ASSESSMENT REPORT.pdf', 'standart paket');
   assert.equal(U.pdfName(U.pdfBase('1234567-ORNEKF-MAKINE 1-01', [], true), 'lvd'), '1234567-ORNEKF-MAKINE 1 LVD TEST REPORT.pdf');
 });

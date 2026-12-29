@@ -117,7 +117,9 @@ test('adı seri numarasız layout dosyadaki seriyle makineye bağlanır', () => 
   assert.strictEqual(e.seri, '1234567');
   assert.strictEqual(e.model, 'KBN 1B 1850');
   assert.strictEqual(e.firma, 'ORNEK');
-  assert.strictEqual(M.eslestir('layoutx', LAYOUT_YOLU, { makine: { seri_no: '' } }), null, 'şablon layout (serisiz) makineye bağlanmaz');
+  const serisiz = { makine: { seri_no: '' } };
+  assert.strictEqual(M.eslestir('layoutx', LAYOUT_YOLU, serisiz).paket, true, 'serisiz layout yalnız standart paket adayıdır');
+  assert.deepStrictEqual(M.topla([{ uygulama: 'layoutx', yol: LAYOUT_YOLU, icerik: serisiz }]), [], 'paketin tanımı yoksa makineye bağlanmaz');
   const { makine } = ornek();
   assert.ok(makine.belgeler.some((b) => b.tur === 'layout' && b.ad === 'KBN 1B 1850'), 'makinenin belgeleri arasında');
   // Depodaki içerikten de (bu cihazda kopya yokken)

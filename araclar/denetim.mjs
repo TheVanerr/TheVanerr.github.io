@@ -2,7 +2,7 @@
    arasındaki çelişkileri listeler. Makine sayfasındaki denetimle aynı kod çalışır (kabuk/denetim-cekirdek.js,
    kabuk/denetim-belgeler.js); belgeler yalnız okunur.
    Kullanım:  node araclar/denetim.mjs [seri ...] [--veri <klasör>] [--json] [--olgular]
-     seri verilmezse bütün makinelerin özeti yazılır.
+     seri verilmezse bütün makinelerin özeti yazılır. Standart pakette seri yerine paketin adı: "KBN 1B P OTO 1350".
      Veri klasörü: --veri, DOCX_VERI ortam değişkeni ya da docx'in yanındaki docx-veri. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +16,7 @@ const D = require(path.join(ROOT, 'kabuk/denetim-belgeler.js'));
 const argv = process.argv.slice(2);
 const secenek = { json: argv.includes('--json'), olgular: argv.includes('--olgular') };
 const VERI = veriKlasoru(argv);
-const seriler = argv.filter((a, i) => /^\d{7}$/.test(a) && argv[i - 1] !== '--veri');
+const seriler = argv.filter((a, i) => (/^\d{7}$/.test(a) || M.paketMi({ seri: a })) && argv[i - 1] !== '--veri');
 
 if (!fs.existsSync(VERI)) {
   console.error(`Veri klasörü yok: ${VERI}\n--veri <klasör> ya da DOCX_VERI ile verin.`);

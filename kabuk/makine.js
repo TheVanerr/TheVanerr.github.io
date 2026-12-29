@@ -9,8 +9,9 @@
    Uygulamaların veritabanına yazılmaz; var olmayan veritabanı oluşturulmaz. Yol kuralları: kabuk/makine-cekirdek.js
    Makine kaydı (docx-veri/docx/makineler/<seri>.json; ekranı kabuk/kayit.js): makinenin kimliği tek yerde. Belge değildir;
    varsa başlıktaki model ve firma ondan gelir, denetime kimliğin sahibi olarak girer. Belgesi olmayan makine de listededir.
-   Standart paket (makine-cekirdek > PAKET; penceresi kabuk/paket.js): standart makinenin hazır belge seti. Listede ve sayılarda
-   yoktur; listenin altından kendi sayfası açılır (Belgeler, Denetim).
+   Standart paket (makine-cekirdek > PAKET; penceresi kabuk/paket.js): standart makinenin hazır belge seti. Seri numarası
+   yoktur, adı makinenin modelidir (kodda seri, paketin adıdır). Listede ve sayılarda yoktur; listenin altından kendi sayfası
+   açılır (Belgeler, Denetim).
    Belgenin zamanı depodaki son kaydıdır (commit; degisimleriOku), gönderilmemiş değişiklik varsa onun zamanı. Ana ekran
    (kabuk/masa.js) aynı makineleri buradan okur, kendi taraması yoktur.
    Denetim sekmesi: belgeler aynı kaynaklardan okunur, belgeler arası çelişkiler madde madde sıralanır
@@ -80,9 +81,8 @@
   const hepsi = () => makineler.concat(paketler);
   /** Makine ya da standart paket; bilinmiyorsa null */
   const makineBul = (seri) => hepsi().find((x) => x.seri === seri) || null;
-  const paketAdi = (p) => (p.paket ? p.paket.ad : p.model || p.seri);
-  /** İzde ve pencere adında serinin yanında yazan */
-  const modelYazisi = (m) => (C.paketMi(m) ? `${paketAdi(m)} standart paketi` : m.model || '');
+  /** İzde ve pencere adında serinin (pakette adının) yanında yazan */
+  const modelYazisi = (m) => (C.paketMi(m) ? 'Standart paket' : m.model || '');
 
   /* ─── Yardımcılar ──────────────────────────────────────── */
 
@@ -294,7 +294,7 @@
     }
     const yollar = new Map();
     yollar.gorunumler = new Map(); // LayoutX: kart resimleri (views/view_iso.png) → { sha, boyut }
-    const tanimMi = (yol) => !!(C.kayitSerisi(k.uygulama, yol) || C.paketSerisi(k.uygulama, yol));
+    const tanimMi = (yol) => !!(C.kayitSerisi(k.uygulama, yol) || C.paketTanimi(k.uygulama, yol));
     const icindenOkunan = []; // içeriği de gereken küçük dosyalar: makine kaydı, paketin tanımı, seri numarası yalnız içinde yazan layout
     for (const e of (agac && agac.tree) || []) {
       if (e.type !== 'blob') continue;
@@ -526,7 +526,7 @@
       const uzak = k.kayit ? denemelerle(d.uzak) : d.uzak || (k.uygulama === KILAVUZ ? inmeyenKilavuzlar() : null);
       kayitlar.push(...C.birlestir(k.uygulama, d.yerel, uzak));
     }
-    ({ makineler, paketler } = C.paketleriAyir(C.topla(kayitlar), kayitlar));
+    ({ makineler, paketler } = C.paketleriAyir(C.topla(kayitlar)));
     if (!MC) return;
     // Bu tarayıcıda ilk açılış: depodaki kayıtlar okunana kadar bu cihazdaki kopyanın (indirme) zamanı tarih diye yazılmaz
     if (!zamanlar) {
@@ -582,7 +582,7 @@
       const e = yerel.has(yol) ? null : C.eslestir(KILAVUZ, yol);
       if (!e) continue;
       const k = kayitlar.get(C.kayitYolu(e.seri));
-      if ((k && k.icerik && k.icerik.paket) || C.paketMi({ seri: e.seri, firma: C.adCoz(ad).firma })) out.set(yol, { sha, boyut: 0 });
+      if ((k && k.icerik && k.icerik.paket) || C.paketMi(e)) out.set(yol, { sha, boyut: 0 });
     }
     return out.size ? out : null;
   }
@@ -1049,8 +1049,8 @@
     const kap = $('mkPaketler');
     kap.hidden = !paketler.length;
     kap.replaceChildren(el('span', 'mk-kaynaklar-ad', 'Standart paketler'), ...paketler.map((p) => {
-      const a = el('a', 'cip mk-kaynak', paketAdi(p));
-      a.href = `#makine/${p.seri}`;
+      const a = el('a', 'cip mk-kaynak', p.seri);
+      a.href = `#makine/${encodeURIComponent(p.seri)}`;
       a.title = 'Paketin belgelerini aç';
       return a;
     }));
@@ -1416,7 +1416,7 @@
     // Seri numarasından tahmin edilen modelin görünüşü başlıkta gösterilmez: burada makinenin kendisi beklenir
     if (r && r.benzer !== 'tahmin') bas.appendChild(resimAlani(r, 'LayoutX görünüşü (STEP modelinden)'));
     const ad = el('div', 'mk-bas-ad');
-    ad.appendChild(el('h1', 'mk-baslik', paket ? paketAdi(m) : m.seri));
+    ad.appendChild(el('h1', 'mk-baslik', m.seri));
     const alt = el('div', 'mk-detay-alt');
     alt.appendChild(el('strong', '', paket ? 'Standart paket' : m.model || 'Model yazılmamış'));
     if (paket) alt.appendChild(el('span', '', m.paket ? m.paket.anlatir : 'Paketin tanımı okunamadı: makinelere tanımlanamaz'));
@@ -2986,7 +2986,7 @@
   /** giris: sayfaya başka bir yerden gelindi (uygulamadan, ana ekrandan). Liste ile makine arasında gezinmek değil.
       yer: { sekme: adreste yazan sekme ('' yok), donus: uygulamadan (belgeden) geri gelindi } */
   function goster(seri, giris, yer) {
-    const yeni = /^[0-9]{7}$/.test(seri || '') ? seri : null;
+    const yeni = /^[0-9]{7}$/.test(seri || '') || C.paketMi({ seri }) ? seri : null;
     if (yeni !== gorunen && gorunen === null) listeYeri = $('makine').scrollTop;
     // Sekme adreste yazmıyorsa: belgeden aynı makineye dönüşte kalınan sekme, listeden ya da ana ekrandan gelince ilk sekme
     const y = yer || {};

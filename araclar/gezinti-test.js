@@ -30,6 +30,9 @@ test('adres çözümü: ana ekran, makine listesi, makine, uygulama', () => {
 test('adres çözümü: tanınmayan adres ana ekran, geçersiz seri makine listesi, kodlanmış adres çözülür', () => {
   assert.strictEqual(G.cozumle('#yok-boyle', var_).tur, 'ana');
   assert.strictEqual(G.cozumle('#%E0%A4%A', var_).tur, 'ana', 'bozuk kodlama');
+  // Standart paketin sayfası: adres paketin adıyla
+  for (const h of ['#makine/KBN%201B%201350', '#makine/KBN 1B 1350']) assert.deepStrictEqual(G.cozumle(h, var_), { tur: 'makine', seri: 'KBN 1B 1350', id: 'makine' });
+  assert.strictEqual(G.adresi({ tur: 'makine', seri: 'KBN 1B 1350', sekme: 'denetim' }), '#makine/KBN%201B%201350/denetim');
   assert.deepStrictEqual(G.cozumle('#makine/12345', var_), { tur: 'makine', seri: '', id: 'makine' });
   assert.deepStrictEqual(G.cozumle('#makine/abc/def', var_), { tur: 'makine', seri: '', id: 'makine' });
   assert.deepStrictEqual(G.cozumle('#makine%2F1234567', var_), { tur: 'makine', seri: '1234567', id: 'makine' });

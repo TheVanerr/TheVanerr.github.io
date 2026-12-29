@@ -1,8 +1,9 @@
 /* Standart paketin makineye tanımlanması: kurallar (ekranı ve depoya yazması kabuk/paket.js; paketin nasıl tanındığı
    kabuk/makine-cekirdek.js > PAKET). DOM'suz: node araclar/paket-test.js.
    - Eşleşme: makinenin modeli hangi pakete uyar (aile + bölme + boyut; seçenek kelimeleri pakettekilerden fazla olamaz).
-   - Çeviri: paketin dosyalarındaki seri numarası, müşteri, model, tarih, yıl ve klasör adı makineninkilerle değişir; başka
-     hiçbir şey değişmez. Çevrilmiş dosyada paketten iz kalırsa (kalinti) tanımlama yapılmaz.
+   - Çeviri: paketin dosyalarındaki klasör adı, seri numarası yerinde duran model kodu ("KBN-1B-P-OTO-1350"), müşteri, model,
+     tarih ve yıl makineninkilerle değişir; başka hiçbir şey değişmez. Çevrilmiş dosyada paketten iz kalırsa (yolKalintisi,
+     kalinti) tanımlama yapılmaz.
    - Test sonuçları: LVD ölçümleri ve fonksiyon kontrolleri KaliteX kalite formundan; LVD raporuna ve risk analizinin ölçüm ile
      validasyon dosyalarına yazılır. Yalnız boş hücre dolar, kanıtı olmayan satır boş kalır.
    - CE uygunluk beyanı ve garanti belgesi sevk tarihinden (WarrantyX'in kendi kurallarıyla: apps/warrantyx/codes/kayit.js). */
@@ -67,11 +68,12 @@
     });
     return uyanlar.find((p) => p.paket.marka) || uyanlar[0] || null;
   }
-  /** Makinenin serisindeki paketler (uyan yoksa nedenini anlatmak için). Modeli yazılmamış makinede seri numarasının ilk iki
-      rakamından: paketin seri numarası da kendi serisininkiyle başlar */
+  /** Seri numarasının ilk iki rakamı → makinenin ailesi (paketi olan aileler) */
+  const SERI_AILESI = { '02': 'LYM', '03': 'KBN', 20: 'MST' };
+  /** Makinenin serisindeki paketler (uyan yoksa nedenini anlatmak için). Modeli yazılmamış makinede ailesi seri numarasından */
   function serininPaketleri(m, paketler) {
     const tanimli = paketler.filter((p) => p.paket);
-    if (!bosluk(m.model)) return tanimli.filter((p) => p.seri.slice(0, 2) === m.seri.slice(0, 2));
+    if (!bosluk(m.model)) return tanimli.filter((p) => modelBol(p.paket.model).aile === SERI_AILESI[m.seri.slice(0, 2)]);
     const x = modelBol(m.model);
     return x.aile ? tanimli.filter((p) => { const y = modelBol(p.paket.model); return y.aile === x.aile && ayni(x.bolme, y.bolme); }) : [];
   }
@@ -84,9 +86,9 @@
   const HARF = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'C', Ğ: 'G', İ: 'I', Ö: 'O', Ş: 'S', Ü: 'U', â: 'a', î: 'i', û: 'u', Â: 'A', Î: 'I', Û: 'U' };
   const tireli = (s) => String(s).replace(/[çğıöşüÇĞİÖŞÜâîûÂÎÛ]/g, (c) => HARF[c]).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-  /** Paketin belgelerinde yazan kimlik */
+  /** Paketin belgelerinde yazan kimlik. seri: paketin adı (klasörleri) · kod: belgelerde seri numarasının yerinde duran */
   function kaynakKimlik(p) {
-    return { seri: p.seri, firma: C.PAKET_FIRMA, musteri: C.PAKET_MUSTERI, model: p.paket.model, tarih: p.paket.tarih, yil: p.paket.yil };
+    return { seri: p.seri, kod: C.paketKodu(p.seri), musteri: C.PAKET_MUSTERI, model: p.paket.model, tarih: p.paket.tarih, yil: p.paket.yil };
   }
 
   /**
@@ -120,11 +122,20 @@
     return String(deger).replace(/\|/g, '/'); // markdown tablosunda | sütun ayırır
   }
 
-  /** Klasör adının geçtiği yol: klasörün kendisi, içindeki "<ad> DATA", LayoutX'in tireli küçük harfli dosya adı */
+  /* Paketin klasör adı makinenin modeliyle aynıdır; klasörün adı olduğu yerinden anlaşılır: belge adının başında
+     ("<ad> ELECTRICAL SCHEMATIC"), "projects/<ad>" yolunda ve klasör adı yazan alanda. Öbür yerlerdeki modeldir */
+  const kacir = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const BELGE_ADLARI = C.TURLER.map((t) => t.pdf).filter(Boolean).map(kacir).join('|');
+  const klasorYerleri = (ad) => new RegExp(`((?:^|[^A-Za-z0-9_])projects/|^proje_adi:[ \\t]*['"]?|"(?:proje|pidProje|_yorum)"\\s*:\\s*")${kacir(ad)}(?![\\p{L}\\p{N}])|${kacir(ad)}(?= (?:${BELGE_ADLARI})(?![\\p{L}\\p{N}]))`, 'gmu');
+
+  /** Klasör adının geçtiği yol: klasörün kendisi, içindeki "<ad> DATA" ve "<ad> <belge adı>…", LayoutX'in tireli küçük harfli
+      dosya adı */
   function yolCevir(yol, K, H) {
     const a = klasorAdi(K);
     const b = klasorAdi(H);
-    return yerine(yerine(yol, a, b), tireli(a).toLowerCase(), tireli(b).toLowerCase());
+    const kucuk = `${tireli(a).toLowerCase()}-layout`;
+    const adli = new RegExp(`^${kacir(a)}(?=$| (?:DATA$|(?:${BELGE_ADLARI})(?![\\p{L}\\p{N}])))`, 'u');
+    return yol.split('/').map((s) => (s.startsWith(kucuk) ? `${tireli(b).toLowerCase()}-layout${s.slice(kucuk.length)}` : s.replace(adli, () => b))).join('/');
   }
 
   /** BOMX projesi: makinenin adı parça adlarında da geçer ("… LYM 950 …" stok adıdır), o yüzden yalnız kimlik alanları değişir */
@@ -135,14 +146,14 @@
     const girinti = (/^\{\r?\n( +)"/.exec(metin) || ['', ''])[1].length;
     const out = JSON.stringify(j, null, girinti || undefined);
     // Alanların yazılma anları: BOMX eşitlerken yeni yazılanı seçer, paketin eski anları kalırsa makinedeki düzeltme kaybolur
-    return yerine(out, K.seri, H.seri).replace(/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\b/g, simdi) + (/\n$/.test(metin) ? '\n' : '');
+    return out.replace(/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\b/g, simdi) + (/\n$/.test(metin) ? '\n' : '');
   }
 
   /** Elektrik şeması projesi: PDF'ler aynen bağlanır, o yüzden yalnız kimlik ve çıktı adları değişir; tarih kapakta basılı olandır */
   function semaCevir(metin, K, H) {
     const j = JSON.parse(metin.replace(/^\ufeff/, ''));
     Object.assign(j, { seri: H.seri, firma: H.firma, model: H.model });
-    for (const c of j.ciktilar || []) c.ad = yerine(String(c.ad), klasorAdi(K), klasorAdi(H));
+    for (const c of j.ciktilar || []) c.ad = yolCevir(String(c.ad), K, H);
     return JSON.stringify(j, null, 1) + (/\n$/.test(metin) ? '\n' : '');
   }
 
@@ -154,29 +165,40 @@
     if (tur === 'bom' && /\/proje\.json$/.test(yol)) return bomCevir(metin, K, H, simdi);
     if (tur === 'sema' && /\/proje\.json$/.test(yol)) return semaCevir(metin, K, H);
     const y = (d) => yazim(yol, d);
-    const a = klasorAdi(K);
     const b = klasorAdi(H);
+    // Makinenin klasör adı, dosya adı ve seri numarası sona kadar yer tutucuyla durur: içlerinde paketin modeli geçebilir
+    const TUTUCU = { '\u0001': y(b), '\u0002': y(tireli(b)), '\u0003': H.seri, '\u0004': riskYolu || '' };
     let s = metin;
-    if (tur === 'lvd' && riskYolu) s = s.replace(/^(risk analizi:[ \t]*).*?(?=\r?$)/m, (h, ad) => ad + riskYolu);
-    s = yerine(s, y(a), y(b));
-    s = yerine(s, y(tireli(a)), y(tireli(b)));
-    s = yerine(s, y(tireli(a).toLowerCase()), y(tireli(b).toLowerCase()));
-    if (tur === 'layout') s = s.replace(/( verisi) — standart paket\./, '$1.');
+    if (tur === 'lvd' && riskYolu) s = s.replace(/^(risk analizi:[ \t]*).*?(?=\r?$)/m, '$1\u0004');
+    s = s.replace(klasorYerleri(y(klasorAdi(K))), (h, once) => `${once || ''}\u0001`);
+    if (tur === 'layout') s = yerine(s, `"${tireli(klasorAdi(K))}-Layout"`, '"\u0002-Layout"').replace(/( verisi) — standart paket\./, '$1.');
+    s = s.replace(kodYerleri(K), '\u0003');
+    if (/tip-etiketi[^/]*\.svg$/.test(yol)) s = yerine(s, '>—<', '>\u0003<'); // paketin etiketinde seri numarası boştur
     s = yerine(s, y(K.musteri), y(H.musteri));
-    s = s.replace(new RegExp(`${y(K.model).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`, 'g'), () => y(H.model));
-    s = yerine(s, K.seri, H.seri);
+    s = s.replace(new RegExp(`${kacir(y(K.model))}(?!\\d)`, 'g'), () => y(H.model));
     s = yerine(yerine(s, tarihTr(K.tarih), tarihTr(H.tarih)), K.tarih, H.tarih);
     // Yıl yalnız kendi alanında: makine verisi, belge başlığı, tip etiketi resmi
     s = s.replace(/^(Üretim yılı:[ \t]*)\d{4}(?=[ \t]*\r?$)/m, (h, ad) => ad + H.yil);
     if (/\.md$/.test(yol)) s = s.replace(/^(yil:[ \t]*)\d{4}(?=[ \t]*\r?$)/m, (h, ad) => ad + H.yil);
     if (/tip-etiketi[^/]*\.svg$/.test(yol)) s = yerine(s, `>${K.yil}<`, `>${H.yil}<`);
-    return s;
+    return s.replace(/[\u0001-\u0004]/g, (c) => TUTUCU[c]);
   }
 
-  /** Çevrilmiş metinde kalan paket izi; yoksa '' */
-  function kalinti(metin, K) {
-    const m = new RegExp(`${K.seri}|${C.PAKET_FIRMA}-|${C.PAKET_FIRMA.toLowerCase()}-|${C.PAKET_MUSTERI}|— standart paket\\.`).exec(metin);
-    return m ? m[0] : '';
+  /** Belgelerde seri numarasının yerinde duran model kodu */
+  const kodYerleri = (K) => new RegExp(`(?<![\\p{L}\\p{N}])${K.kod}(?![\\p{L}\\p{N}])`, 'gu');
+
+  /** Çevrilmiş yolda kalan paket klasörü ya da dosya adı; yoksa '' */
+  const yolKalintisi = (yol, K) => (yol.split('/').some((s) => s === K.seri || s.startsWith(`${K.seri} DATA`)) ? K.seri : '');
+
+  /** Çevrilmiş metinde kalan paket izi; yoksa ''. Makinenin klasör adında paketin modeli geçebilir, o iz değildir. Parça
+      listesinin (bom) kimlik alanları tek tek yazılır, parça adındaki model de iz sayılmaz */
+  function kalinti(metin, K, H, tur) {
+    const b = H ? klasorAdi(H) : '';
+    const s = b ? yerine(yerine(metin, b, ''), tireli(b), '') : metin;
+    const m = (tur === 'bom' ? null : kodYerleri(K).exec(s)) || new RegExp(`${C.PAKET_MUSTERI}|— standart paket\\.`).exec(s);
+    if (m) return m[0];
+    const k = klasorYerleri(K.seri).exec(s);
+    return k ? k[0].trim() : '';
   }
 
   /* ─── Kalite formu (KaliteX) ───────────────────────────── */
@@ -506,7 +528,7 @@
   return {
     KLASORLER, TARIHTEN, OLCUMLER, OLCUM_FOTOSU,
     paketTurleri, eksikler, modelAyir, paketBul, serininPaketleri,
-    klasorAdi, tarihTr, kaynakKimlik, hedefKimlik, kimlikEksigi, metinMi, yolCevir, cevir, kalinti,
+    klasorAdi, tarihTr, kaynakKimlik, hedefKimlik, kimlikEksigi, metinMi, yolCevir, cevir, yolKalintisi, kalinti,
     formCoz, arsivdekiFormlar, sonForm, olcumDurumu, raporOlcumleri, ekranPayi, olcumler, kontrolSonucu, atolyeSaati, degerYaz,
     olcumYaz, kontrolYaz, validasyonYaz, tarihIlerlet, bosOlcum, sonuclariYaz, SONUC_DOSYASI,
     ceBelgesi, garantiBelgesi, makineKaydi, siparisDogrula
