@@ -108,6 +108,26 @@ test('modele uyan paket: aile, bölme ve boyut aynı olmalı; paketin anlatmadı
   for (const m of ['', 'KBN', 'KBN 1B', 'KBN 1B 1500', 'KBN 2B 1350', 'KBN 1B E 1350', 'KBN 1B 1350 PRO', 'LYM 1350']) assert.strictEqual(P.paketBul(m, l), null, m);
 });
 
+test('markalı paket yalnız o markanın makinesine: firma kodundan ya da modeldeki marka adından', () => {
+  const dosyalar = Object.entries(paketDosyalari());
+  const markali = dosyalar.map(([y, x]) => {
+    const metin = String(x).split('1200135').join('1200136');
+    return [y.split('1200135').join('1200136'), y.startsWith('docx/') ? JSON.stringify(Object.assign(JSON.parse(metin), { ad: 'KBN 1B P OTO 1350 ÖRNEKMARKA', marka: 'Örnek Marka'.replace(' ', ''), firmalar: ['Alıcı'] })) : metin];
+  });
+  const l = listele([...dosyalar, ...markali]).paketler;
+  assert.deepStrictEqual(l.map((p) => p.seri), ['1200135', '1200136']);
+  const sec = (model, firma) => { const p = P.paketBul(model, l, firma); return p && p.seri; };
+  assert.strictEqual(sec('KBN 1B 1350'), '1200135');
+  assert.strictEqual(sec('KBN 1B 1350', 'BASKA'), '1200135');
+  assert.strictEqual(sec('KBN 1B 1350', C.firmaKodu('Alıcı Ltd.')), '1200136');
+  assert.strictEqual(sec('KBN 1B 1350', C.firmaKodu('Örnek Marka')), '1200136');
+  assert.strictEqual(sec('KBN 1B 1350', 'ALICIL'), '1200136');
+  assert.strictEqual(sec('KBN 1B 1350', 'ALI'), '1200135');
+  assert.strictEqual(sec('KBN 1B 1350 ÖRNEKMARKA', 'BASKA'), '1200136');
+  assert.strictEqual(sec('KBN 1B E 1350', C.firmaKodu('Alıcı Ltd.')), null);
+  assert.strictEqual(P.paketBul('KBN 1B 1350', l.filter((p) => p.paket.marka)), null, 'markalı paket başkasına verilmez');
+});
+
 test('uyan paket yoksa serinin paketleri söylenir; modeli yazılmamış makinede seri numarasından', () => {
   const l = [ornekPaket()];
   const say = (model, seri = '1234567') => P.serininPaketleri({ model, seri }, l).length;
@@ -177,6 +197,18 @@ test('malzeme listesi: kimlik, tarih ve yazılma anları makinenin; parça adlar
   assert.ok(metin.startsWith('{\n "id"') && metin.endsWith('}\n'));
 });
 
+test('elektrik şeması yalnız paketinde varsa verilir: kimlik ve çıktı adları değişir, kapağın tarihi ve PDF özetleri kalır', () => {
+  const kok = `electricx/SEMA/projeler/${PAD}/`;
+  const proje = { seri: '1200135', firma: 'STANDA', model: 'KBN 1B P OTO 1350', kaynak: { ad: 'KBN.pdf', sha: 'a1' }, ayar: { ad: 'KBN', tarih: '2026-12-01' }, ciktilar: [{ ad: `${PAD} ELECTRICAL SCHEMATIC TR.pdf`, sha: 'b2' }] };
+  const p = listele([...Object.entries(paketDosyalari()), [`${kok}proje.json`, JSON.stringify(proje, null, 1)], [`${kok}${PAD} ELECTRICAL SCHEMATIC TR.pdf`, 'pdf']]).paketler[0];
+  assert.ok(P.paketTurleri(p).includes('sema') && !P.paketTurleri(ornekPaket()).includes('sema'));
+  const ic = `SEMA/projeler/${PAD}/`;
+  const metin = P.cevir('sema', `${ic}proje.json`, JSON.stringify(proje, null, 1), K(), H(), AN);
+  assert.deepStrictEqual(JSON.parse(metin), Object.assign({}, proje, { seri: '1234567', firma: 'ORNEKF', model: 'KBN 1B 1350', ciktilar: [{ ad: `${MAD} ELECTRICAL SCHEMATIC TR.pdf`, sha: 'b2' }] }));
+  assert.strictEqual(P.kalinti(metin, K()), '');
+  assert.strictEqual(P.yolCevir(`${ic}${PAD} ELECTRICAL SCHEMATIC TR.pdf`, K(), H()), `SEMA/projeler/${MAD}/${MAD} ELECTRICAL SCHEMATIC TR.pdf`);
+});
+
 test('çevrilen dosyalarda paketten iz kalmaz; kalan iz bulunur', () => {
   for (const [yol, metin] of Object.entries(paketDosyalari())) {
     const [u, ...r] = yol.split('/');
@@ -232,6 +264,29 @@ test('kontrol sonucu: EVET uygun, hepsi kapsam dışıysa uygulanamaz, HAYIR ve 
   assert.deepStrictEqual([s(['K4011']), s(['K4011'], { K4011: '85' }), s(['K4011'], { K4011: 'EVET' })], ['U', '', 'U']);
 });
 
+test('tek fazlı makine: yalnız rapordaki ölçümler istenir, "L-PE" formda L1-PE satırıdır; termostat sınırı rapordaki sıcaklık', () => {
+  const tek = ['# Ölçümler', '', '## Süreklilik (R_PE)', '| No | Saat | Değer | Nokta | Fotoğraf |', '|---|---|---|---|---|', '| 1 |  |  | kapak |  |', '',
+    '## Yalıtım direnci (R_ISO)', '| Çift | Saat | Değer | Nokta | Fotoğraf |', '|---|---|---|---|---|', '| L-PE |  |  | faz |  |', '|  |  |  | en: phase |  |', '| N-PE |  |  | nötr |  |', '',
+    '## Gerilim testi (HV)', '- durum: uygulanamaz', '| Çift | Saat | U | Değer | Nokta | Fotoğraf |', '|---|---|---|---|---|---|', '',
+    '# Fonksiyon Testleri', '| No | Ref | Test | Beklenen | Sonuç | Tarih | Not |', '|---|---|---|---|---|---|---|', "| F-09 | H-05 | Termostat | Fark ≤ ±3 °C; ayar 45 °C'yi aşamaz |  |  | KaliteX K4011 |", ''].join('\n');
+  const istenen = P.raporOlcumleri(tek);
+  assert.deepStrictEqual(istenen.map((o) => o.kod), ['K3070', 'K3075', 'K3078']);
+  assert.strictEqual(P.raporOlcumleri(LVD.join('\n')).length, 25);
+  assert.strictEqual(P.raporOlcumleri('').length, 25);
+  const uc = Object.fromEntries(P.OLCUMLER.filter((o) => !istenen.includes(o)).map((o) => [o.kod, 'KD']));
+  const yaz = (k4011) => {
+    const f = P.formCoz(form(Object.assign({ K4011: k4011 }, uc), { fotosuz: Object.keys(uc) }));
+    assert.deepStrictEqual([P.olcumDurumu(f).hazir, P.olcumDurumu(f, istenen).metin], [false, 'Kalite formunda 3 LVD ölçümünün hepsi hazır']);
+    return P.sonuclariYaz(new Map([['lvd/x/lvd.md', tek]]), f, P.olcumler(f, undefined, istenen)).get('lvd/x/lvd.md');
+  };
+  const s = yaz('45');
+  assert.match(satir(s, 'L-PE'), /^\| L-PE \| \d\d:\d\d \| >599,9 \| faz \|/);
+  assert.match(satir(s, 'N-PE'), /\| >599,9 \| nötr \|/);
+  assert.match(satir(s, 'F-09'), /\| U \| 07\.12\.2026 \| KaliteX K4011 \|$/);
+  assert.match(satir(yaz('60'), 'F-09'), /aşamaz \|  \|  \| KaliteX K4011 \|$/, '45 °C sınırlı makinede 60 °C uygun sayılmaz');
+  assert.deepStrictEqual(P.bosOlcum(s), { deger: 0, foto: 3 });
+});
+
 test('fotoğrafta test cihazının ekranı turuncu çerçevesinden tanınır', () => {
   const resim = (turuncu) => Uint8ClampedArray.from({ length: 400 }, (x, i) => (Math.floor(i / 4) < turuncu ? [220, 110, 30, 255] : [90, 90, 90, 255])[i % 4]);
   assert.deepStrictEqual([P.ekranPayi(resim(0)), P.ekranPayi(resim(5))], [0, 0.05]);
@@ -281,6 +336,9 @@ test('CE beyanı ve garanti belgesi sevk tarihiyle; imza öbür CE belgelerinink
   const ce = P.ceBelgesi(H(), p.paket, [{ imza: 'imza-1', tarih: '2026-12-01', olusturma: AN }], ['imza-1', 'imza-2'], AN, () => 0);
   const c = JSON.parse(ce.metin);
   assert.deepStrictEqual([ce.yol, c.tarih, c.lvdRapor, c.riskRapor, c.sapma, c.imza, c.imalYili], ['ce/1234567.json', '2027-01-20', 'LVD-1234567-00', 'RA-1234567', 'EN 60204-1: 9.1.1', 'imza-2', '2027']);
+  assert.strictEqual(c.marka, 'Dolfin®');
+  const markali = P.ceBelgesi(H(), Object.assign({}, p.paket, { marka: 'ÖRNEK' }), [], ['imza-1'], AN, () => 0);
+  assert.strictEqual(JSON.parse(markali.metin).marka, 'ÖRNEK', 'markalı paketin CE beyanında o marka yazar');
   const g = P.garantiBelgesi(H(), AN);
   assert.deepStrictEqual([g.yol, JSON.parse(g.metin).teslimTarihi, JSON.parse(g.metin).musteri], ['belgeler/1234567.json', '2027-01-20', KIMLIK.musteri]);
   const k = P.makineKaydi(Object.assign({ tamAd: 'Örnek makine', guncelleme: '' }, KIMLIK), H(), '1200135', AN);

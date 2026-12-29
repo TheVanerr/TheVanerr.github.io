@@ -18,11 +18,13 @@
 
   /* ─── Belgelerin yeri ──────────────────────────────────── */
 
-  /* Belge türü → uygulama ve proje klasörlerinin durduğu yer. Paketin vermediği türler burada yoktur (elektrik şeması, pano) */
+  /* Belge türü → uygulama ve proje klasörlerinin durduğu yer. Paketin vermediği tür burada yoktur (pano). Belge yalnız pakette
+     varsa verilir: elektrik şeması yalnız şeması hep aynı olan makinenin paketindedir */
   const KLASORLER = {
     layout: { uygulama: 'layoutx', kok: 'projects/' },
     pid: { uygulama: 'ppx', kok: 'P&ID/projects/' },
     pnomatik: { uygulama: 'ppx', kok: 'PNOMATIK/projects/' },
+    sema: { uygulama: 'electricx', kok: 'SEMA/projeler/' },
     bom: { uygulama: 'bomx', kok: 'BOM/projeler/' },
     risk: { uygulama: 'rax', kok: 'projects/' },
     lvd: { uygulama: 'rax', kok: 'lvd/' },
@@ -47,15 +49,23 @@
     return { aile: o.aile, bolme: o.bolme, boyut: o.boyut, ek: metin.split(' ').filter((x) => x && x !== o.aile && !o.bolme.includes(x) && !o.boyut.includes(x)) };
   }
 
-  /** Modele uyan paket; yoksa null. Modelde paketin anlatmadığı bir seçenek kelimesi (E, DN, MULTI …) varsa uymaz */
-  function paketBul(model, paketler) {
+  /** Firma kodu markanın alıcılarından mı: kod paketteki kodla başlar (ad uzadıkça kod da uzar: ORNEK → ORNEKF) */
+  const alicisi = (firma, kodlar) => { const f = C.firmaKodu(firma); return kodlar.some((k) => f === k || (k.length >= 4 && f.startsWith(k))); };
+
+  /** Makineye uyan paket; yoksa null. Modelde paketin anlatmadığı bir seçenek kelimesi (E, DN, MULTI …) varsa uymaz.
+      Aynı modelin markalı paketi (p.marka) yalnız o markanın makinesinedir ve markasız olandan önce gelir: markanın adı
+      modelde yazar ya da müşterinin firma kodu paketin firmalarındadır */
+  function paketBul(model, paketler, firma) {
     const x = modelBol(model);
     if (!x.aile || !x.boyut.length) return null;
-    return paketler.find((p) => {
+    const uyanlar = paketler.filter((p) => {
       if (!p.paket) return false;
       const y = modelBol(p.paket.model);
-      return x.aile === y.aile && ayni(x.bolme, y.bolme) && ayni(x.boyut, y.boyut) && x.ek.every((e) => y.ek.includes(e) || p.paket.kabul.includes(e));
-    }) || null;
+      const { marka, firmalar, kabul } = p.paket;
+      if (marka && !x.ek.includes(D.katla(marka)) && !alicisi(firma, firmalar)) return false;
+      return x.aile === y.aile && ayni(x.bolme, y.bolme) && ayni(x.boyut, y.boyut) && x.ek.every((e) => y.ek.includes(e) || kabul.includes(e) || (marka && e === D.katla(marka)));
+    });
+    return uyanlar.find((p) => p.paket.marka) || uyanlar[0] || null;
   }
   /** Makinenin serisindeki paketler (uyan yoksa nedenini anlatmak için). Modeli yazılmamış makinede seri numarasının ilk iki
       rakamından: paketin seri numarası da kendi serisininkiyle başlar */
@@ -128,12 +138,21 @@
     return yerine(out, K.seri, H.seri).replace(/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z\b/g, simdi) + (/\n$/.test(metin) ? '\n' : '');
   }
 
+  /** Elektrik şeması projesi: PDF'ler aynen bağlanır, o yüzden yalnız kimlik ve çıktı adları değişir; tarih kapakta basılı olandır */
+  function semaCevir(metin, K, H) {
+    const j = JSON.parse(metin.replace(/^\ufeff/, ''));
+    Object.assign(j, { seri: H.seri, firma: H.firma, model: H.model });
+    for (const c of j.ciktilar || []) c.ad = yerine(String(c.ad), klasorAdi(K), klasorAdi(H));
+    return JSON.stringify(j, null, 1) + (/\n$/.test(metin) ? '\n' : '');
+  }
+
   /**
    * Paketteki dosyanın makine için hâli. yol: uygulama klasörüne göre. simdi: ISO an (BOMX'in alan zamanları).
    * riskYolu: makinenin risk analizi zaten varsa klasörü ("projects/<ad>"): LVD raporu onu gösterir
    */
   function cevir(tur, yol, metin, K, H, simdi, riskYolu) {
     if (tur === 'bom' && /\/proje\.json$/.test(yol)) return bomCevir(metin, K, H, simdi);
+    if (tur === 'sema' && /\/proje\.json$/.test(yol)) return semaCevir(metin, K, H);
     const y = (d) => yazim(yol, d);
     const a = klasorAdi(K);
     const b = klasorAdi(H);
@@ -169,10 +188,13 @@
     ...CIFTLER.map((s, i) => ({ kod: `K${3075 + i}`, tablo: 'R_ISO', satir: s, dosya: `${s} ISO` })),
     ...CIFTLER.map((s, i) => ({ kod: `K${3085 + i}`, tablo: 'HV', satir: s, dosya: `${s} FLASH` }))
   ];
+  /* Tek fazlı makinenin raporunda faz "L"dir; formda L1'in satırına yazılır */
+  const TEK_FAZ = { 'L-PE': 'L1-PE', 'L-N': 'L1-N' };
+  const formSatiri = (s) => TEK_FAZ[s] || s;
   const OLCUM_FOTOSU = 2; // her ölçümün iki fotoğrafı olur: ölçülen yer ve test cihazının ekranı
   const ISO_UST_SINIR = 599.9; // MΩ: test cihazının gösterdiği en yüksek değer, direnç bundan büyüktür
   const TERMOSTAT_KODU = 'K4011'; // değeri EVET değil, sınırlanan en yüksek sıcaklıktır
-  const TERMOSTAT_SINIRI = 70; // °C
+  const TERMOSTAT_SINIRI = 70; // °C; beklenen sonuçta başka sıcaklık yazıyorsa o esastır (sicaklikSiniri)
 
   /** Formun dosyası ya da kf_forms satırı → { id, ad, seri, guncel, deger: Map kod → metin, fotolar: Map kod → [{ at, path }] }.
       LVD bölümü olmayan eski biçim de okunur (değerleri boş çıkar) */
@@ -205,13 +227,13 @@
   /** Aynı makinenin birden çok formu varsa sonuncusu */
   const sonForm = (formlar) => formlar.filter(Boolean).sort((a, b) => b.guncel.localeCompare(a.guncel))[0] || null;
 
-  /** Ölçümler rapora alınabilir mi: bütün değerler yazılmış ve her ölçümün iki fotoğrafı çekilmiş olmalı.
-      → { hazir, dolu, fotolu, toplam, metin } */
-  function olcumDurumu(form) {
-    const toplam = OLCUMLER.length;
+  /** Ölçümler rapora alınabilir mi: bütün değerler yazılmış ve her ölçümün iki fotoğrafı çekilmiş olmalı. istenen: raporun
+      ölçümleri (raporOlcumleri). → { hazir, dolu, fotolu, toplam, metin } */
+  function olcumDurumu(form, istenen = OLCUMLER) {
+    const toplam = istenen.length;
     if (!form) return { hazir: false, dolu: 0, fotolu: 0, toplam, metin: 'Makinenin kalite formu bulunamadı' };
-    const dolu = OLCUMLER.filter((o) => !Number.isNaN(sayi(form.deger.get(o.kod)))).length;
-    const fotolu = OLCUMLER.filter((o) => (form.fotolar.get(o.kod) || []).length >= OLCUM_FOTOSU).length;
+    const dolu = istenen.filter((o) => !Number.isNaN(sayi(form.deger.get(o.kod)))).length;
+    const fotolu = istenen.filter((o) => (form.fotolar.get(o.kod) || []).length >= OLCUM_FOTOSU).length;
     const hazir = dolu === toplam && fotolu === toplam;
     const metin = hazir ? `Kalite formunda ${toplam} LVD ölçümünün hepsi hazır`
       : dolu < toplam ? `Kalite formunda LVD ölçümü eksik (${dolu} / ${toplam})` : `Kalite formunda ölçüm fotoğrafı eksik (${fotolu} / ${toplam} ölçümün ikişer fotoğrafı var)`;
@@ -253,11 +275,11 @@
    * fotoğrafları); fotoğraf alınamadıysa saat ölçümün son fotoğrafındandır (önce ölçülen yer, sonra ekran çekilir)
    * → { tarih (ISO), saat: '10:24 – 11:09', satirlar: Map "tablo|satır" → { deger, saat, foto } }
    */
-  function olcumler(form, secilen = new Map()) {
-    if (!olcumDurumu(form).hazir) return null;
+  function olcumler(form, secilen = new Map(), istenen = OLCUMLER) {
+    if (!olcumDurumu(form, istenen).hazir) return null;
     const satirlar = new Map();
     const anlar = [];
-    for (const o of OLCUMLER) {
+    for (const o of istenen) {
       const s = secilen.get(o.kod);
       const an = atolyeSaati(s ? s.at : form.fotolar.get(o.kod).slice(-1)[0].at);
       if (an) anlar.push(an);
@@ -275,15 +297,18 @@
    * Rapordaki satırın dayandığı form kodlarının sonucu: 'U' en az biri EVET, öbürleri EVET ya da kapsam dışı · 'KD' hepsi
    * kapsam dışı (o donanım bu makinede yok) · '' yazılamaz: formda olmayan, boş ya da HAYIR olan kod var
    */
-  function kontrolSonucu(kodlar, form) {
+  function kontrolSonucu(kodlar, form, sinir = TERMOSTAT_SINIRI) {
     const l = kodlar.map((k) => {
       const d = String(form.deger.get(k) || '').toLocaleUpperCase('tr');
-      if (k === TERMOSTAT_KODU && !Number.isNaN(sayi(d))) return sayi(d) <= TERMOSTAT_SINIRI ? 'EVET' : '';
+      if (k === TERMOSTAT_KODU && !Number.isNaN(sayi(d))) return sayi(d) <= sinir ? 'EVET' : '';
       return d === 'EVET' || d === 'KD' ? d : '';
     });
     if (!l.length || l.includes('')) return '';
     return l.includes('EVET') ? 'U' : 'KD';
   }
+
+  /** Beklenen sonuçta yazan en yüksek sıcaklık: "Fark ≤ ±3 °C; ayar değeri 45 °C'yi aşamaz" → 45 */
+  const sicaklikSiniri = (beklenen) => Math.max(0, ...[...String(beklenen || '').matchAll(/(\d+)\s*°C/g)].map((b) => Number(b[1]))) || TERMOSTAT_SINIRI;
 
   /* ─── Raporlara yazma: yalnız boş hücre ve boş alan ────── */
 
@@ -335,6 +360,21 @@
     return true;
   };
   const satirAdi = (d) => bosluk(d.h[1]);
+  const hucre = (d, ad) => (d.sutun.has(ad) ? d.h[d.sutun.get(ad)] : '');
+  const OLCUM_TABLOSU = /\((R_PE|R_ISO|HV)\)$/;
+
+  /** LVD raporunun ölçüm tablolarında satırı olan ölçümler: tek fazlı ya da gerilim testi yapılmayan makinede 25'ten azdır.
+      Raporda ölçüm satırı yoksa hepsi */
+  function raporOlcumleri(metin) {
+    const bulunan = new Set();
+    gez(metin || '', (d) => {
+      const t = OLCUM_TABLOSU.exec(d.bolum);
+      if (d.h && t) bulunan.add(`${t[1]}|${formSatiri(satirAdi(d))}`);
+      return undefined;
+    });
+    const l = OLCUMLER.filter((o) => bulunan.has(`${o.tablo}|${o.satir}`));
+    return l.length ? l : OLCUMLER;
+  }
 
   /** LVD raporunun ve risk analizinin ölçüm tabloları (biçimleri aynı) + ölçümün tarihi ve saati */
   function olcumYaz(metin, o) {
@@ -345,8 +385,8 @@
         const deger = a[1] === 'tarih' ? tarihTr(o.tarih) : o.saat;
         return deger ? `- ${a[1]}: ${deger}` : undefined;
       }
-      const t = /\((R_PE|R_ISO|HV)\)$/.exec(d.bolum);
-      const x = t && o.satirlar.get(`${t[1]}|${satirAdi(d)}`);
+      const t = OLCUM_TABLOSU.exec(d.bolum);
+      const x = t && o.satirlar.get(`${t[1]}|${formSatiri(satirAdi(d))}`);
       if (!x) return undefined;
       const yazildi = [hucreYaz(d, 'Saat', x.saat), hucreYaz(d, 'Değer', x.deger), hucreYaz(d, 'Fotoğraf', x.foto)];
       return yazildi.some(Boolean) ? d.h.join('|') : undefined;
@@ -357,8 +397,7 @@
   function kontrolYaz(metin, form, tarih) {
     return gez(metin, (d) => {
       if (!d.h || !/^(Gözle Kontrol|Fonksiyon Testleri)$/.test(d.ana) || !/^[GF]-\d+$/.test(satirAdi(d))) return undefined;
-      const not = d.sutun.get('Not');
-      const s = kontrolSonucu((not === undefined ? '' : d.h[not]).match(KODLAR) || [], form);
+      const s = kontrolSonucu(hucre(d, 'Not').match(KODLAR) || [], form, sicaklikSiniri(hucre(d, 'Beklenen')));
       if (!s || !hucreYaz(d, 'Sonuç', s === 'KD' ? 'UY' : s)) return undefined;
       hucreYaz(d, 'Tarih', tarihTr(tarih));
       return d.h.join('|');
@@ -370,7 +409,7 @@
     return metin.split(/^(?=## V-)/m).map((x) => {
       const not = /^- not:[ \t]*(K\d{4}(?:,[ \t]*K\d{4})*)[ \t]*\r?$/m.exec(x);
       if (!not || !/^- sonuç:[ \t]*\r?$/m.test(x)) return x;
-      const s = kontrolSonucu(not[1].match(KODLAR), form);
+      const s = kontrolSonucu(not[1].match(KODLAR), form, sicaklikSiniri((/^- beklenen:.*/m.exec(x) || [])[0]));
       if (!s) return x;
       const sonuc = x.replace(/^- sonuç:[ \t]*(?=\r?$)/m, `- sonuç: ${s === 'KD' ? 'Açıklamaya bakınız' : s}`);
       if (s === 'KD') return sonuc.replace(/^(- not:[ \t]*).*?(?=\r?$)/m, (h, ad) => `${ad}${not[1]}: bu makinede uygulanamaz | ${not[1]}: not applicable to this machine | ${not[1]}: an dieser Maschine nicht anwendbar`);
@@ -392,7 +431,7 @@
   function bosOlcum(metin) {
     const say = { deger: 0, foto: 0 };
     gez(metin, (d) => {
-      if (!d.h || !/\((R_PE|R_ISO|HV)\)$/.test(d.bolum) || !satirAdi(d)) return undefined;
+      if (!d.h || !OLCUM_TABLOSU.test(d.bolum) || !satirAdi(d)) return undefined;
       for (const [ad, k] of [['Değer', 'deger'], ['Fotoğraf', 'foto']]) if (d.sutun.has(ad) && !bosluk(d.h[d.sutun.get(ad)])) say[k] += 1;
       return undefined;
     });
@@ -421,11 +460,11 @@
   /* ─── CE uygunluk beyanı, garanti belgesi, makine kaydı ── */
 
   const cozJson = (x) => `${JSON.stringify(x, null, 2)}\n`;
-  /** WarrantyX'in yeni CE belgesi: tarih sevk tarihi; belge numaraları makinenin raporları; imza rastgele, bir önceki CE'ninki değil */
+  /** WarrantyX'in yeni CE belgesi: tarih sevk tarihi; belge numaraları makinenin raporları; marka paketinki (yoksa Dolfin®); imza rastgele, bir önceki CE'ninki değil */
   function ceBelgesi(H, paket, ceBelgeler, imzaAdlari, simdi, rnd) {
     return { yol: W.ceYolu(H.seri), metin: cozJson(W.ceNormalize({
       seriNo: H.seri, musteri: H.musteri, model: H.model, imalYili: H.yil, tarih: H.sevk,
-      lvdRapor: `LVD-${H.seri}-00`, riskRapor: `RA-${H.seri}`, sapma: paket.sapma,
+      lvdRapor: `LVD-${H.seri}-00`, riskRapor: `RA-${H.seri}`, sapma: paket.sapma, marka: paket.marka || undefined,
       imza: W.yeniCeImzasi(ceBelgeler, imzaAdlari, rnd), olusturma: simdi, guncelleme: simdi
     })) };
   }
@@ -468,7 +507,7 @@
     KLASORLER, TARIHTEN, OLCUMLER, OLCUM_FOTOSU,
     paketTurleri, eksikler, modelAyir, paketBul, serininPaketleri,
     klasorAdi, tarihTr, kaynakKimlik, hedefKimlik, kimlikEksigi, metinMi, yolCevir, cevir, kalinti,
-    formCoz, arsivdekiFormlar, sonForm, olcumDurumu, ekranPayi, olcumler, kontrolSonucu, atolyeSaati, degerYaz,
+    formCoz, arsivdekiFormlar, sonForm, olcumDurumu, raporOlcumleri, ekranPayi, olcumler, kontrolSonucu, atolyeSaati, degerYaz,
     olcumYaz, kontrolYaz, validasyonYaz, tarihIlerlet, bosOlcum, sonuclariYaz, SONUC_DOSYASI,
     ceBelgesi, garantiBelgesi, makineKaydi, siparisDogrula
   };

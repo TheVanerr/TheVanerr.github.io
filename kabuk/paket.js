@@ -168,11 +168,11 @@
 
   /** Her ölçümün test cihazı ekranını gösteren fotoğrafı depoya konur: Map kod → { at, dosya, sha }. Google ile giriş
       yapılmadıysa boş; inmeyen fotoğraf atlanır (hücresi boş kalır, sonradan alınabilir) */
-  async function fotograflar(dep, form, ilerle) {
+  async function fotograflar(dep, form, istenen, ilerle) {
     const out = new Map();
     if (!googleAcik()) return out;
     let n = 0;
-    await Promise.all(P.OLCUMLER.map((o) => Y.sinirli(async () => {
+    await Promise.all(istenen.map((o) => Y.sinirli(async () => {
       try {
         const l = await Promise.all(form.fotolar.get(o.kod).map(async (f) => {
           const resim = await (await window.DocxGoogle.kaliteOku(`/storage/v1/object/authenticated/kf-photos/${kodla(f.path)}`)).blob();
@@ -184,16 +184,22 @@
         out.set(o.kod, { at: s.at, dosya: `olcum/${o.dosya}.jpg`, sha });
       } catch (e) { console.warn(`${o.kod} fotoğrafı alınamadı:`, e); }
       n += 1;
-      ilerle(`Ölçüm fotoğrafları alınıyor… ${n} / ${P.OLCUMLER.length}`);
+      ilerle(`Ölçüm fotoğrafları alınıyor… ${n} / ${istenen.length}`);
     })));
     return out;
   }
 
+  /** Formdan istenen ölçümler: LVD raporunda satırı olanlar (makinenin raporu, henüz yoksa paketinki) */
+  async function istenenOlcumler(m, p) {
+    const lvd = [...m.belgeler, ...(p ? p.belgeler : [])].find((b) => b.tur === 'lvd');
+    return P.raporOlcumleri(lvd ? await Y.oku(lvd, lvd.dosyalar[0].yol) : '');
+  }
+
   /** Rapora yazılacak sonuçlar { form, foto, olcum }; ölçümler formda tamam değilse null */
-  async function sonucHazirla(dep, form, ilerle) {
-    if (!P.olcumDurumu(form).hazir) return null;
-    const foto = await fotograflar(dep, form, ilerle);
-    return { form, foto, olcum: P.olcumler(form, foto) };
+  async function sonucHazirla(dep, form, istenen, ilerle) {
+    if (!P.olcumDurumu(form, istenen).hazir) return null;
+    const foto = await fotograflar(dep, form, istenen, ilerle);
+    return { form, foto, olcum: P.olcumler(form, foto, istenen) };
   }
 
   /** Sonuçlar raporlara yazılır, dosyalar'a eklenir; fotoğraf yalnız raporun şimdi gösterdiği klasöre konur.
@@ -210,10 +216,10 @@
 
   const turAdlari = (turler) => turler.map((t) => C.TUR.get(t).ad).join(', ');
 
-  /** is: { m, p, turler, kimlik, sevk, form, ilerle } */
+  /** is: { m, p, turler, kimlik, sevk, form, istenen, ilerle } */
   async function tanimla(dep, is) {
     const { m, p, turler, sevk } = is;
-    const sonuc = turler.includes('lvd') || turler.includes('risk') ? await sonucHazirla(dep, is.form, is.ilerle) : null;
+    const sonuc = turler.includes('lvd') || turler.includes('risk') ? await sonucHazirla(dep, is.form, is.istenen, is.ilerle) : null;
     is.ilerle('Belgeler hazırlanıyor…');
     await kaydet(dep, async (kayit) => {
       const an = new Date().toISOString();
@@ -296,7 +302,7 @@
     const turler = P.eksikler(m, p);
     const bugun = W.bugun();
     let mesgul = false;
-    let form = null; // Promise: kalite formu
+    let form = null; // Promise: [kalite formu, ondan istenen ölçümler]
     let testTarihi = ''; // formdaki LVD ölçümlerinin tarihi
 
     const bu = el('dialog', 'ky-pencere');
@@ -373,12 +379,12 @@
     const mesgulOl = (evet) => { mesgul = tamam.disabled = vazgec.disabled = sevk.disabled = evet; };
 
     const formuOku = () => {
-      form = olcumlu ? formOku(dep, seri) : Promise.resolve(null);
-      form.then((f) => {
-        const d = P.olcumDurumu(f);
+      form = Promise.all(olcumlu ? [formOku(dep, seri), istenenOlcumler(m, p)] : [null, P.OLCUMLER]);
+      form.then(([f, istenen]) => {
+        const d = P.olcumDurumu(f, istenen);
         olcumNotu.textContent = !d.hazir ? `${d.metin}: rapor ölçümsüz eklenir, form tamamlanınca ölçümler bu sayfadan alınır`
           : `${d.metin}: rapora ve risk analizine yazılır${googleAcik() ? '' : ' (fotoğrafları için Google ile giriş gerekir)'}`;
-        testTarihi = d.hazir ? P.olcumler(f).tarih : '';
+        testTarihi = d.hazir ? P.olcumler(f, undefined, istenen).tarih : '';
         notYaz();
       }, (e) => { olcumNotu.textContent = `Kalite formu okunamadı: ${hataYazi(e)}`; });
     };
@@ -397,10 +403,10 @@
       mesgulOl(true);
       try {
         durumYaz('Kalite formuna bakılıyor…', 'soluk');
-        const f = await form.catch(() => { formuOku(); return form; }); // ağ kesintisinde bir kez daha
-        await tanimla(dep, { m, p, turler, kimlik, sevk: sevk.value, form: f, ilerle: (x) => durumYaz(x, 'soluk') });
+        const [f, istenen] = await form.catch(() => { formuOku(); return form; }); // ağ kesintisinde bir kez daha
+        await tanimla(dep, { m, p, turler, kimlik, sevk: sevk.value, form: f, istenen, ilerle: (x) => durumYaz(x, 'soluk') });
         kapat();
-        const olcumsuz = !!olcumlu && !P.olcumDurumu(f).hazir;
+        const olcumsuz = !!olcumlu && !P.olcumDurumu(f, istenen).hazir;
         Y.bildir(`${p.paket.ad} paketi tanımlandı: ${turler.length} belge eklendi.${olcumsuz ? ' LVD ölçümleri kalite formu tamamlanınca alınır.' : ''}`
           + `${Y.denemeMi() ? ' Test modu: belgeler yalnız bu oturumda görünür, depoya yazılmadı.' : ''}`, true);
       } catch (h) {
@@ -426,9 +432,9 @@
   async function sonuclariAl(m, ilerle) {
     const dep = depo();
     ilerle('Kalite formuna bakılıyor…');
-    const form = await formOku(dep, m.seri);
-    const s = await sonucHazirla(dep, form, ilerle);
-    if (!s) throw new Error(P.olcumDurumu(form).metin);
+    const [form, istenen] = await Promise.all([formOku(dep, m.seri), istenenOlcumler(m)]);
+    const s = await sonucHazirla(dep, form, istenen, ilerle);
+    if (!s) throw new Error(P.olcumDurumu(form, istenen).metin);
     ilerle('Depoya yazılıyor…');
     await kaydet(dep, async (kayit) => {
       const dosyalar = new Map();
@@ -443,14 +449,14 @@
       return { dosyalar, mesaj: `rax: ${m.seri} LVD ölçümleri kalite formundan alındı` };
     });
     await Y.yazildi(m.seri);
-    return `LVD ölçümleri kalite formundan alındı.${s.foto.size ? ` Ölçüm fotoğrafı: ${s.foto.size} / ${P.OLCUMLER.length}.` : ''}`;
+    return `LVD ölçümleri kalite formundan alındı.${s.foto.size ? ` Ölçüm fotoğrafı: ${s.foto.size} / ${istenen.length}.` : ''}`;
   }
 
   /* ─── Makine sayfasındaki öğeler (kabuk/makine.js çizer) ── */
 
   /** Makineye uyan ve makinede olmayan belgesi bulunan paket; yoksa null */
   function uyan(m) {
-    const p = P.paketBul(m.model, Y.paketler());
+    const p = P.paketBul(m.model, Y.paketler(), m.firma);
     return p && P.eksikler(m, p).length ? p : null;
   }
 
@@ -466,7 +472,7 @@
 
   /** Serisinin paketi var ama makineye uyan yoksa nedeni; yoksa '' */
   function uymayan(m) {
-    const l = P.paketBul(m.model, Y.paketler()) ? [] : P.serininPaketleri(m, Y.paketler());
+    const l = P.paketBul(m.model, Y.paketler(), m.firma) ? [] : P.serininPaketleri(m, Y.paketler());
     if (!l.length) return '';
     const adlar = l.map((p) => p.paket.ad).join(', ');
     return m.model ? `${m.model} için standart paket yok (olanlar: ${adlar}).`

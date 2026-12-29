@@ -284,15 +284,18 @@
   /** Listedeki makine bir standart paket mi */
   const paketMi = (m) => !!m && PAKET_SERISI.test(m.seri) && m.firma === PAKET_FIRMA;
 
-  /** Paketin tanımı → { seri, ad, model, tarih, yil, sapma, kabul: [model eki], anlatir }; okunamıyorsa null.
+  /** Paketin tanımı → { seri, ad, model, tarih, yil, sapma, kabul: [model eki], marka, firmalar: [firma kodu], anlatir }; okunamıyorsa null.
       tarih, yil: paketin belgelerinde yazan (tanımlanırken makineninkiyle değişir) · sapma: CE belgesindeki standart sapmaları
-      kabul: modelde bulunması paketi değiştirmeyen ekler (NS) · anlatir: belgelerin hangi donanımı anlattığı (pencerede yazar) */
+      kabul: modelde bulunması paketi değiştirmeyen ekler (NS) · marka, firmalar: makinenin başka markayla satılan sürümü ve
+      o sürümü alan müşterilerin firma kodları (markanın kendisi yazılmasa da sayılır); marka boşsa paket herkes içindir · anlatir: belgelerin hangi donanımı anlattığı (pencerede yazar) */
   function paketCoz(veri, seri) {
     if (!veri || typeof veri !== 'object' || Array.isArray(veri)) return null;
     const al = (a) => bosluk(typeof veri[a] === 'string' || typeof veri[a] === 'number' ? veri[a] : '');
     const p = { seri: String(seri || al('seri')), model: al('model'), tarih: al('tarih'), yil: al('yil'), sapma: al('sapma'), anlatir: al('anlatir') };
     p.ad = al('ad') || p.model;
     p.kabul = (Array.isArray(veri.kabul) ? veri.kabul : []).map((x) => bosluk(x).toLocaleUpperCase('tr')).filter(Boolean);
+    p.marka = al('marka').toLocaleUpperCase('tr');
+    p.firmalar = p.marka ? [p.marka, ...(Array.isArray(veri.firmalar) ? veri.firmalar : [])].map(firmaKodu).filter(Boolean) : [];
     return p.model && tarihMi(p.tarih) && /^\d{4}$/.test(p.yil) ? p : null;
   }
 
