@@ -409,7 +409,7 @@
       const ys = TEK ? { L: 90, N: 126, PE: 214 } : { L1: 78, L2: 102, L3: 126, N: 150, PE: 214 };
       const KORLAR = TEK ? CORES_1 : CORES;
       const col = Object.fromEntries(KORLAR.map(([k, c]) => [k, c]));
-      const o = [`<svg class="sld" viewBox="0 0 760 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="single-line diagram"><defs>${GY}</defs>`,
+      const o = [`<svg class="sld" viewBox="0 0 760 ${has(K.priz) ? 306 : 290}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="single-line diagram"><defs>${GY}</defs>`,
         '<rect class="box" x="52" y="20" width="270" height="250"/>', '<rect class="box" x="520" y="20" width="230" height="250"/>',
         '<rect class="sheath" x="368" y="62" width="112" height="168" rx="14"/>'];
       Object.entries(ys).forEach(([k, y]) => {
@@ -438,6 +438,12 @@
       o.push(st(614, 58, d3('Ana şalter', 'Main switch', 'Hauptschalter'), 'middle', 'dl'));
       o.push(st(530, 38, d3('MAKİNE ELEKTRİK PANOSU', 'MACHINE ELECTRICAL PANEL', 'SCHALTSCHRANK MASCHINE'), 'start', 'bt'));
       o.push(st(530, 246, has(K.giris_kisa) ? K.giris_kisa : d3('Kablo girişi (E)', 'Cable entry (E)', 'Kabeleinführung (E)'), 'start', 'ds'));
+      // Fişli makine: besleme kablosu müşteri panosundan çıkan hattın prizine takılır
+      if (has(K.priz)) {
+        o.push('<rect class="dev" x="336" y="66" width="22" height="164" rx="3"/>');
+        o.push(st(347, 284, d3('Priz + fiş', 'Socket + plug', 'Steckdose + Stecker'), 'middle', 'ds'));
+        o.push(st(347, 300, K.priz, 'middle', 'ds'));
+      }
       const sld = o.join('') + '</svg>';
       const xs = [`<svg class="xsec" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="cable cross-section"><defs>${GY}</defs>`,
         '<circle class="jacket" cx="110" cy="110" r="100"/><circle class="filler" cx="110" cy="110" r="88"/>'];
@@ -467,7 +473,7 @@
       const reqs = (K.sartlar || []).filter(has).map((r) => `<li>${T(r)}</li>`).join('');
       const tip = has(K.tip) ? `<p class="fine"><b>${t3('Kablo tipi', 'Cable type', 'Leitungstyp')}:</b> ${T(K.tip)}</p>` : '';
       cableParts = `<div class="lb-part" data-kind="full"><div class="cab">
-      <figure>${sld}<figcaption>${t3('Bağlantı şeması: müşteri panosu → besleme kablosu → makine ana şalteri. PE hattı koruma elemanlarından geçmez ve nötrden ayrıdır.', 'Connection diagram: customer board → supply cable → machine main switch. The PE conductor bypasses the protective devices and is separate from neutral.', 'Anschlussschema: Kundenverteilung → Zuleitung → Hauptschalter der Maschine. Der Schutzleiter läuft nicht über die Schutzorgane und ist vom Neutralleiter getrennt.')}</figcaption></figure>
+      <figure>${sld}<figcaption>${has(K.priz) ? t3('Bağlantı şeması: müşteri panosu → priz ve fiş → besleme kablosu → makine ana şalteri. PE hattı koruma elemanlarından geçmez ve nötrden ayrıdır.', 'Connection diagram: customer board → socket outlet and plug → supply cable → machine main switch. The PE conductor bypasses the protective devices and is separate from neutral.', 'Anschlussschema: Kundenverteilung → Steckdose und Stecker → Zuleitung → Hauptschalter der Maschine. Der Schutzleiter läuft nicht über die Schutzorgane und ist vom Neutralleiter getrennt.') : t3('Bağlantı şeması: müşteri panosu → besleme kablosu → makine ana şalteri. PE hattı koruma elemanlarından geçmez ve nötrden ayrıdır.', 'Connection diagram: customer board → supply cable → machine main switch. The PE conductor bypasses the protective devices and is separate from neutral.', 'Anschlussschema: Kundenverteilung → Zuleitung → Hauptschalter der Maschine. Der Schutzleiter läuft nicht über die Schutzorgane und ist vom Neutralleiter getrennt.')}</figcaption></figure>
       <figure class="xs">${xsec}<ul class="cores">${legend}</ul><figcaption>${T(K.tanim || '')}</figcaption></figure>
     </div></div>
     <div class="lb-part" data-kind="col">

@@ -228,7 +228,7 @@ const LayoutChecks = (() => {
     su_basinc: 'Su basıncı', sicaklik: 'Çalışma sıcaklığı', su_dolum: 'Otomatik su dolumu', tahliye: 'Tahliye', tahliye_hat: 'Müşteri tahliye hattı',
     egzoz: 'Egzoz', yag_ayirici: 'Yağ ayırıcı', besleme: 'Besleme gerilimi', ust_koruma: 'Müşteri tarafı koruma', rcd: 'Kaçak akım koruması',
     kablo_oneri: 'Besleme kablosu', kablo_giris: 'Kablo girişi', topraklama: 'Topraklama', faz_sirasi: 'Faz sırası', kumanda: 'Kumanda gerilimi',
-    kontrol: 'Kontrol sistemi', tanim: 'Kablo tanımı', tip: 'Kablo tipi', giris_kisa: 'Şemadaki kablo girişi yazısı', on_yazi: 'Ön taraf yazısı',
+    kontrol: 'Kontrol sistemi', tanim: 'Kablo tanımı', tip: 'Kablo tipi', giris_kisa: 'Şemadaki kablo girişi yazısı', priz: 'Priz ve fiş (fişli makine)', on_yazi: 'Ön taraf yazısı',
     arka_baslik: 'Bölüm başlığı', yukler_baslik: 'Bölüm başlığı'
   };
   function label(path) {

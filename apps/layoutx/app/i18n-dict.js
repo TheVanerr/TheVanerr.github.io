@@ -1544,6 +1544,10 @@ const LAYOUT_DICT = {
 "Diagram page",
 "Schaltplanseite"
 ],
+"Priz ve fiş (fişli makine)": [
+"Socket outlet and plug (plug-in machine)",
+"Steckdose und Stecker (steckerfertige Maschine)"
+],
 "Şemadaki kablo girişi yazısı": [
 "Cable entry text in the diagram",
 "Text Kabeleinführung im Schema"

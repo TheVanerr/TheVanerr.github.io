@@ -1498,6 +1498,7 @@ const LayoutApp = (() => {
       { k: 'num', path: 'elektrik.kablo.rho_ohm_mm2_m', label: 'Özdirenç (Ω·mm²/m, 70 °C Cu)', step: 0.0001 },
       { k: 'kv', rows: [['Nominal akım', I ? `${dec(I, 1)} A` : '—']].concat(rows) },
       { k: 'i18n', path: 'elektrik.kablo.giris_kisa', label: 'Şemadaki kablo girişi yazısı', optional: true },
+      { k: 'i18n', path: 'elektrik.kablo.priz', label: 'Priz ve fiş (fişli makine)', optional: true },
       { k: 'i18n', path: 'elektrik.kablo.tanim', label: 'Kablo tanımı' },
       { k: 'i18n', path: 'elektrik.kablo.tip', label: 'Kablo tipi', optional: true },
       { k: 'list', path: 'elektrik.kablo.sartlar', label: 'Müşteri tesisatında zorunlu olanlar', title: (it) => S.txt(it) || t_('(boş)'), blank: S.blank3, item: [{ k: 'i18n', path: '', label: 'Madde' }] }
