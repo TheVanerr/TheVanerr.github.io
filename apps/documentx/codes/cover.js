@@ -219,14 +219,14 @@ function coverInfoRow(opts, i18n) {
   return info;
 }
 
-/* Alt bilgi: firma, adres, web. kapak.web: yok → web yazılmaz (üretici web'inin gösterilmediği müşteri kılavuzları). */
+/* Alt bilgi: firma, adres, web. kapak.adres: o projede firma tanımındaki adresin yerine yazılır. kapak.web: yok → web yazılmaz (üretici web'inin gösterilmediği müşteri kılavuzları). */
 function coverCompany(brand, coverBrand, opts) {
   const company = coverBrand.company || { name: brand.footer };
   const footer = coverEl('div', 'k-alt');
   const name = coverEl('span');
   name.appendChild(coverEl('b', '', company.name || ''));
   footer.appendChild(name);
-  footer.appendChild(coverEl('span', '', company.address || ''));
+  footer.appendChild(coverEl('span', '', opts.footerAddress || company.address || ''));
   if (String(opts.footerWeb || '').toLowerCase() !== 'yok') {
     const web = coverEl('span');
     if (company.web) {

@@ -128,6 +128,7 @@ function applyGuideMeta(res) {
     modelName: kapak.model_adi,
     machineType: kapak.makine_tipi,
     scope: kapak.kapsam,
+    footerAddress: kapak.adres,
     footerWeb: kapak.web,
     serial: kapak.seri_no,
     drawing: res.kapakCizim,
